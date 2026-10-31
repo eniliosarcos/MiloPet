@@ -71,6 +71,13 @@ const ANSWER_LISTEN = {
   maxTotalMs: ANSWER_MS,
   hangoverMs: ANSWER_HANGOVER_MS,
   maxSpeechMs: ANSWER_MAX_SPEECH_MS,
+  // Medido en la ventana real: con los 300 ms de calibración y los 150 ms de
+  // inicio de una orden, un «sí» dicho enseguida cabía entero en el tiempo
+  // sordo y Milo no oía nada. Para una respuesta se calibra 150 ms y un solo
+  // frame de voz abre la frase. Abrir de más es barato aquí: lo que decide es la
+  // tabla cerrada, no el VAD, así que un ruido que abra la frase no confirma.
+  calibrationFrames: 3,
+  onsetMs: 50,
 } as const;
 
 @Injectable({ providedIn: 'root' })

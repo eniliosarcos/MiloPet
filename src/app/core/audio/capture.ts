@@ -79,6 +79,15 @@ export interface ListenOptions {
   readonly hangoverMs?: number;
   /** Tope de una frase ya empezada. */
   readonly maxSpeechMs?: number;
+  /**
+   * Frames de calibración antes de decidir el umbral.
+   *
+   * Mientras calibra, la captura no juzga nada: es tiempo sordo. Para una orden
+   * da igual, porque la frase dura segundos; para un «sí» de 300 ms, no.
+   */
+  readonly calibrationFrames?: number;
+  /** Voz seguida para dar la frase por empezada. */
+  readonly onsetMs?: number;
 }
 
 /**
@@ -152,6 +161,7 @@ export class MicrophoneCapture implements VoiceCapture {
     const sampleRate = context.sampleRate;
     const samples = new Uint8Array(analyser.fftSize);
     const calibration: number[] = [];
+    const calibrationFrames = options.calibrationFrames ?? CALIBRATION_FRAMES;
     const startedAt = performance.now();
     let vad: Vad | null = null;
     let done = false;
@@ -197,11 +207,11 @@ export class MicrophoneCapture implements VoiceCapture {
         if (!vad) {
           calibration.push(level);
           // Mientras calibra no se juzga: el umbral todavía no existe.
-          if (calibration.length < CALIBRATION_FRAMES) return;
+          if (calibration.length < calibrationFrames) return;
 
           vad = new Vad({
             threshold: thresholdForFloor(medianLevel(calibration)),
-            onsetMs: ONSET_MS,
+            onsetMs: options.onsetMs ?? ONSET_MS,
             hangoverMs: options.hangoverMs ?? HANGOVER_MS,
             maxSpeechMs: options.maxSpeechMs ?? MAX_SPEECH_MS,
             // Con tope duro, la espera se mide contra él: el total manda.

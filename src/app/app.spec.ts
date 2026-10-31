@@ -463,6 +463,12 @@ describe('App', () => {
     expect(voice.listening).toBe(true);
     expect(voice.lastOptions?.maxTotalMs).toBe(ANSWER_MS);
 
+    // Y con menos tiempo sordo que una orden: un «sí» dicho enseguida caía
+    // entero en los 300 ms de calibración más los 150 ms de inicio, y Milo no
+    // oía nada.
+    expect(voice.lastOptions?.calibrationFrames).toBe(3);
+    expect(voice.lastOptions?.onsetMs).toBe(50);
+
     voice.heard(400);
     await flush();
     fixture.detectChanges();
