@@ -132,6 +132,7 @@
           placeholder="https://bancolombia.com"
           [value]="destination()"
           (input)="onDestinationInput($event)"
+          (keydown.enter)="addDestination()"
         />
       } @else {
         <div class="settings__row">

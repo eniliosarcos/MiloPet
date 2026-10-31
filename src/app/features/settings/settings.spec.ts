@@ -337,6 +337,33 @@ describe('Settings', () => {
     expect(fixture.nativeElement.querySelector('.settings__list--learned')).toBeNull();
   });
 
+  it('guarda con Enter, que es lo que hace una persona al acabar de escribir', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    type('mi banco', '#lexicon-alias', fixture);
+    type('https://bancolombia.com', '#lexicon-destination', fixture);
+
+    const destination = fixture.nativeElement.querySelector(
+      '#lexicon-destination',
+    ) as HTMLInputElement;
+    destination.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.bridge.addLexiconEntry).toHaveBeenCalledWith({
+      alias: 'mi banco',
+      url: 'https://bancolombia.com',
+    });
+  });
+
   it('se entera de un cambio hecho en la otra ventana', async () => {
     const fake = createBridge({ configured: false, provider: null });
     TestBed.configureTestingModule({

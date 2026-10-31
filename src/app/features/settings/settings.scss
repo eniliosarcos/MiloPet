@@ -4,7 +4,16 @@
 
 :host {
   display: block;
-  min-height: 100vh;
+  // `styles.scss` apaga el scroll de `html` y `body` porque la ventana de Milo es
+  // transparente y no puede enseñar barras. Aquí el scroll es obligatorio: el
+  // contenido no cabe en 720 px, y sin esta caja el botón de añadir quedaba
+  // fuera de la ventana sin manera de llegar a él.
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  // El ajuste global prohíbe seleccionar texto para que arrastrar a Milo no
+  // seleccione media interfaz. Aquí se escribe: una URL hay que poder copiarla.
+  user-select: text;
   background: #0b0f14;
   color: #e2e8f0;
   font-family:
