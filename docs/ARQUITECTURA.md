@@ -12,15 +12,21 @@ que necesitas leer antes de tocar código.
 Angular dibuja al personaje; Electron es dueño de la ventana, del atajo global y
 de todo lo que requiere permisos. **El renderer nunca toca Node.**
 
-## Estado actual: fase 2 de 5
+## Estado actual: fase 3 de 5
 
-| Fase | Qué añade                                               | Estado    |
-| ---- | ------------------------------------------------------- | --------- |
-| 1    | Ventana + atajo global + máquina de estados + personaje | ✅ hecho  |
-| 2    | Micrófono, VAD, transcripción (STT)                     | ✅ hecho  |
-| 3    | Cerebro (LLM) + router de intención                     | pendiente |
-| 4    | Acciones reales con lista blanca                        | pendiente |
-| 5    | Contexto (ventana activa, resumen de pantalla)          | pendiente |
+| Fase | Qué añade                                                   | Estado    |
+| ---- | ----------------------------------------------------------- | --------- |
+| 1    | Ventana + atajo global + máquina de estados + personaje     | ✅ hecho  |
+| 2    | Micrófono, VAD, transcripción (STT)                         | ✅ hecho  |
+| 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación | ✅ hecho  |
+| 4    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)   | pendiente |
+| 5    | Contexto (ventana activa, resumen de pantalla)              | pendiente |
+
+La fase 3 **no lleva LLM**, y eso es una decisión, no un aplazamiento. El
+producto no es un compañero que conversa: es un ejecutor de órdenes al que se le
+habla en imperativo. La gramática verbo + objeto es determinista, no necesita
+clave ni red y falla en voz alta cuando no entiende. Un modelo entra, si entra,
+como respaldo de la gramática, leyendo este mismo léxico como catálogo.
 
 ## El flujo completo hoy
 
@@ -36,11 +42,22 @@ electron/hotkey.ts  ──►  electron/main.ts
                               ▼
         src/app/core/interaction/interaction.ts  (máquina de estados)
                               │
-              ┌───────────────┼───────────────┐
-              ▼               ▼               ▼
+              ┌───────────────┼────────────────────┐
+              ▼               ▼                    ▼
       app-mascot (SVG)  app-bubble (texto)  core/audio → main → Deepgram
-      estado: listening   mensaje: ...      texto transcrito
+      estado: listening   mensaje: ...       texto transcrito
+                                                     │
+                                                     ▼
+                                    core/orders → shared/grammar
+                                    (verbo + objeto + léxico)
+                                                     │
+                                                     ▼
+                                    milo:execute → electron/executor.ts
+                                    (web, programa o pantalla)
 ```
+
+Y cuando Milo no entiende con seguridad, el mismo bucle abre el micrófono él
+solo, cuatro segundos, para oír `sí`, `no` o `cancela`.
 
 Nada de eso cruza por `nodeIntegration`. El renderer solo puede llamar a los
 métodos que `preload.ts` decidió publicar.
@@ -49,23 +66,30 @@ métodos que `preload.ts` decidió publicar.
 
 ### Proceso main (privilegiado)
 
-| Archivo                | Responsabilidad                                                                  |
-| ---------------------- | -------------------------------------------------------------------------------- |
-| `electron/main.ts`     | Ciclo de vida, instancia única, registro de handlers IPC.                        |
-| `electron/window.ts`   | Crea la ventana; posición guardada, transparencia, always-on-top, click-through. |
-| `electron/settings.ts` | La ventana de ajustes: misma build, query distinta.                              |
-| `electron/hotkey.ts`   | Registra el atajo global; informa si otro programa ya lo tiene.                  |
-| `electron/config.ts`   | Lee/escribe `config.json` en `app.getPath('userData')`.                          |
-| `electron/secrets.ts`  | Claves cifradas con `safeStorage`. Nunca en `config.json`.                       |
-| `electron/stt/`        | Voz a texto: interfaz `Transcriber` + implementación de Deepgram.                |
-| `electron/preload.ts`  | Puente. Traduce métodos del `MiloBridge` a mensajes IPC concretos.               |
+| Archivo                     | Responsabilidad                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `electron/main.ts`          | Ciclo de vida, instancia única, registro de handlers IPC.                           |
+| `electron/executor.ts`      | Ejecuta una acción ya validada: abrir web, lanzar programa o mover a Milo.          |
+| `electron/lexicon-store.ts` | Dueño de `lexicon.json`: leer, añadir, borrar, mover de carpeta. Escritura atómica. |
+| `electron/window.ts`        | Crea la ventana; posición guardada, transparencia, always-on-top, click-through.    |
+| `electron/settings.ts`      | La ventana de ajustes: misma build, query distinta.                                 |
+| `electron/hotkey.ts`        | Registra el atajo global; informa si otro programa ya lo tiene.                     |
+| `electron/config.ts`        | Lee/escribe `config.json` en `app.getPath('userData')`.                             |
+| `electron/secrets.ts`       | Claves cifradas con `safeStorage`. Nunca en `config.json`.                          |
+| `electron/stt/`             | Voz a texto: interfaz `Transcriber` + implementación de Deepgram.                   |
+| `electron/preload.ts`       | Puente. Traduce métodos del `MiloBridge` a mensajes IPC concretos.                  |
 
 ### Contrato compartido
 
-| Archivo               | Responsabilidad                                             |
-| --------------------- | ----------------------------------------------------------- |
-| `src/shared/ipc.ts`   | Nombres de canales y tipos. **Fuente única de verdad.**     |
-| `src/shared/audio.ts` | WAV y remuestreo: puro, sin Electron, probado con el resto. |
+| Archivo                      | Responsabilidad                                                     |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `src/shared/ipc.ts`          | Nombres de canales y tipos. **Fuente única de verdad.**             |
+| `src/shared/actions.ts`      | Catálogo cerrado de acciones y validador. Falla en cerrado.         |
+| `src/shared/grammar.ts`      | Frase dictada → verbo + objeto. Normalización, difuso y respuestas. |
+| `src/shared/destinations.ts` | Los diez destinos de fábrica y el tipo `Destination`.               |
+| `src/shared/lexicon.ts`      | Lo aprendido: alias → destino, y su validación, pura y sin disco.   |
+| `src/shared/displays.ts`     | Numeración estable de pantallas para el verbo «mover».              |
+| `src/shared/audio.ts`        | WAV y remuestreo: puro, sin Electron, probado con el resto.         |
 
 ### Renderer (Angular)
 
@@ -73,10 +97,11 @@ métodos que `preload.ts` decidió publicar.
 | ----------------------------------------- | -------------------------------------------------------------------------------- |
 | `src/app/app.ts`                          | La ventana: arrastre por IPC, click-through y modo dev de zonas.                 |
 | `src/app/core/interaction/interaction.ts` | El bucle: atajo → escuchar → pensar → responder, y el ciclo de vida del mensaje. |
+| `src/app/core/orders/orders.ts`           | De una frase a algo que pasó: gramática, catálogo, ejecución y la burbuja.       |
 | `src/app/core/audio/vad.ts`               | Máquina de tiempos del VAD, sin Web Audio ni timers: se prueba con números.      |
 | `src/app/core/audio/capture.ts`           | Micrófono real: `getUserMedia` + `AnalyserNode` + calibración + PCM.             |
 | `src/app/core/stt/failure.ts`             | Los fallos de transcripción dichos en la burbuja y en los ajustes.               |
-| `src/app/features/settings/`              | La pantalla donde cada usuario pone su clave.                                    |
+| `src/app/features/settings/`              | Clave, léxico y ubicación del léxico.                                            |
 | `src/app/core/milo/milo-bridge.ts`        | Token `MILO`; si no hay Electron, devuelve un sustituto que funciona en Chrome.  |
 | `src/app/features/mascot/`                | El cuerpo: SVG + estados + animaciones + mirada que sigue al cursor.             |
 | `src/app/features/bubble/`                | La burbuja de texto.                                                             |
@@ -229,15 +254,13 @@ cualquier frecuencia de ratón. La contrapartida es el retardo (≈100 ms), del
 orden de la latencia de la persecución visual humana; subir la duración lo hace
 más lento y bajarla lo acerca a un tic.
 
-**8. La animación de `acting` se rehace en la fase 3, no antes.**
-Hoy `acting` dura 3,2 s fijos porque el texto es de mentira, y lo que se mueve es
-un `bounce` `infinite` de 620 ms más la boca abierta. Ese `infinite` es lo que
-permite aparcarla: la animación no depende de la duración, así que no se rompe
-cuando el estado pase a durar lo que dure la respuesta. Rehacerla ahora sería
-afinarla contra una ventana de tiempo que todavía no existe, y la fase 3 la
-redefine: texto de longitud variable y, si hay voz, una boca movida por amplitud
-de audio en vez de por `transform` en CSS. Queda como deuda consciente, no como
-olvido, y no bloquea el resto de fases.
+**8. `acting` sigue aparcado, y abrir no pasa por él.**
+`acting` duró 3,2 s fijos mientras el texto era de mentira. La fase 3 lo dejó sin
+uso: abrir una web o un programa tarda milisegundos, así que la burbuja dice
+"Abriendo YouTube" y vuelve a `idle`. La animación (un `bounce` `infinite` de 620
+ms más la boca abierta) ya no tiene duración de la que depender, y por eso se
+puede retomar cuando exista trabajo real que animar: si algún día una acción tarda
+de verdad, o si hay TTS, `acting` recupera sentido.
 
 Disparador para retomarla: que exista una duración real de `acting` y se sepa si
 habrá TTS.
@@ -307,13 +330,53 @@ Cuidado con el endpoint de validación: `/v1/models` de Deepgram es **público**
 responde 200 sin token. Se usó primero y una clave inventada se guardaba como
 buena; el fallo aparecía en la primera frase. `/v1/auth/token` sí es autenticado.
 
+## La fase 3: de la frase a lo que pasó
+
+Una orden recorre cuatro piezas, y cada una se prueba sola:
+
+| Pieza                  | Dónde           | Qué decide                                                  |
+| ---------------------- | --------------- | ----------------------------------------------------------- |
+| `shared/grammar.ts`    | renderer (puro) | De la frase dictada a verbo + objeto.                       |
+| `shared/actions.ts`    | ambos (puro)    | Si eso es una acción ejecutable. Falla en cerrado.          |
+| `core/orders/`         | renderer        | El orden: interpretar, ejecutar, y qué decir en la burbuja. |
+| `electron/executor.ts` | main            | Abrir la web, lanzar el programa o mover la ventana.        |
+
+**El catálogo es cerrado.** Hoy son tres acciones (`openUrl`, `openApp`,
+`moveMilo`) y nada más. `parseAction` no "arregla" lo que no encaja: una URL sin
+esquema, un `.bat`, una ruta UNC o un número de pantalla inventado se rechazan y
+se cuentan. Eso es lo que hace que un LLM pueda entrar más adelante sin cambiar la
+frontera de seguridad: el modelo propondría datos, y esta puerta los valida.
+
+**Resolver es tres pasos, no uno.** Exacto (minúsculas, sin acentos) → difuso
+(Levenshtein con umbral) → pregunta. El difuso del **verbo** resuelve —con seseo el
+dictado escribe "sierra" por "cierra"— y solo si lleva a un único verbo. El del
+**destino** propone, y ejecutar tras un sí es lo que cierra el círculo. Los verbos
+destructivos (`cerrar`, `apagar`) no adivinan: preguntan siempre, y la pregunta
+nombra el objeto.
+
+**El léxico es un diccionario, no un modelo.** `alias → destino`, editable, visible
+y borrable en Ajustes. Por defecto vive en `Documentos\Milo\lexicon.json`; el
+puntero está en `config.json`, porque un puntero junto al archivo se movería con
+él. Mover de carpeta es una secuencia —escribir, releer, apuntar, borrar— para que
+un corte deje dos copias y nunca cero. Si la carpeta desaparece (un disco
+extraíble), Milo sigue con la semilla y lo dice; no se auto-cura.
+
+**La pregunta se contesta hablando.** `asking` no es un fallo: es el estado en el
+que Milo espera. Para eso el micrófono se abre sin que pulses el atajo, con tope
+duro de 4 s, y solo acepta `sí` / `no` / `cancela` por la primera palabra. La
+acción viaja dentro de la pregunta (`OrderReport.confirm`), no se recalcula al
+contestar: entre pregunta y respuesta el léxico puede cambiar. Una orden nueva
+mata la pregunta; un `sí` no puede confirmar algo que ya no se preguntó.
+
 ## Qué está simulado (no confundir con real)
 
 | Parece               | Realidad                                                                        |
 | -------------------- | ------------------------------------------------------------------------------- |
 | Milo "escucha"       | Real: `getUserMedia` + VAD + Deepgram. El audio de la frase sale a Deepgram.    |
 | Milo "piensa"        | No hay LLM. `thinking` es la latencia real de la transcripción.                 |
-| Milo "responde"      | Repite lo transcrito. La respuesta del cerebro llega en la fase 3.              |
+| Milo "responde"      | Dice lo que hizo o lo que no entendió. No conversa: no hay generación de texto. |
+| Milo hace cosas      | Real: abre `http`/`https`, lanza un `.exe`/`.lnk` y mueve su ventana.           |
+| Lo que Milo aprende  | Real: `lexicon.json`, por defecto en `Documentos\Milo\`.                        |
 | La clave de voz      | Real: cifrada con `safeStorage` en `userData/secrets/`, nunca en `config.json`. |
 | Ajustes persistentes | Sí es real: `config.json` en `userData`.                                        |
 | Milo se arrastra     | Sí es real: el renderer avisa y el main mueve la ventana.                       |
@@ -346,9 +409,15 @@ npm run dev:web      # solo Chrome, para pulir el personaje
 | Cuánto silencio corta la frase            | `HANGOVER_MS` en `src/app/core/audio/capture.ts`                 |
 | Cuánto hay que hablar para abrirla        | `ONSET_MS` en `capture.ts`; umbral en `vad.ts`                   |
 | Cambiar el permiso que se concede         | `ALLOWED_PERMISSIONS` en `electron/window.ts`                    |
-| Cuánto tarda en "pensar" (simulado)       | Ya no: dura lo que tarde el proveedor de voz                     |
+| Cuánto tarda en "pensar"                  | Ya no: dura lo que tarde el proveedor de voz                     |
 | Cambiar de proveedor de voz               | `electron/stt/transcriber.ts` (interfaz `Transcriber`)           |
 | Cambiar modelo o idioma de transcripción  | `MODEL` y `LANGUAGE` en `electron/stt/transcriber.ts`            |
+| Qué webs y apps conoce de fábrica         | `SEED_DESTINATIONS` en `src/shared/destinations.ts`              |
+| Qué acciones existen                      | `MiloAction` y `parseAction` en `src/shared/actions.ts`          |
+| Cuánto se tolera un nombre mal dictado    | umbral de `editDistance` en `src/shared/grammar.ts`              |
+| Dónde vive lo aprendido por defecto       | `defaultLexiconFile()` en `electron/lexicon-store.ts`            |
+| Cuánto espera Milo un sí/no               | `ANSWER_*` en `src/app/core/interaction/interaction.ts`          |
+| Qué número es cada pantalla               | `src/shared/displays.ts`                                         |
 | Dónde se guarda la clave                  | `electron/secrets.ts`; nunca en `config.json`                    |
 | Cuánto y hasta dónde sigue al cursor      | `features/mascot/gaze.ts`                                        |
 
@@ -359,3 +428,7 @@ npm run dev:web      # solo Chrome, para pulir el personaje
 2. **El modelo nunca genera comandos de shell.** Elige de un catálogo cerrado de
    acciones. Un LLM gratis alucinando `rm -rf` no es un riesgo teórico.
 3. **`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`.**
+4. **`openUrl` solo acepta `http` y `https`.** `file:`, `data:` y `javascript:` se
+   rechazan en el main: la URL la propone una heurística, no una persona.
+5. **Una ruta de programa se valida y se abre sin shell.** Absoluta, existente,
+   `.exe` o `.lnk`, y nunca interpolada en una línea de comandos.

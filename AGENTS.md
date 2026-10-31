@@ -11,7 +11,11 @@ decisiones están en `docs/ARQUITECTURA.md`.
 
 - La fase actual está en la última entrada de `HISTORIAL.md`. Compruébala; no la recuerdes.
 - No afirmes que algo funciona porque lo dice un documento: abre el archivo o ejecuta la comprobación.
-- Lo simulado se marca `SIMULADO` en el código y se dice en la respuesta. Hoy no existe el cerebro: la transcripción y el micrófono sí son reales.
+- Lo simulado se marca `SIMULADO` en el código y se dice en la respuesta. Hoy no
+  hay cerebro conversacional —no hay LLM—, pero sí manos: Milo abre webs,
+  `http`/`https` y solo eso, abre programas instalados del usuario, se mueve entre
+  pantallas y aprende nombres en un léxico que, por defecto, vive en
+  `Documentos\Milo\lexicon.json`.
 
 ## Límites de seguridad (no negociables)
 

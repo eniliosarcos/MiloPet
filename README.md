@@ -12,26 +12,55 @@ de toda acción privilegiada. **El renderer nunca toca Node.**
 > [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md). El registro de cambios está en
 > [`HISTORIAL.md`](HISTORIAL.md).
 
-## Estado: fase 2 de 5
+## Estado: fase 3 de 5
 
 Lo que ya funciona:
 
 - Ventana transparente, sin marco, always-on-top, anclada abajo a la derecha.
 - Click-through en todo el área excepto sobre el personaje (no bloquea tu trabajo).
 - Atajo global `Ctrl+Shift+Space` con detección de conflicto (el aviso al
-  arrancar todavía se pierde; está en el backlog previo a la fase 2).
-- Máquina de estados `idle → listening → thinking → acting → idle`, que mueve
-  tanto al personaje como a la burbuja de texto.
+  arrancar todavía se pierde; está en el backlog).
+- Máquina de estados `idle → listening → thinking → idle`, más `asking` cuando
+  Milo duda, que mueve tanto al personaje como a la burbuja de texto.
 - **Micrófono real.** `listening` dura lo que dura tu frase: el VAD la cierra al
   dejar de hablar, sin botón de parar.
 - **Transcripción.** El audio de la frase va a Deepgram y la burbuja enseña lo
   que dijo. La clave la pone cada usuario y se guarda cifrada.
-- **Ajustes.** Clic derecho sobre Milo para pegar la clave o borrarla.
+- **Órdenes.** Se le habla en imperativo y hace una cosa: abrir una web, abrir un
+  programa instalado o moverse a otra pantalla. Si no entiende, lo dice.
+- **Léxico.** Aprende nombres en Ajustes, los enseña, los borra y se puede elegir
+  dónde vive el archivo.
+- **Confirmación hablada.** Cuando duda, Milo pregunta y escucha un «sí», un «no»
+  o un «cancela» sin que toques nada.
 
-Lo que **todavía es simulado**:
+Lo que **todavía no** hace:
 
-- No hay cerebro. La burbuja repite lo transcrito; la fase 3 la sustituye por
-  una respuesta.
+- No conversa: no hay LLM. Todo lo que entiende sale de una gramática verbo +
+  objeto, y lo que no entiende lo dice con el eco de lo oído.
+- No cierra programas ni apaga el equipo.
+- No habla: no hay voz de salida.
+
+## Qué le puedes pedir
+
+| Le dices                      | Qué hace                                      |
+| ----------------------------- | --------------------------------------------- |
+| «abre youtube», «abre github» | Abre la web en el navegador del sistema.      |
+| «abre spotify»                | Lanza un programa que le hayas enseñado.      |
+| «sierra spotify»              | Igual: con seseo el dictado escribe «sierra». |
+| «muévete a la pantalla 2»     | Mueve su ventana y dice dónde acabó.          |
+| «abre mi banco»               | Un alias que aprendiste en Ajustes.           |
+
+Solo abre `http` y `https`, y solo lanza `.exe` o `.lnk` que existan en este
+equipo: el catálogo es cerrado y no hay shell por medio.
+
+## Dónde vive lo que aprende
+
+El léxico (`alias → destino`) está en `Documentos\Milo\lexicon.json` por defecto,
+y en Ajustes se elige otra carpeta si prefieres tenerlo a mano o en un respaldo.
+No es un secreto, así que no va cifrado; la clave de voz sí, y sigue en
+`userData\secrets\`. Si lo mueves a mano, el puntero de `config.json` deja de
+encontrar el archivo y Milo arranca con la semilla: se cambia de carpeta desde
+Ajustes, que escribe el archivo nuevo, lo relee y recién entonces borra el viejo.
 
 ## Configurar la voz
 
@@ -112,13 +141,13 @@ npm run preview
 ## Estructura
 
 ```
-electron/          proceso main: ventana, atajo global, IPC, clave cifrada, STT
-src/shared/        contrato main ↔ renderer (tipos + canales) y utilidades de audio
-src/app/core/      bucle de interacción, audio (VAD + captura), token MILO
+electron/          proceso main: ventana, atajo, IPC, ejecutor, léxico, clave cifrada, STT
+src/shared/        contrato main ↔ renderer, catálogo de acciones, gramática y léxico
+src/app/core/      bucle de interacción, órdenes, audio (VAD + captura), token MILO
 src/app/features/  mascota (SVG), burbuja de texto y pantalla de ajustes
 .opencode/skills/  skills del repo: milo-ipc y milo-verify
 scripts/           comprobaciones de CI (historial)
-docs/              arquitectura y recorrido del código
+docs/              arquitectura, recorrido del código y backlog de la fase 3
 ```
 
 ## Convenciones

@@ -108,27 +108,78 @@ tres cosas:
 ### La máquina de estados
 
 ```
-idle ──(atajo)──► listening ──► thinking ──► acting ──► idle
-                     │                             └──► error (micrófono o atajo)
+idle ──(atajo)──► listening ──► thinking ──► idle
+                     │              │
+                     │              └──► asking ──(sí)──► ejecuta ──► idle
+                     │                        └──(no, cancela o 4 s)──► idle
                      └──(silencio)──► idle
+
+error ──► 4,2 s ──► idle   (micrófono, atajo ocupado o fallo del proveedor)
 ```
 
 `Interaction.start()` en `core/interaction/interaction.ts` es el único lugar que
 la mueve. El flag `busy` evita que una segunda pulsación interrumpa una
-interacción en curso.
+interacción en curso, con una excepción deliberada: la señal `awaiting` deja que
+el atajo funcione durante una pregunta, porque una orden nueva mata la pregunta
+en vez de quedarse sorda. Y cada entrada de `start()` abre una `round` nueva: todo
+`await` comprueba que su ronda sigue viva antes de tocar el estado, así que una
+respuesta lenta no puede resucitar una interacción que el usuario ya abandonó.
 
 El reparto entre real y simulado, que es lo que hay que tener claro:
 
 - **`listening` ya es real.** Abre el micrófono, mide el ruido de fondo y espera
   a que el VAD decida. No dura 1,5 s: dura lo que dures hablando. Si no dices
   nada, a los 6 s vuelve a `idle` sin mensaje.
-- **`thinking` ya es real.** Dura lo que tarde Deepgram en transcribir. Ahí entrará
-  el LLM en la fase 3.
-- **`acting` sigue simulado** con `ACTING_MS` y repite lo transcrito: el cerebro
-  que responde llega en la fase 3.
+- **`thinking` ya es real.** Dura lo que tarde Deepgram en transcribir. No hay LLM
+  detrás: lo que sigue es la gramática, y eso es instantáneo y local.
+- **`acting` está sin uso.** Abrir una web o un programa tarda milisegundos, así
+  que la orden se ejecuta y la burbuja cuenta lo que pasó. El estado queda
+  reservado para trabajo que de verdad tarde (decisión 8 de `ARQUITECTURA.md`).
+- **`asking` es una espera, no un fallo.** Milo hizo una pregunta con una acción
+  detrás y tiene el micrófono abierto para oír la respuesta.
 
 El comentario `SIMULADO` en el código marca lo que todavía no existe, para que
-nadie confunda la demo con la funcionalidad.
+nadie confunda la demo con la funcionalidad. Hoy queda poco: lo simulado es un
+cerebro conversacional, no el oído ni las manos.
+
+### De una frase a algo que pasó: `core/orders/`
+
+`Orders.run(heard)` es el pegamento de tres piezas que se prueban solas:
+
+1. **`shared/grammar.ts`** convierte la frase en verbo + objeto. Normaliza
+   (minúsculas, sin acentos, sin "milo"/"oye"/"por favor"), busca el verbo —con
+   una edición de tolerancia, porque con seseo el dictado escribe "sierra" por
+   "cierra"— y resuelve el objeto contra la semilla más lo aprendido.
+2. **`shared/actions.ts`** valida el resultado. No arregla nada: una URL sin
+   esquema o un `.bat` no se convierten en acción.
+3. **`milo.execute(action)`** cruza al main, donde `electron/executor.ts` abre la
+   web, lanza el programa o mueve la ventana.
+
+Cuando la gramática no llega a una acción, el objeto devuelto no es un error sino
+un motivo (`unknown-target`, `missing-target`, `unsupported-verb`,
+`unknown-verb`) y `orders.ts` decide qué decir. Si hay una pista clara
+("¿Era spotify?"), el estado es `asking` y la acción viaja en
+`OrderReport.confirm`; si no, es un fallo con el eco de lo oído, que es el único
+diagnóstico que le queda al usuario cuando el dictado falla.
+
+### La respuesta: pregunta → micrófono corto → tabla cerrada
+
+`Interaction.ask()` es el único sitio donde el micrófono se abre **sin** que
+pulses el atajo. Lo que lo hace aceptable son los límites, y ninguno es
+negociable:
+
+| Límite              | Valor                   | Por qué                                                |
+| ------------------- | ----------------------- | ------------------------------------------------------ |
+| Tope total          | 4 s (`ANSWER_MS`)       | Una respuesta son dos palabras; no se alarga.          |
+| Silencio que cierra | 600 ms                  | No hay frase que dictar.                               |
+| Calibración         | 150 ms y un frame       | Con 300 ms se comía un "sí" dicho enseguida.           |
+| Respuestas válidas  | `sí` / `no` / `cancela` | Por la primera palabra; "vale" no confirma nada.       |
+| Intentos            | 2                       | El reintento pregunta "¿Sí o no?" y después "Lo dejo." |
+
+El tope es **total**, no de la espera: quien empieza a hablar a los 3,9 s se queda
+sin terminar, y eso es correcto, porque nadie pidió esa escucha. La acción no se
+recalcula al contestar: se guardó con la pregunta, y el léxico puede haber
+cambiado entre una cosa y otra.
 
 ### El oído: `src/app/core/audio/` y `electron/stt/`
 
@@ -173,11 +224,17 @@ que es un componente raíz distinto: `src/main.ts` mira la query y arranca `App`
 `Settings`. Esa es la razón de que la ventana de ajustes no abra el micrófono ni
 se suscriba al atajo: no instancia la mascota.
 
+Esa misma ventana tiene hoy cuatro bloques: la clave, el léxico visible y
+borrable, el alta de destinos y dónde vive el archivo. Los dos selectores
+—programa y carpeta— son diálogos nativos del main (`pickApp`, `pickFolder`) y
+devuelven una ruta o `null`: el renderer nunca toca el disco, y por eso un script
+de verificación no puede pulsarlos (llama al canal que usa el botón).
+
 El recorrido de la clave, de la ventana al disco:
 
 1. El usuario pega la clave y pulsa Guardar.
 2. `setSttKey` la manda al main; el renderer no la vuelve a ver.
-3. El main la valida con `GET /models` antes de guardarla.
+3. El main la valida con `GET /v1/auth/token` antes de guardarla.
 4. `secrets.ts` la cifra con `safeStorage` en `userData/secrets/deepgram.bin`.
 5. `getSttStatus` solo responde `{ configured: true, provider: 'deepgram' }`.
 
@@ -320,7 +377,7 @@ acepta clics donde `elementFromPoint` lo encuentra (ver el truco del click-throu
 La burbuja dura `4000` ms de lectura más `420` ms de desvanecido, y ambos tiempos
 viven en `core/interaction/interaction.ts` (`BUBBLE_VISIBLE_MS`,
 `BUBBLE_FADE_MS`). El reloj arranca al volver a `idle`, no al aparecer el texto:
-así el tiempo de lectura es siempre el mismo, sin importar cuánto dure `acting`.
+así el tiempo de lectura es siempre el mismo, sin importar cuánto tardó la acción.
 
 Sin voz de salida, sin TTS. Es una decisión de producto: Milo aparece, dice algo
 breve y se va. Un asistente que habla cada dos minutos termina silenciado.
@@ -334,9 +391,14 @@ breve y se va. Un asistente que habla cada dos minutos termina silenciado.
 Define tres cosas:
 
 1. `CHANNELS` — los nombres de los canales IPC, como constantes.
-2. Los tipos (`MascotState`, `MiloConfig`, `HotkeyRegistration`, y los de voz:
-   `SttStatus`, `SttFailure`, `SpeechClip`, `TranscribeResult`, `SetKeyResult`).
+2. Los tipos (`MascotState`, `MiloConfig`, `HotkeyRegistration`, los de voz —
+   `SttStatus`, `SttFailure`, `SpeechClip`, `TranscribeResult`, `SetKeyResult`— y
+   los de la fase 3: `ActionResult`, `LexiconEntry`, `LexiconDraft`,
+   `LexiconLocation`).
 3. `MiloBridge` — la interfaz de lo que el renderer puede hacer.
+
+Las acciones no se declaran aquí: viven en `shared/actions.ts`, que es la puerta
+de seguridad, y `ipc.ts` solo transporta el resultado de haberlas validado.
 
 Este archivo se compila **dos veces**: dentro de Angular y dentro de Electron
 (ver `tsconfig.electron.json`). Por eso no puede importar nada: sería una
@@ -372,7 +434,10 @@ En orden:
    Dos instancias pelearían por el mismo atajo global.
 2. `registerIpc()` — conecta cada canal con su handler. Incluye la voz
    (`transcribe`, `getSttStatus`, `setSttKey`, `clearSttKey`), que es donde se
-   lee la clave cifrada y se llama a Deepgram.
+   lee la clave cifrada y se llama a Deepgram; la ejecución (`execute`, que
+   vuelve a validar antes de actuar); y el léxico (`get-lexicon`,
+   `add-lexicon-entry`, `remove-lexicon-entry`, `pick-app`, `pick-folder`,
+   `lexicon-location` y `set-lexicon-location`).
 3. `createMascotWindow()` — crea la ventana y cierra sus permisos.
 4. `startHotkey()` — registra el atajo guardado.
 
@@ -449,6 +514,44 @@ escrita en el propio archivo: **las API keys no van aquí nunca**. Viven cifrada
 con `safeStorage` (DPAPI en Windows) en `userData/secrets/`, y el renderer no las
 recibe de vuelta (ver la sección 3).
 
+### `executor.ts` — las manos
+
+Recibe una acción **ya validada** y la ejecuta. La validación no se repite aquí a
+propósito: una sola puerta, un solo sitio donde equivocarse. Y no hay shell de por
+medio —`shell.openExternal` y `shell.openPath` hablan con el sistema, no con
+`cmd`—, así que una ruta no puede convertirse en un comando.
+
+Dos trampas que ya costaron tiempo:
+
+- **`shell.openPath` no rechaza cuando falla.** Resuelve con el mensaje de error, y
+  con cadena vacía cuando abrió. Tratarlo como una promesa normal deja el fallo
+  invisible y la app "abre" sin abrir nada.
+- **El `default` es un `never`.** El día que el catálogo crezca, el compilador
+  obliga a decidir qué hace Milo con el caso nuevo en vez de caer en un no-op.
+
+Mover a Milo es `moveWindowToScreen(screen)`: si la pantalla no existe, la
+respuesta es `no-screen` con el total, para poder decir "solo tengo dos" en vez de
+no hacer nada en silencio.
+
+### `lexicon-store.ts` — el archivo de lo aprendido
+
+El proceso main es el único dueño de `lexicon.json`. El renderer lo lee por IPC y
+pide cambios por IPC, así que no hay dos escritores posibles.
+
+Tres decisiones que viven aquí:
+
+- **El puntero va en `config.json`, el contenido en la carpeta elegida.** Si el
+  puntero estuviera al lado del archivo, mover el archivo se lo llevaría consigo y
+  no habría forma de encontrarlo.
+- **Mover es una secuencia**: escribir en el destino, releerlo, apuntar y solo
+  entonces borrar el anterior. Un corte a mitad deja dos copias; nunca cero.
+- **No se fusiona.** Si el destino ya tiene un `lexicon.json`, se avisa y no se
+  sobrescribe: fusionar dos léxicos en silencio es cómo un alias se pisa sin que
+  nadie lo vea.
+
+Y `broadcastLexicon()` emite `lexicon:changed` a la mascota y a ajustes: con dos
+renderers, un alias añadido en una ventana no lo vería la otra hasta reiniciar.
+
 ---
 
 ## 9. El viaje completo de una pulsación
@@ -482,45 +585,56 @@ recibe de vuelta (ver la sección 3).
 8. electron/stt/             WAV + POST a Deepgram → texto (o un fallo clasificado)
         │
         ▼
-9. state = 'acting'          la burbuja enseña lo que transcribió
-                             (SIMULADO: el cerebro de la fase 3)
+9. core/orders/orders.ts     gramática (verbo + objeto) → catálogo → acción
+        │                    si duda: state = 'asking' y pregunta con la acción dentro
+        ▼
+10. milo.execute(action)     IPC → electron/executor.ts → web, programa o pantalla
         │
         ▼
-10. state = 'idle'           Milo vuelve a respirar
+11. state = 'idle'           la burbuja dice qué pasó ("Abriendo youtube.com")
         │
         ▼
-11. setTimeout(4000)         real: tiempo de lectura (BUBBLE_VISIBLE_MS)
+12. setTimeout(4000)         real: tiempo de lectura (BUBBLE_VISIBLE_MS)
         │
         ▼
-12. bubble-out (420ms)       la burbuja se desvanece y sale del DOM
+13. bubble-out (420ms)       la burbuja se desvanece y sale del DOM
 ```
 
-Ese es todo el sistema. La fase 3 reemplaza el paso 9: donde hoy la burbuja
-repite lo transcrito, irá la respuesta del cerebro.
+Ese es todo el sistema. La gramática sustituyó el paso donde antes la burbuja
+repetía lo transcrito, y no hay modelo de lenguaje en ningún punto del camino.
 
 Si en el paso 8 no hay clave guardada, el main responde `no-key` y la burbuja
 dice dónde configurarla. Ese es el otro camino, y el único que necesita al
 usuario haciendo algo antes de hablar.
 
+Y si en el paso 9 Milo pregunta, el viaje continúa sin atajo: `ask()` abre el
+micrófono 4 s, transcribe la respuesta, `parseAnswer()` la reduce a `yes` / `no` /
+`cancel` y solo el `yes` ejecuta la acción guardada. El `no` y la (x) no ejecutan
+nada; una orden nueva mata la pregunta.
+
 ---
 
 ## 10. Glosario mínimo
 
-| Término      | Traducción mental                                            |
-| ------------ | ------------------------------------------------------------ |
-| **Renderer** | La parte visual: Angular dentro de Chromium.                 |
-| **Main**     | La parte con permisos: Node dentro de Electron.              |
-| **Preload**  | El portero entre ambos.                                      |
-| **IPC**      | El "tubo" por donde viajan mensajes entre main y renderer.   |
-| **Signal**   | Una variable que avisa cuando cambia.                        |
-| **Effect**   | Código que se ejecuta solo cuando cambia un signal.          |
-| **OnPush**   | "No revises mi vista si no cambió nada".                     |
-| **CSP**      | Lista de qué puede cargar la página.                         |
-| **VAD**      | Detección de voz: saber cuándo hablas y cuándo callas.       |
-| **STT**      | Voz a texto: el modelo que convierte audio en palabras.      |
-| **BYOK**     | "Trae tu propia clave": cada usuario configura la suya.      |
-| **DPAPI**    | El cifrado de Windows; lo que usa `safeStorage` por debajo.  |
-| **Hotspot**  | La zona cliqueable y arrastrable: el personaje y la burbuja. |
+| Término      | Traducción mental                                                 |
+| ------------ | ----------------------------------------------------------------- |
+| **Renderer** | La parte visual: Angular dentro de Chromium.                      |
+| **Main**     | La parte con permisos: Node dentro de Electron.                   |
+| **Preload**  | El portero entre ambos.                                           |
+| **IPC**      | El "tubo" por donde viajan mensajes entre main y renderer.        |
+| **Signal**   | Una variable que avisa cuando cambia.                             |
+| **Effect**   | Código que se ejecuta solo cuando cambia un signal.               |
+| **OnPush**   | "No revises mi vista si no cambió nada".                          |
+| **CSP**      | Lista de qué puede cargar la página.                              |
+| **VAD**      | Detección de voz: saber cuándo hablas y cuándo callas.            |
+| **STT**      | Voz a texto: el modelo que convierte audio en palabras.           |
+| **BYOK**     | "Trae tu propia clave": cada usuario configura la suya.           |
+| **DPAPI**    | El cifrado de Windows; lo que usa `safeStorage` por debajo.       |
+| **Hotspot**  | La zona cliqueable y arrastrable: el personaje y la burbuja.      |
+| **Léxico**   | Lo que Milo aprendió en este equipo: `alias → destino`.           |
+| **Catálogo** | Las acciones que existen. Si no está, no se ejecuta.              |
+| **Difuso**   | Parecido por edición (Levenshtein): tolera un nombre mal dictado. |
+| **`asking`** | Estado de espera: Milo preguntó y escucha un sí/no/cancela.       |
 
 ---
 
@@ -549,8 +663,9 @@ recorrer la frontera.
 
 ## 12. Qué no tocar todavía
 
-- **No metas lógica de negocio en `app.ts`.** Es un orquestador. Cuando llegue el
-  cerebro, irá en `core/` y `app.ts` solo lo llamará.
+- **No metas lógica de negocio en `app.ts`.** Es un orquestador. La resolución de
+  órdenes vive en `core/orders/` y `app.ts` solo la llama; si algún día entra un
+  LLM de respaldo, ese es su sitio, no el componente.
 - **No añadas `nodeIntegration: true` "para probar".** Es exactamente el atajo
   que convierte este proyecto en un agujero de seguridad.
 - **No guardes claves en `config.json`.** Usa `safeStorage`.

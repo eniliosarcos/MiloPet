@@ -9,9 +9,9 @@ import { Vad, medianLevel, thresholdForFloor } from './vad';
  * supresión de ruido y ganancia automática, y el grafo de audio está aquí. En el
  * proceso main habría que meter dependencias nativas para lo mismo.
  *
- * La captura no guarda audio todavía: solo mide energía para saber cuándo
- * empieza y cuándo acaba la frase. El PCM viajará al main el día que exista el
- * STT, y ese día se añade un `MediaStreamAudioSourceNode` más, no otra captura.
+ * La captura guarda el PCM de la frase además de medir energía: devuelve las
+ * muestras y el main las convierte en WAV y las manda al proveedor de voz. Lo que
+ * la captura no hace es decidir cuándo acaba la frase; eso es del VAD.
  */
 
 /** Duración de cada frame de análisis. 50 ms son 20 medidas por segundo. */
