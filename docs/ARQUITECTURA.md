@@ -12,15 +12,20 @@ que necesitas leer antes de tocar código.
 Angular dibuja al personaje; Electron es dueño de la ventana, del atajo global y
 de todo lo que requiere permisos. **El renderer nunca toca Node.**
 
-## Estado actual: fase 3 de 5
+## Estado actual: fase 3 cerrada, fase 4 planificada
 
-| Fase | Qué añade                                                   | Estado    |
-| ---- | ----------------------------------------------------------- | --------- |
-| 1    | Ventana + atajo global + máquina de estados + personaje     | ✅ hecho  |
-| 2    | Micrófono, VAD, transcripción (STT)                         | ✅ hecho  |
-| 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación | ✅ hecho  |
-| 4    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)   | pendiente |
-| 5    | Contexto (ventana activa, resumen de pantalla)              | pendiente |
+| Fase | Qué añade                                                         | Estado      |
+| ---- | ----------------------------------------------------------------- | ----------- |
+| 1    | Ventana + atajo global + máquina de estados + personaje           | ✅ hecho    |
+| 2    | Micrófono, VAD, transcripción (STT)                               | ✅ hecho    |
+| 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación       | ✅ hecho    |
+| 4    | Encontrar y elegir: índice del equipo, lista de candidatos, Steam | planificado |
+| 5    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)         | pendiente   |
+| 6    | Contexto (ventana activa, resumen de pantalla)                    | pendiente   |
+
+La fase 4 está planificada en `docs/BACKLOG-FASE-4.md`: Milo busca en lo que hay
+instalado, cuenta lo que encontró y deja elegir. Nada se aprende sin que el
+usuario lo confirme.
 
 La fase 3 **no lleva LLM**, y eso es una decisión, no un aplazamiento. El
 producto no es un compañero que conversa: es un ejecutor de órdenes al que se le

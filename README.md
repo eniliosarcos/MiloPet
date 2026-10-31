@@ -12,14 +12,14 @@ de toda acción privilegiada. **El renderer nunca toca Node.**
 > [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md). El registro de cambios está en
 > [`HISTORIAL.md`](HISTORIAL.md).
 
-## Estado: fase 3 de 5
+## Estado: fase 3 cerrada, fase 4 en planificación
 
 Lo que ya funciona:
 
 - Ventana transparente, sin marco, always-on-top, anclada abajo a la derecha.
 - Click-through en todo el área excepto sobre el personaje (no bloquea tu trabajo).
-- Atajo global `Ctrl+Shift+Space` con detección de conflicto (el aviso al
-  arrancar todavía se pierde; está en el backlog).
+- Atajo global `Ctrl+Shift+Space`; si otra aplicación lo tiene, Milo lo dice al
+  arrancar en la burbuja.
 - Máquina de estados `idle → listening → thinking → idle`, más `asking` cuando
   Milo duda, que mueve tanto al personaje como a la burbuja de texto.
 - **Micrófono real.** `listening` dura lo que dura tu frase: el VAD la cierra al
@@ -37,6 +37,7 @@ Lo que **todavía no** hace:
 
 - No conversa: no hay LLM. Todo lo que entiende sale de una gramática verbo +
   objeto, y lo que no entiende lo dice con el eco de lo oído.
+- No busca en el equipo lo que no le hayas enseñado (fase 4).
 - No cierra programas ni apaga el equipo.
 - No habla: no hay voz de salida.
 
@@ -147,7 +148,7 @@ src/app/core/      bucle de interacción, órdenes, audio (VAD + captura), token
 src/app/features/  mascota (SVG), burbuja de texto y pantalla de ajustes
 .opencode/skills/  skills del repo: milo-ipc y milo-verify
 scripts/           comprobaciones de CI (historial)
-docs/              arquitectura, recorrido del código y backlog de la fase 3
+docs/              arquitectura, recorrido del código y backlogs de fase
 ```
 
 ## Convenciones

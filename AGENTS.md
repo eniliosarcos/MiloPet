@@ -71,10 +71,10 @@ ventana se vea: `baseHref` y CSP solo fallan bajo `file://`.
 
 ## Dónde va cada cosa
 
-| Necesito                      | Documento                      |
-| ----------------------------- | ------------------------------ |
-| Entender el código en orden   | `docs/RECORRIDO-DEL-CODIGO.md` |
-| Mapa de archivos y decisiones | `docs/ARQUITECTURA.md`         |
-| Qué cambió y por qué          | `HISTORIAL.md`                 |
-| Qué falta y qué se decidió    | `docs/BACKLOG-FASE-3.md`       |
-| Cómo se trabaja en este repo  | este archivo                   |
+| Necesito                      | Documento                                                                |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| Entender el código en orden   | `docs/RECORRIDO-DEL-CODIGO.md`                                           |
+| Mapa de archivos y decisiones | `docs/ARQUITECTURA.md`                                                   |
+| Qué cambió y por qué          | `HISTORIAL.md`                                                           |
+| Qué falta y qué se decidió    | `docs/BACKLOG-FASE-3.md` (cerrada) y `docs/BACKLOG-FASE-4.md` (en curso) |
+| Cómo se trabaja en este repo  | este archivo                                                             |

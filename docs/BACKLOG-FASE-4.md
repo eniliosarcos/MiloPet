@@ -1,0 +1,243 @@
+# Backlog de la fase 4 — encontrar y elegir
+
+Documento de trabajo, no de historia. Recoge lo que se decidió, lo que se
+descubrió y lo que falta, para que el plan no viva solo en una conversación.
+
+**Cómo se actualiza:** cada punto tiene estado. Cuando algo se implementa, se
+marca `hecho` con el hash del commit. Cuando aparece un entendimiento nuevo que
+corrige lo escrito aquí, se añade a [Malentendidos corregidos](#malentendidos-corregidos)
+y se ajusta la decisión afectada. Este archivo envejece; si deja de ser cierto,
+es un bug.
+
+---
+
+## De dónde sale esta fase
+
+La fase 3 terminó con una promesa a medias. La decisión de producto decía
+«si no entiende, Milo pregunta y **guarda la respuesta** en disco, y así el
+diccionario crece con el uso». Lo primero está: Milo pregunta «¿Era spotify?» y
+acepta un sí. Lo segundo no: un «sí» abre el destino y **no escribe nada** en el
+léxico (`Orders.confirm()` → `execute()`, sin escritura). El léxico solo crece a
+mano desde Ajustes.
+
+Y hay una consecuencia más grande: hoy Milo conoce diez webs de fábrica y lo que
+le hayas enseñado. Nada del equipo. Si el programa que quieres abrir no está en
+el léxico, Milo no tiene forma de saber que existe, aunque lo esté usando todos
+los días.
+
+El objetivo de esta fase, en palabras del dueño del producto: **que Milo busque,
+cuente lo que encontró y deje elegir**. No adivinar por el usuario.
+
+---
+
+## La fase 4 cambia de tema
+
+El roadmap decía «fase 4: multimedia y sistema». Esta fase no es eso: no añade
+reproductores, ni cerrar programas, ni apagar. Añade la puerta de entrada bien
+hecha. Por eso se reordena:
+
+| Antes         | Ahora                   |
+| ------------- | ----------------------- |
+| 4. Multimedia | 4. Encontrar y elegir   |
+| 5. Contexto   | 5. Multimedia y sistema |
+| —             | 6. Contexto (pantalla)  |
+
+Motivo: multimedia trae dominios nuevos y con riesgo (OAuth, matar procesos);
+encontrar y elegir **profundiza** lo que ya existe, con la misma frontera de
+seguridad. Se hace primero lo que hace sólido el camino que ya se usa.
+
+---
+
+## Alcance cerrado
+
+| Dentro de la fase 4                                            | Fuera (fase posterior)                                 |
+| -------------------------------------------------------------- | ------------------------------------------------------ |
+| Índice de lo instalado, leído del menú Inicio                  | Buscar en todo el disco                                |
+| Índice de juegos de Steam, leído de sus manifiestos            | Juegos de Epic, GOG o Battle.net por protocolo         |
+| Sugerencia con confirmación cuando hay un candidato claro      | Búsqueda semántica («ponme música»)                    |
+| Lista de hasta 3 candidatos, con «otros» y elección por número | Elegir entre más de tres por voz, sin mirar la burbuja |
+| Guardar en el léxico solo lo que el usuario elige              | Aprender solo, sin confirmación                        |
+| Abrir un juego de Steam por `appid`                            | Abrir archivos, carpetas o apps portables sin acceso   |
+| Decir la verdad cuando hay varios parecidos                    | LLM como respaldo de la gramática                      |
+
+---
+
+## Decisiones
+
+Cada una existe por una contrapartida concreta; si se cambia, se cambia aquí.
+La numeración continúa la de la fase 3 para que no haya dos `D5`.
+
+**D17. El índice y el léxico son dos cosas distintas.**
+El **índice** es lo que hay en el equipo: se reconstruye cada arranque, vive en
+memoria y no se escribe. El **léxico** es cómo lo llamas tú: vive en
+`Documentos\Milo\lexicon.json`, es editable y se borra. Mezclarlos es el error
+clásico: desinstalas Spotify, el índice deja de verlo y el léxico se queda con un
+nombre que abre un fantasma. Con dos listas, el fantasma se ve y se borra.
+
+**D18. Nada se guarda por descubrir.**
+Solo se guarda lo que el usuario elige: con un «sí» o con un número. Motivo
+medido: los 106 accesos del menú Inicio de este equipo incluyen «Uninstall
+Node.js», «Readme» y «Navegación privada con Firefox». Guardar al descubrir
+convierte el léxico en un basurero y le quita al usuario la única propiedad que
+tiene sobre lo que Milo entiende.
+
+**D19. El descubrimiento no es un LLM.**
+Leer el menú Inicio y los manifiestos de Steam es determinista y tarda
+milisegundos. Un modelo no tiene ojos en el disco: si le preguntas si tienes
+Spotify instalado, contesta con lo probable en el mundo, no con lo que hay en tu
+`C:\`. Eso es una alucinación con acento de certeza. El LLM queda para lo otro:
+frases que la gramática no entiende (`D1`), y eso es otra fase.
+
+**D20. El índice no se persiste.**
+Se construye al arrancar, en memoria. Un índice guardado miente en cuanto
+desinstalas algo, y un archivo que miente es peor que uno que no existe.
+
+**D21. El filtro por nombre se declara y se deja corregir.**
+Fuera los accesos cuyo nombre contenga `uninstall`, `desinstalar`, `readme`,
+`website`, `licen`, `help` o `ayuda`. Es heurística: puede escaparse algo. Se
+acepta porque la salida es barata —borrar en Ajustes y no volver a confirmarlo— y
+porque el filtro perfecto exigiría resolver el destino de cada `.lnk` por COM,
+que no aporta nada que el usuario no vea ya con el nombre.
+
+**D22. Tres candidatos por página, y «otros».**
+La ventana mide 340 × 340 (`electron/window.ts`), así que tres filas legibles es
+el techo real, no una preferencia. Orden: primero el más parecido a lo dictado
+(la misma distancia de edición que ya existe), después alfabético, para que
+«abre counter» deje `Counter-Strike` en el 1.
+
+**D23. La lista tiene su propio reloj: 10 s por página, y se reinicia con «otros».**
+Los 4 s de `ANSWER_MS` están calibrados para un sí/no. Leer tres nombres y
+decidir no cabe ahí, y que la pregunta se cierre sola mientras se lee es el peor
+fallo posible: parece que Milo ignoró al usuario.
+
+**D24. Ordinales con y sin artículo.**
+«uno», «el uno», «dos», «el dos», hasta el número de filas visibles. Hoy
+`parseAnswer` solo mira la primera palabra, así que «el dos» devuelve nada. Un
+número fuera de rango no elige: se dice qué números hay y no se abre nada.
+
+**D25. Elegir es confirmar.**
+El candidato elegido se guarda como alias del nombre que se dictó y se abre, en
+ese orden (escribir antes de abrir deja rastro aunque abrir falle). Cancelar no
+guarda nada. Es la mitad que faltaba de la decisión de producto de la fase 3.
+
+**D26. `openSteamGame` lleva un número, nunca una URI.**
+El catálogo acepta hoy `http` y `https` y eso no se relaja con una URL libre.
+La acción nueva es `{ kind: 'openSteamGame', appid }` con `appid` entero positivo
+y validado en `parseAction`. El renderer manda un número; el proceso main compone
+`steam://rungameid/<appid>` y lo abre. El modelo —hoy la gramática, mañana un
+LLM— sigue sin poder inventar un esquema, una ruta ni un `exec`.
+
+**D27. Steam se lee donde Steam escribe.**
+`steamapps/libraryfolders.vdf` dice qué bibliotecas hay —en este equipo tres:
+`C:`, `E:\Juegos`, `F:\Juegos`— y cada `steamapps/appmanifest_<appid>.acf` dice
+el nombre del juego instalado. Sin registro, sin shell, sin módulo nativo. Fuera
+los manifiestos que no son juegos: `Steamworks Common Redistributables`,
+`Steam Linux Runtime`, `Proton`.
+
+**D28. Un juego se anuncia como juego.**
+La burbuja y la confirmación dicen «juego de Steam», no «app». Si el usuario ve
+«¿Abro Counter-Strike?» no sabe si abre el juego o una carpeta; la etiqueta cuesta
+una palabra y evita un fallo confuso.
+
+---
+
+## Lo que rompe el cambio (auditoría del código real)
+
+| #   | Qué                                                                  | Dónde                                        | Estado      |
+| --- | -------------------------------------------------------------------- | -------------------------------------------- | ----------- |
+| 1   | `parseAnswer` solo mira la primera palabra: «el dos» no se entiende  | `src/shared/grammar.ts:142`                  | pendiente   |
+| 2   | `Answer` es `yes \| no \| cancel`: falta elegir por número           | `src/shared/grammar.ts:126`                  | pendiente   |
+| 3   | `asking` guarda una sola acción; no hay lista ni página              | `src/shared/ipc.ts` (`OrderReport`)          | pendiente   |
+| 4   | `ANSWER_MS = 4000` no da para leer tres nombres                      | `src/app/core/interaction/interaction.ts:50` | pendiente   |
+| 5   | La burbuja es texto y una (x): no hay filas numeradas                | `src/app/features/bubble/bubble.html`        | pendiente   |
+| 6   | `MiloAction` tiene tres formas y ninguna abre un juego               | `src/shared/actions.ts`                      | pendiente   |
+| 7   | No existe ningún índice del equipo                                   | — (verificado: cero coincidencias)           | pendiente   |
+| 8   | Un «sí» confirmado no escribe en el léxico                           | `src/app/core/orders/orders.ts:104`          | pendiente   |
+| 9   | `nearestName` solo sugiere si el parecido es único; con varios calla | `src/shared/grammar.ts`                      | pendiente   |
+| 10  | La ventana mide 340 × 340: la lista tiene techo                      | `electron/window.ts:7`                       | restricción |
+| 11  | Toda capacidad nueva cruza `ipc.ts` → `preload.ts` (regla del repo)  | `electron/preload.ts`                        | restricción |
+
+Lo que **no** se toca: captura y VAD, STT, secretos cifrados, arrastre, mirada,
+click-through y la validación de `parseAction`.
+
+---
+
+## Plan de commits
+
+Tres cortes; cada uno se prueba solo y se puede parar entre medias.
+
+### Corte 1 — descubrir (sin interacción nueva)
+
+| #   | Commit                                                         | Se verifica con                                                        | Estado    |
+| --- | -------------------------------------------------------------- | ---------------------------------------------------------------------- | --------- |
+| 1   | `feat(main)`: índice del menú Inicio (lectura, filtro, dedupe) | tests puros del filtro; la ventana real: cuántos encuentra             | pendiente |
+| 2   | `feat(orders)`: sugerencia con confirmación y guardado del sí  | la ventana real: «abre steam» → pregunta → sí → abre y queda aprendido | pendiente |
+
+### Corte 2 — elegir entre varios
+
+| #   | Commit                                                            | Se verifica con                                           | Estado    |
+| --- | ----------------------------------------------------------------- | --------------------------------------------------------- | --------- |
+| 3   | `feat(bubble)`: lista de tres filas y «y N más»                   | la ventana real: legible a 340 px, sin desbordar          | pendiente |
+| 4   | `feat(interaction)`: elección, «otros», ordinales y reloj de 10 s | tests de la máquina de estados; la ventana real: «el dos» | pendiente |
+
+### Corte 3 — juegos de Steam
+
+| #   | Commit                                                                | Se verifica con                                                                        | Estado    |
+| --- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------- |
+| 5   | `feat(main)`: bibliotecas y manifiestos de Steam                      | test puro del parseo de `.vdf` y `.acf`; la ventana real: los 15 juegos de este equipo | pendiente |
+| 6   | `feat(shared)`: `openSteamGame` validado y ejecutado                  | tests de rechazo (appid no entero, cero, negativo); la ventana real: abre un juego     | pendiente |
+| 7   | `docs`: fase 4 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                                             | pendiente |
+
+---
+
+## Cómo se verifica cada corte en la ventana real
+
+Un build verde no prueba nada de esto. La sonda CDP de la skill `milo-verify`
+sirve para leer la burbuja y el estado, pero **los diálogos nativos y el foco no
+se pueden automatizar**.
+
+1. Corte 1: «abre steam» sin tenerlo en el léxico → la burbuja pregunta, no abre.
+   «no» → no abre y Ajustes sigue sin la entrada. «sí» → abre y Ajustes la
+   muestra.
+2. Corte 2: buscar algo con varios parecidos (en este equipo hay tres «World of
+   Warcraft») → tres filas, «otros» pagina, «el dos» abre el segundo.
+3. Corte 3: «abre counter» → «juego de Steam» → abre. Y un `appid` que no exista
+   debe fallar en voz, no lanzar una excepción.
+
+---
+
+## Riesgos y límites aceptados
+
+- **Portables sin acceso directo**: invisibles. Siguen entrando a mano.
+- **Accesos a carpetas** (por ejemplo «Administrative Tools»): abrirían el
+  Explorador. No es destructivo, así que se acepta; si molesta, se borra.
+- **Apps de la Tienda**: su acceso es un `.lnk` y se abre por el mismo camino,
+  pero hay que probarlo en la ventana real antes de prometerlo.
+- **Nombres largos en 340 px**: se truncan con «…»; el nombre completo se ve al
+  elegir.
+- **Micro abierto 10 s**: el ruido ambiental puede colar una palabra, pero el
+  parser solo acepta ordinales, «otros» y «cancela». Lo demás no elige nada.
+- **Un juego desinstalado** deja su alias en el léxico: abre Steam y falla. D17
+  lo explica y Ajustes lo borra.
+
+---
+
+## Para la próxima sesión
+
+Antes de tocar la fase 4, siguen pendientes dos pruebas humanas de la fase 3:
+
+**1. Probar con voz lo que solo está probado con micrófono falso:** «no»,
+«cancela», el tope de 4 s y el reintento «¿Sí o no?». El «sí» ya se probó.
+
+**2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
+pudo automatizar (un script no pulsa un diálogo nativo).
+
+---
+
+## Malentendidos corregidos
+
+| Fecha      | Lo que se creía                                       | Lo que es                                                                | Consecuencia                                                      |
+| ---------- | ----------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| 2026-10-31 | La fase 4 tocaba multimedia y sistema                 | Primero hay que cerrar «encontrar y elegir»; multimedia pasa a la fase 5 | Se reordena el roadmap y esta fase se llama `BACKLOG-FASE-4`      |
+| 2026-10-31 | Para «buscar si lo tengo instalado» hace falta un LLM | El disco lo sabe con certeza; un modelo solo lo supone                   | El descubrimiento es determinista (D19); el LLM queda para frases |
+| 2026-10-31 | Descubrir algo basta para aprenderlo                  | Aprender es una decisión del usuario, no un efecto del descubrimiento    | Solo se guarda lo que se elige (D18)                              |
