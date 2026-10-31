@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import type { MiloAction } from '../shared/actions';
 import type { MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
 import { App } from './app';
 import { VOICE, type CaptureResult, type VoiceCapture } from './core/audio/capture';
@@ -18,6 +19,8 @@ function createFakeBridge() {
   /** Pasos del arrastre en orden: `start`, `move`, `end`. */
   const drag: string[] = [];
   let settingsOpened = 0;
+  /** Acciones que el bucle mandó ejecutar, en orden. */
+  const executed: MiloAction[] = [];
   /** Transcripción pendiente: la resuelve el test con `respond` o `reject`. */
   let answer: ((result: TranscribeResult) => void) | null = null;
 
@@ -52,9 +55,8 @@ function createFakeBridge() {
     setState() {
       /* sin efecto */
     },
-    async execute() {
-      // La fase 3 conectará el bucle con el ejecutor; aquí solo hace falta que
-      // el contrato esté completo.
+    async execute(action) {
+      executed.push(action);
       return { ok: true };
     },
     transcribe() {
@@ -82,6 +84,7 @@ function createFakeBridge() {
   return {
     bridge,
     drag,
+    executed,
     pressHotkey: () => press?.(),
     get settingsOpened() {
       return settingsOpened;
@@ -206,7 +209,6 @@ function pointer(type: string, init: MouseEventInit = {}, pointerId = 1): MouseE
  *
  * `thinking` ya no está: su duración la decide el proveedor de voz.
  */
-const ACTING_MS = 3200;
 const BUBBLE_VISIBLE_MS = 4000;
 const BUBBLE_FADE_MS = 420;
 const ERROR_MS = 4200;
@@ -295,15 +297,17 @@ describe('App', () => {
     expect(stateOf(fixture)).toBe('thinking');
     expect(fake.transcribing).toBe(true);
 
-    fake.respond('Hola Milo');
+    fake.respond('abre youtube');
     await flush();
     fixture.detectChanges();
 
-    expect(stateOf(fixture)).toBe('acting');
-    expect(findBubble(fixture)?.textContent?.trim()).toBe('Hola Milo');
+    // Abrir algo tarda milisegundos: no hay `acting` fingiendo esfuerzo.
+    expect(stateOf(fixture)).toBe('idle');
+    expect(findBubble(fixture)?.textContent?.trim()).toBe('Abriendo youtube.com.');
+    expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://youtube.com' }]);
   });
 
-  it('muestra lo transcrito y lo desvanece solo', async () => {
+  it('muestra el resultado de la orden y lo desvanece solo', async () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -313,18 +317,12 @@ describe('App', () => {
     voice.heard();
     await flush();
     fixture.detectChanges();
-    fake.respond('Ponme música');
+    fake.respond('abre youtube');
     await flush();
     fixture.detectChanges();
 
-    expect(stateOf(fixture)).toBe('acting');
-    expect(findBubble(fixture)?.textContent?.trim()).toBe('Ponme música');
-
-    // Vuelve a idle y arranca la cuenta de lectura.
-    vi.advanceTimersByTime(ACTING_MS);
-    fixture.detectChanges();
     expect(stateOf(fixture)).toBe('idle');
-    expect(findBubble(fixture)).not.toBeNull();
+    expect(findBubble(fixture)?.textContent?.trim()).toBe('Abriendo youtube.com.');
 
     // Un segundo antes del límite el mensaje sigue entero.
     vi.advanceTimersByTime(BUBBLE_VISIBLE_MS - 1000);
@@ -340,6 +338,28 @@ describe('App', () => {
     vi.advanceTimersByTime(BUBBLE_FADE_MS);
     fixture.detectChanges();
     expect(findBubble(fixture)).toBeNull();
+  });
+
+  it('cuando no entiende, devuelve lo que oyó para poder corregirlo', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('Hola Milo');
+    await flush();
+    fixture.detectChanges();
+
+    // El eco es el único diagnóstico que queda al quitar la transcripción de la
+    // burbuja: sin él, un fallo de reconocimiento es invisible.
+    const bubble = findBubble(fixture);
+    expect(bubble?.getAttribute('data-tone')).toBe('error');
+    expect(bubble?.textContent).toContain('No te entendí');
+    expect(bubble?.textContent).toContain('Hola Milo');
+    expect(fake.executed).toEqual([]);
   });
 
   it('no responde si no se oyó nada', async () => {
@@ -464,7 +484,7 @@ describe('App', () => {
     voice.heard();
     await flush();
     fixture.detectChanges();
-    fake.respond('Ponme música');
+    fake.respond('abre youtube');
     await flush();
     fixture.detectChanges();
 
@@ -491,7 +511,7 @@ describe('App', () => {
     voice.heard();
     await flush();
     fixture.detectChanges();
-    fake.respond('Ponme música');
+    fake.respond('abre youtube');
     await flush();
     fixture.detectChanges();
 
@@ -513,11 +533,8 @@ describe('App', () => {
     voice.heard();
     await flush();
     fixture.detectChanges();
-    fake.respond('Primera respuesta');
+    fake.respond('abre youtube');
     await flush();
-    fixture.detectChanges();
-
-    vi.advanceTimersByTime(ACTING_MS);
     fixture.detectChanges();
 
     const close = fixture.nativeElement.querySelector('.bubble__close') as HTMLButtonElement;
@@ -534,11 +551,11 @@ describe('App', () => {
     voice.heard();
     await flush();
     fixture.detectChanges();
-    fake.respond('Segunda respuesta');
+    fake.respond('abre github');
     await flush();
     fixture.detectChanges();
 
-    expect(findBubble(fixture)?.textContent?.trim()).toBe('Segunda respuesta');
+    expect(findBubble(fixture)?.textContent?.trim()).toBe('Abriendo github.com.');
   });
 
   it('arrastra la ventana por IPC: pointerdown, pasos y pointerup', () => {

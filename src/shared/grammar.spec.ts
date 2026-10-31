@@ -1,0 +1,141 @@
+import type { DestinationMap } from './destinations';
+import { normalizePhrase, parseCommand } from './grammar';
+
+/**
+ * La gramática se prueba con frases escritas a mano, que es exactamente lo que
+ * llega desde el proveedor de voz después de transcribir. Los casos que importan
+ * son los de "esto no es lo que quise decir": un falso positivo abre una web que
+ * nadie pidió.
+ */
+
+const destinations: DestinationMap = {
+  youtube: { kind: 'url', url: 'https://youtube.com' },
+  python: { kind: 'url', url: 'https://python.org' },
+  spotify: { kind: 'app', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+};
+
+const parse = (phrase: string) => parseCommand(phrase, destinations);
+
+describe('normalizePhrase', () => {
+  it('quita acentos, mayúsculas y puntuación', () => {
+    expect(normalizePhrase('Ábreme YouTube, por favor.')).toBe('abreme youtube por favor');
+  });
+
+  it('conserva el punto de un dominio y se come el final', () => {
+    expect(normalizePhrase('Abre youtube.com.')).toBe('abre youtube.com');
+  });
+});
+
+describe('parseCommand', () => {
+  it('entiende abrir un sitio del mapa', () => {
+    expect(parse('abre youtube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+  });
+
+  it('entiende abrir un programa del mapa', () => {
+    expect(parse('abre spotify')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+  });
+
+  it('se come el artículo, el ruido y las cortesías de alrededor', () => {
+    for (const phrase of [
+      'abre la web de youtube',
+      'abre la pagina de youtube',
+      'abre youtube, por favor',
+      'abre el youtube',
+      'Milo, abre youtube',
+      'oye Milo, abre youtube',
+      'por favor abre youtube',
+    ]) {
+      expect(parse(phrase)).toEqual({
+        kind: 'action',
+        action: { kind: 'openUrl', url: 'https://youtube.com' },
+      });
+    }
+  });
+
+  it('no se come una palabra que forma parte del nombre', () => {
+    const conNombreLargo: DestinationMap = {
+      ...destinations,
+      'mi banco': { kind: 'url', url: 'https://banco.example' },
+    };
+
+    expect(parseCommand('abre mi banco', conNombreLargo)).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://banco.example' },
+    });
+  });
+
+  it('abre un dominio dictado sin obligar a decir la palabra mapa', () => {
+    expect(parse('abre python.org')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://python.org' },
+    });
+  });
+
+  it('entiende mover a Milo a una pantalla, con número o con palabra', () => {
+    for (const phrase of ['mueve a milo a la pantalla 2', 'mueve a la pantalla dos']) {
+      expect(parse(phrase)).toEqual({
+        kind: 'action',
+        action: { kind: 'moveMilo', screen: 2 },
+      });
+    }
+  });
+
+  it('pide la pantalla cuando se la piden sin número', () => {
+    expect(parse('mueve a milo')).toEqual({ kind: 'missing-target', verb: 'move' });
+  });
+
+  it('pide el objeto cuando solo hay verbo', () => {
+    expect(parse('abre')).toEqual({ kind: 'missing-target', verb: 'open' });
+  });
+
+  it('dice que no conoce un destino en vez de inventarlo', () => {
+    // "espotifai" no está en el mapa: adivinar es otra decisión, con su riesgo.
+    expect(parse('abre el espotifai')).toEqual({
+      kind: 'unknown-target',
+      verb: 'open',
+      target: 'espotifai',
+    });
+  });
+
+  it('reconoce cerrar y apagar para poder decir que no se hacen', () => {
+    expect(parse('cierra spotify')).toEqual({ kind: 'unsupported-verb', verb: 'close' });
+    expect(parse('apaga el ordenador')).toEqual({ kind: 'unsupported-verb', verb: 'shutdown' });
+  });
+
+  it('tolera la letra que el dictado cambia en el verbo', () => {
+    // Con seseo, "cierra" y "sierra" suenan igual y el proveedor escribe la
+    // segunda: sin esta tolerancia, el verbo nunca se reconoce en esas voces.
+    expect(parse('sierra spotify')).toEqual({ kind: 'unsupported-verb', verb: 'close' });
+    expect(parse('habre youtube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+    expect(parse('abreme youtube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+  });
+
+  it('no tolera dos letras ni se queda con el primer candidato', () => {
+    // A dos ediciones ya no es un error de dictado, es otra palabra.
+    expect(parse('abrios youtube')).toEqual({ kind: 'unknown-verb' });
+    expect(parse('apgx el ordenador')).toEqual({ kind: 'unknown-verb' });
+  });
+
+  it('no inventa una orden cuando la frase no manda nada', () => {
+    for (const phrase of ['hola milo', 'ponme música', 'qué hora es', '']) {
+      expect(parse(phrase)).toEqual({ kind: 'unknown-verb' });
+    }
+  });
+
+  it('no abre nada por una palabra suelta que suena a verbo', () => {
+    // "a" y "abrir" son cosas distintas: el verbo tiene que ser la primera palabra.
+    expect(parse('youtube abre')).toEqual({ kind: 'unknown-verb' });
+  });
+});

@@ -56,6 +56,14 @@ ve y se borra.
 **D3. Resolución en tres pasos.** Exacto (normalizado: minúsculas, sin acentos)
 → difuso (Levenshtein con umbral, que **propone** y no ejecuta) → pregunta.
 
+El difuso **no es solo del objeto**: el verbo también lo necesita y ahí no
+propone, resuelve. Con seseo, "cierra" y "sierra" suenan iguales y el proveedor
+escribe la segunda siempre, así que exigir el verbo exacto hace que media
+población no pueda cerrar nada nunca. Se acepta una edición de distancia y solo
+si lleva a un único verbo; dos candidatos distintos es ambigüedad y ahí se
+prefiere no entender. Medido: `sierra` → `close`, `habre` → `open`; `abrios` no
+pasa.
+
 **D4. Los verbos destructivos nunca adivinan.** `abrir`, `buscar` y `enfocar`
 pueden resolverse en difuso y ejecutarse con aviso. `cerrar` y `apagar` piden
 confirmación **siempre**, y la pregunta nombra el objeto exacto: "¿Cierro
@@ -160,7 +168,7 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 1   | `feat(shared)`: catálogo de acciones y validador de destinos          | tests puros: `file:`, `javascript:`, rutas relativas        | hecho · `11f96ca` |
 | 2   | `feat(main)`: ejecutar acciones del catálogo por IPC                  | la ventana real: `window.milo.execute(...)` desde la sonda  | hecho · sonda     |
 | 2b  | `feat(main)`: mover a Milo a otra pantalla (misma PR que el 2)        | la ventana real: la sonda movió entre tres pantallas        | hecho · sonda     |
-| 3   | `feat(core)`: gramática verbo + objeto, con destinos semilla          | tests con frases: "abre spotify", "abre el espotifai"       | pendiente         |
+| 3   | `feat(orders)`: gramática, destinos semilla y ejecución               | la ventana real: "abre youtube" y "sierra spotify"          | hecho · pendiente |
 | 4   | `feat(core)`: léxico persistido + `lexicon:changed`                   | guarda atómica, alias `learned`, destino inválido rechazado | pendiente         |
 | 5   | `feat(core)`: resolver; estado `asking`; cancelar con el atajo        | tests del umbral; difuso no ejecuta                         | pendiente         |
 | 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                         | pendiente         |
@@ -203,3 +211,4 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 2026-10-29 | Fase 3 = cerebro conversacional y acciones en la 4 | Fase 3 = manos + gramática + léxico; el LLM es respaldo opcional | Se reordena el roadmap y la fase 4 queda para multimedia y sistema        |
 | 2026-10-29 | Preguntar exige un campo de texto y ganar el foco  | La burbuja ya es interactiva y la voz resuelve un sí/no          | Cero UI nueva para confirmar; el alta de destinos va a ajustes            |
 | 2026-10-29 | "Mover" era un verbo suelto sin objeto             | Mover a Milo entre pantallas; lo demás son otras features        | Se añade D14 y el número de pantalla pasa a ser nuestro, no el de Windows |
+| 2026-10-30 | El difuso hacía falta solo para el destino         | El verbo también: con seseo el STT escribe "sierra" por "cierra" | D3 se amplía; el verbo tolera una edición si lleva a un único verbo       |

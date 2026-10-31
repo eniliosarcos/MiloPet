@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { HotkeyRegistration, MascotState } from '../../../shared/ipc';
 import { VOICE, type CaptureResult } from '../audio/capture';
 import { MILO } from '../milo/milo-bridge';
+import { Orders } from '../orders/orders';
 import { bubbleMessage } from '../stt/failure';
 
 /**
@@ -35,16 +36,11 @@ const BUBBLE_FADE_MS = 420;
  */
 const ERROR_MS = 4200;
 
-/**
- * SIMULADO: la fase 3 sustituye este tiempo por la duración de la respuesta.
- * La animación de `acting` se rehace entonces (decisión 8).
- */
-const ACTING_MS = 3200;
-
 @Injectable({ providedIn: 'root' })
 export class Interaction {
   private readonly milo = inject(MILO);
   private readonly voice = inject(VOICE);
+  private readonly orders = inject(Orders);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Timers pendientes, para poder cancelarlos si el servicio se destruye. */
@@ -66,9 +62,11 @@ export class Interaction {
   }
 
   /**
-   * Una interacción completa: escuchar de verdad, pensar (simulado) y responder
-   * (simulado). La duración de `listening` ya no es una constante: la decide el
-   * VAD, que cierra la frase cuando dejas de hablar.
+   * Una interacción completa: escuchar, transcribir y **hacer lo que se pidió**.
+   *
+   * La duración de `listening` la decide el VAD y la de `thinking` el proveedor.
+   * El texto transcrito ya no es la respuesta: es una orden, y quien la cumple o
+   * la rechaza es `Orders`.
    */
   async start(): Promise<void> {
     if (this.busy) return;
@@ -132,14 +130,27 @@ export class Interaction {
       return;
     }
 
-    this.state.set('acting');
-    this.message.set(text);
+    // Ya hay una frase. Se interpreta y se ejecuta; abrir algo tarda
+    // milisegundos, así que no pasa por `acting` (decisión 7 del backlog): la
+    // burbuja cuenta qué pasó y Milo vuelve a `idle`.
+    const report = await this.orders.run(text);
 
-    this.after(ACTING_MS, () => {
-      this.state.set('idle');
+    if (!this.alive) {
       this.busy = false;
+      return;
+    }
+
+    this.busy = false;
+
+    if (report.ok) {
+      this.tone.set('neutral');
+      this.message.set(report.message);
+      this.state.set('idle');
       this.scheduleDismiss();
-    });
+      return;
+    }
+
+    this.fail(report.message);
   }
 
   /** Un fallo del atajo global, contado con el nombre de la combinación. */

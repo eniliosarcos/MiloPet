@@ -1,0 +1,130 @@
+import { Injectable, inject, signal } from '@angular/core';
+
+import type { MiloAction } from '../../../shared/actions';
+import type { DestinationMap } from '../../../shared/destinations';
+import { SEED_DESTINATIONS } from '../../../shared/destinations';
+import type { ParsedCommand } from '../../../shared/grammar';
+import { parseCommand } from '../../../shared/grammar';
+import type { ActionResult } from '../../../shared/ipc';
+import { MILO } from '../milo/milo-bridge';
+
+/**
+ * De una frase dictada a algo que pasó en el equipo.
+ *
+ * Es el pegamento de tres piezas que ya se prueban solas: la gramática interpreta,
+ * el catálogo valida y el proceso main ejecuta. Aquí solo se decide el orden y se
+ * traduce el resultado a una frase para la burbuja.
+ *
+ * Vive en un servicio y no dentro del bucle por lo mismo que la captura de audio:
+ * el bucle ya coordina micrófono, estados y timers, y esto se puede probar con un
+ * puente de mentira.
+ */
+
+/** Lo que el bucle necesita para hablar: el texto y si salió bien. */
+export interface OrderReport {
+  readonly message: string;
+  readonly ok: boolean;
+}
+
+/** Lo que no llegó a ser una acción. */
+type Miss = Exclude<ParsedCommand, { kind: 'action' }>;
+
+@Injectable({ providedIn: 'root' })
+export class Orders {
+  private readonly milo = inject(MILO);
+
+  /**
+   * Los destinos que Milo conoce hoy.
+   *
+   * Es una señal porque el léxico aprendido tiene que poder sumarse sin recrear el
+   * servicio: cuando exista su archivo, esto será semilla + aprendidos.
+   */
+  readonly destinations = signal<DestinationMap>(SEED_DESTINATIONS);
+
+  /** Interpreta la frase, ejecuta lo que entendió y devuelve qué decir. */
+  async run(heard: string): Promise<OrderReport> {
+    const parsed = parseCommand(heard, this.destinations());
+
+    // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
+    // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
+    // queda al usuario para saber qué transcribió el proveedor.
+    if (parsed.kind !== 'action') return { message: describeMiss(parsed, heard), ok: false };
+
+    const result = await this.milo.execute(parsed.action);
+
+    return result.ok
+      ? { message: describeDone(parsed.action, result), ok: true }
+      : { message: describeFailure(result), ok: false };
+  }
+}
+
+function describeMiss(parsed: Miss, heard: string): string {
+  switch (parsed.kind) {
+    case 'unknown-target':
+      return `No conozco «${parsed.target}». Añádelo en Ajustes.`;
+
+    case 'missing-target':
+      return parsed.verb === 'move' ? '¿A qué pantalla?' : '¿Qué abro?';
+
+    case 'unsupported-verb':
+      return parsed.verb === 'shutdown'
+        ? 'Apagar el equipo no lo hago.'
+        : 'Cerrar programas todavía no lo hago.';
+
+    case 'unknown-verb':
+      return `No te entendí: «${heard.trim()}».`;
+  }
+}
+
+function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: true }>): string {
+  switch (action.kind) {
+    case 'openUrl':
+      return `Abriendo ${hostOf(action.url)}.`;
+
+    case 'openApp':
+      return `Abriendo ${nameOf(action.path)}.`;
+
+    case 'moveMilo':
+      // El número solo significa algo si Milo lo dice: es el que definimos
+      // nosotros, no el que enseña Windows.
+      return result.placement
+        ? `Estoy en la pantalla ${result.placement.screen} de ${result.placement.total}.`
+        : 'Movido.';
+  }
+}
+
+function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
+  switch (result.failure) {
+    case 'invalid':
+      return 'Eso no puedo abrirlo.';
+
+    case 'missing':
+      return 'No encuentro ese programa en este equipo.';
+
+    case 'no-screen':
+      return result.screens === 1
+        ? 'Solo tengo una pantalla.'
+        : `Solo tengo ${result.screens ?? 0} pantallas.`;
+
+    case 'unsupported':
+      return 'Eso todavía no sé hacerlo.';
+
+    case 'unknown':
+      return 'No pude abrirlo.';
+  }
+}
+
+/** El nombre corto de una web: `www.youtube.com` se lee mejor como `youtube.com`. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+/** El nombre de un programa sin carpeta ni extensión. */
+function nameOf(path: string): string {
+  const name = path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1);
+  return name.replace(/\.(exe|lnk)$/i, '');
+}
