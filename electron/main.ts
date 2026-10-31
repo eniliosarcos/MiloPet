@@ -1,9 +1,12 @@
 import { app, ipcMain, Menu } from 'electron';
 
 import { parseAction } from '../src/shared/actions';
+import type { LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
+import { checkEntry } from '../src/shared/lexicon';
 import {
   CHANNELS,
   type ActionResult,
+  type LexiconResult,
   type MascotState,
   type SetKeyResult,
   type SpeechClip,
@@ -13,8 +16,9 @@ import {
 import { readConfig, writeConfig } from './config';
 import { executeAction } from './executor';
 import { disposeHotkeys, registerHotkey } from './hotkey';
+import { existsFile, readLexicon, removeEntry, upsertEntry } from './lexicon-store';
 import { canStoreSecrets, clearSecret, readSecret, writeSecret } from './secrets';
-import { openSettingsWindow } from './settings';
+import { getSettingsWindow, openSettingsWindow } from './settings';
 import { DeepgramTranscriber, TranscriberError } from './stt/transcriber';
 import {
   createMascotWindow,
@@ -171,7 +175,63 @@ function registerIpc(): void {
 
   ipcMain.on(CHANNELS.openSettings, () => openSettingsWindow());
 
+  registerLexiconIpc();
+
   ipcMain.on(CHANNELS.quit, () => app.quit());
+}
+
+/**
+ * Avisa a las dos ventanas de que el léxico cambió.
+ *
+ * Son dos renderers distintos con su propia copia en memoria: la de Milo resuelve
+ * órdenes y la de ajustes pinta la lista. Sin este aviso, añadir un nombre en
+ * ajustes no lo vería Milo hasta reiniciar, y el usuario concluiría que no se
+ * guardó.
+ */
+function broadcastLexicon(entries: LexiconEntry[]): void {
+  for (const win of [getMascotWindow(), getSettingsWindow()]) {
+    if (win && !win.isDestroyed()) win.webContents.send(CHANNELS.lexiconChanged, entries);
+  }
+}
+
+function registerLexiconIpc(): void {
+  ipcMain.handle(CHANNELS.getLexicon, () => readLexicon());
+
+  ipcMain.handle(
+    CHANNELS.addLexiconEntry,
+    async (_event, draft: LexiconDraft): Promise<LexiconResult> => {
+      // El renderer no se cree: se valida otra vez aquí, con la misma función que
+      // usa la gramática al buscar.
+      const check = checkEntry(draft);
+      if (!check.ok) return { ok: false, failure: check.failure };
+
+      // La existencia del archivo es lo único que el módulo puro no puede saber.
+      if (check.entry.target.kind === 'app' && !(await existsFile(check.entry.target.path))) {
+        return { ok: false, failure: 'missing' };
+      }
+
+      try {
+        const entries = await upsertEntry(draft);
+        broadcastLexicon(entries);
+        return { ok: true, entries };
+      } catch {
+        return { ok: false, failure: 'unknown' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    CHANNELS.removeLexiconEntry,
+    async (_event, alias: unknown): Promise<LexiconResult> => {
+      try {
+        const entries = await removeEntry(typeof alias === 'string' ? alias : '');
+        broadcastLexicon(entries);
+        return { ok: true, entries };
+      } catch {
+        return { ok: false, failure: 'unknown' };
+      }
+    },
+  );
 }
 
 function notifyHotkeyPress(): void {

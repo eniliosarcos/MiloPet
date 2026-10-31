@@ -1,11 +1,12 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import type { MiloAction } from '../../../shared/actions';
-import type { DestinationMap } from '../../../shared/destinations';
-import { SEED_DESTINATIONS } from '../../../shared/destinations';
+import { SEED_DESTINATIONS, type DestinationMap } from '../../../shared/destinations';
 import type { ParsedCommand } from '../../../shared/grammar';
 import { parseCommand } from '../../../shared/grammar';
 import type { ActionResult } from '../../../shared/ipc';
+import type { LexiconEntry } from '../../../shared/lexicon';
+import { toDestinationMap } from '../../../shared/lexicon';
 import { MILO } from '../milo/milo-bridge';
 
 /**
@@ -32,14 +33,28 @@ type Miss = Exclude<ParsedCommand, { kind: 'action' }>;
 @Injectable({ providedIn: 'root' })
 export class Orders {
   private readonly milo = inject(MILO);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Lo aprendido en este equipo. Empieza vacío hasta que el main contesta. */
+  private readonly learned = signal<readonly LexiconEntry[]>([]);
 
   /**
-   * Los destinos que Milo conoce hoy.
+   * Los destinos que Milo conoce: la semilla más lo aprendido.
    *
-   * Es una señal porque el léxico aprendido tiene que poder sumarse sin recrear el
-   * servicio: cuando exista su archivo, esto será semilla + aprendidos.
+   * Es `computed` y no un signal que se rellena a mano porque son dos fuentes con
+   * una regla —lo aprendido gana— y tenerla en un solo sitio evita que la ventana
+   * de ajustes y la de Milo resuelvan distinto.
    */
-  readonly destinations = signal<DestinationMap>(SEED_DESTINATIONS);
+  readonly destinations = computed<DestinationMap>(() =>
+    toDestinationMap(this.learned(), SEED_DESTINATIONS),
+  );
+
+  constructor() {
+    void this.milo.getLexicon().then((entries) => this.learned.set(entries));
+
+    // Sin esta baja, cada ventana que se destruya deja un listener vivo en el main.
+    this.destroyRef.onDestroy(this.milo.onLexiconChanged((entries) => this.learned.set(entries)));
+  }
 
   /** Interpreta la frase, ejecuta lo que entendió y devuelve qué decir. */
   async run(heard: string): Promise<OrderReport> {

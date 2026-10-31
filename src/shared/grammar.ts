@@ -147,6 +147,18 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
     : { kind: 'unknown-target', verb, target };
 }
 
+/**
+ * Normaliza un nombre para el léxico.
+ *
+ * Es la misma limpieza que se aplica al objeto de una orden: artículos fuera,
+ * ruido fuera, cortesías fuera. Tiene que ser la misma función y no una parecida,
+ * porque si guardaras "el banco" y la gramática buscara "banco", el alias no
+ * encontraría nunca.
+ */
+export function normalizeAlias(text: string): string {
+  return cleanTarget(normalizePhrase(text).split(' ').filter(Boolean));
+}
+
 /** Quita lo que acompaña al objeto sin serlo y devuelve el nombre limpio. */
 function cleanTarget(tokens: readonly string[]): string {
   let index = 0;
@@ -174,9 +186,11 @@ function stripCourtesy(target: string): string {
     clean = false;
 
     for (const courtesy of TRAILING_COURTESY) {
-      // Nunca dejar el objeto vacío: "por favor" a secas es "no dijiste qué".
-      if (cleaned.length > courtesy.length && cleaned.endsWith(` ${courtesy}`)) {
-        cleaned = cleaned.slice(0, -(courtesy.length + 1));
+      // Si el objeto era solo la cortesía, queda vacío a propósito: quien llama
+      // decide qué significa, y "no dijiste qué" es mejor respuesta que buscar un
+      // destino llamado "por favor".
+      if (cleaned === courtesy || cleaned.endsWith(` ${courtesy}`)) {
+        cleaned = cleaned === courtesy ? '' : cleaned.slice(0, -(courtesy.length + 1));
         clean = true;
       }
     }

@@ -73,6 +73,21 @@ function createFakeBridge() {
     async clearSttKey() {
       return { configured: false, provider: null };
     },
+    async getLexicon() {
+      return [];
+    },
+    async addLexiconEntry(draft) {
+      return {
+        ok: true,
+        entries: [{ alias: draft.alias, target: { kind: 'url', url: 'https://a.dev/' } }],
+      };
+    },
+    async removeLexiconEntry() {
+      return { ok: true, entries: [] };
+    },
+    onLexiconChanged() {
+      return () => undefined;
+    },
     openSettings() {
       settingsOpened += 1;
     },

@@ -14,10 +14,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 import type { MiloAction } from '../src/shared/actions';
+import type { LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import type {
   ActionResult,
   CHANNELS,
   HotkeyRegistration,
+  LexiconResult,
   MascotState,
   MiloBridge,
   MiloConfig,
@@ -42,6 +44,10 @@ const CH = {
   getSttStatus: 'milo:stt-status',
   setSttKey: 'milo:set-stt-key',
   clearSttKey: 'milo:clear-stt-key',
+  getLexicon: 'milo:get-lexicon',
+  addLexiconEntry: 'milo:add-lexicon-entry',
+  removeLexiconEntry: 'milo:remove-lexicon-entry',
+  lexiconChanged: 'milo:lexicon-changed',
   openSettings: 'milo:open-settings',
   quit: 'milo:quit',
 } as const satisfies { [K in keyof typeof CHANNELS]: (typeof CHANNELS)[K] };
@@ -86,6 +92,16 @@ const bridge: MiloBridge = {
   setSttKey: (key: string) => ipcRenderer.invoke(CH.setSttKey, key) as Promise<SetKeyResult>,
 
   clearSttKey: () => ipcRenderer.invoke(CH.clearSttKey) as Promise<SttStatus>,
+
+  getLexicon: () => ipcRenderer.invoke(CH.getLexicon) as Promise<LexiconEntry[]>,
+
+  addLexiconEntry: (draft: LexiconDraft) =>
+    ipcRenderer.invoke(CH.addLexiconEntry, draft) as Promise<LexiconResult>,
+
+  removeLexiconEntry: (alias: string) =>
+    ipcRenderer.invoke(CH.removeLexiconEntry, alias) as Promise<LexiconResult>,
+
+  onLexiconChanged: (handler) => subscribe<LexiconEntry[]>(CH.lexiconChanged, handler),
 
   openSettings: () => ipcRenderer.send(CH.openSettings),
 

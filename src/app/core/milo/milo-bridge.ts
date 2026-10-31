@@ -6,6 +6,8 @@ import {
   type MiloBridge,
   type MiloConfig,
 } from '../../../shared/ipc';
+import type { LexiconEntry } from '../../../shared/lexicon';
+import { checkEntry } from '../../../shared/lexicon';
 
 /**
  * Sustituto que se usa cuando la app corre en un navegador normal
@@ -20,7 +22,10 @@ import {
 function createBrowserBridge(): MiloBridge {
   const hotkeyHandlers = new Set<() => void>();
   const failureHandlers = new Set<(failure: HotkeyRegistration) => void>();
+  const lexiconHandlers = new Set<(entries: LexiconEntry[]) => void>();
   let config: MiloConfig = { hotkey: DEFAULT_HOTKEY };
+  /** El léxico del navegador: en memoria, se pierde al recargar. */
+  let learned: LexiconEntry[] = [];
 
   // Equivalente en navegador del atajo global: aquí sí se puede escuchar el
   // teclado directamente sobre la página.
@@ -96,6 +101,30 @@ function createBrowserBridge(): MiloBridge {
     },
     async clearSttKey() {
       return { configured: false, provider: null };
+    },
+    async getLexicon() {
+      // En el navegador el léxico vive en memoria y se pierde al recargar: sirve
+      // para probar la gramática, no para guardar nada.
+      return [...learned];
+    },
+    async addLexiconEntry(draft) {
+      const check = checkEntry(draft);
+      if (!check.ok) return { ok: false, failure: check.failure };
+
+      learned = [...learned.filter((entry) => entry.alias !== check.entry.alias), check.entry];
+      lexiconHandlers.forEach((handler) => handler(learned));
+      return { ok: true, entries: learned };
+    },
+    async removeLexiconEntry(alias) {
+      learned = learned.filter((entry) => entry.alias !== alias);
+      lexiconHandlers.forEach((handler) => handler(learned));
+      return { ok: true, entries: learned };
+    },
+    onLexiconChanged(handler) {
+      lexiconHandlers.add(handler);
+      return () => {
+        lexiconHandlers.delete(handler);
+      };
     },
     openSettings() {
       // En el navegador la pantalla de ajustes es la misma página con otra

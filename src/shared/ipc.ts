@@ -7,6 +7,7 @@
  */
 
 import type { MiloAction } from './actions';
+import type { LexiconDraft, LexiconEntry, LexiconFailure } from './lexicon';
 
 /** Nombres de los canales IPC. Fuente única de verdad: un error de tipeo no compila. */
 export const CHANNELS = {
@@ -38,6 +39,14 @@ export const CHANNELS = {
   setSttKey: 'milo:set-stt-key',
   /** renderer -> main: borra la clave guardada. */
   clearSttKey: 'milo:clear-stt-key',
+  /** renderer -> main: pide el léxico aprendido. */
+  getLexicon: 'milo:get-lexicon',
+  /** renderer -> main: añade o reemplaza un nombre y su destino. */
+  addLexiconEntry: 'milo:add-lexicon-entry',
+  /** renderer -> main: borra un nombre del léxico. */
+  removeLexiconEntry: 'milo:remove-lexicon-entry',
+  /** main -> renderer: el léxico cambió; se manda a todas las ventanas. */
+  lexiconChanged: 'milo:lexicon-changed',
   /** renderer -> main: abre la ventana de ajustes. */
   openSettings: 'milo:open-settings',
   /** renderer -> main: cierra la aplicación. */
@@ -137,6 +146,20 @@ export type ActionResult =
   | { readonly ok: true; readonly placement?: ScreenPlacement }
   | { readonly ok: false; readonly failure: ActionFailure; readonly screens?: number };
 
+/**
+ * Por qué no se guardó un nombre en el léxico.
+ *
+ * Suma a los fallos del borrador dos que solo se saben en el proceso main:
+ * `missing` es una ruta que no existe en este equipo, y `unknown` es un fallo al
+ * escribir el archivo.
+ */
+export type LexiconEditFailure = LexiconFailure | 'missing' | 'unknown';
+
+/** Resultado de tocar el léxico: si salió bien, la lista entera para repintar. */
+export type LexiconResult =
+  | { readonly ok: true; readonly entries: LexiconEntry[] }
+  | { readonly ok: false; readonly failure: LexiconEditFailure };
+
 /** La superficie que el preload expone al renderer. */
 export interface MiloBridge {
   /** Se suscribe a las pulsaciones del atajo. Devuelve la función para desuscribirse. */
@@ -202,6 +225,24 @@ export interface MiloBridge {
 
   /** Abre (o enfoca) la ventana de ajustes. */
   openSettings(): void;
+
+  /**
+   * El léxico aprendido en este equipo.
+   *
+   * El renderer lo pide al arrancar y se queda escuchando los cambios: son dos
+   * ventanas (Milo y ajustes) y sin el aviso la una no se enteraría de lo que hizo
+   * la otra hasta reiniciar.
+   */
+  getLexicon(): Promise<LexiconEntry[]>;
+
+  /** Añade o reemplaza un nombre. Devuelve la lista entera si lo aceptó. */
+  addLexiconEntry(draft: LexiconDraft): Promise<LexiconResult>;
+
+  /** Borra un nombre. Devuelve la lista entera. */
+  removeLexiconEntry(alias: string): Promise<LexiconResult>;
+
+  /** Avisa cuando el léxico cambia, venga el cambio de la ventana que venga. */
+  onLexiconChanged(handler: (entries: LexiconEntry[]) => void): () => void;
 
   quit(): void;
 }

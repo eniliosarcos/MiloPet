@@ -19,6 +19,11 @@ const SETTINGS_SIZE = { width: 480, height: 580 };
 
 let settingsWindow: BrowserWindow | null = null;
 
+/** La ventana de ajustes, si está abierta. La necesita el aviso del léxico. */
+export function getSettingsWindow(): BrowserWindow | null {
+  return settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : null;
+}
+
 export function openSettingsWindow(): void {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     settingsWindow.show();

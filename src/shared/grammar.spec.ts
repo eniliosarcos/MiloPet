@@ -92,6 +92,8 @@ describe('parseCommand', () => {
 
   it('pide el objeto cuando solo hay verbo', () => {
     expect(parse('abre')).toEqual({ kind: 'missing-target', verb: 'open' });
+    // "por favor" a secas tampoco es un destino: es no haber dicho qué.
+    expect(parse('abre por favor')).toEqual({ kind: 'missing-target', verb: 'open' });
   });
 
   it('dice que no conoce un destino en vez de inventarlo', () => {
