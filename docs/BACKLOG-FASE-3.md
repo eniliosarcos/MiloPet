@@ -64,6 +64,23 @@ si lleva a un único verbo; dos candidatos distintos es ambigüedad y ahí se
 prefiere no entender. Medido: `sierra` → `close`, `habre` → `open`; `abrios` no
 pasa.
 
+El **destino** tolera lo mismo, con una diferencia: ahí sí se ejecuta, porque el
+verbo es reversible (abrir) y la burbuja dice qué se abrió. Si la distancia es
+mayor o hay dos candidatos, no se actúa y se nombra el parecido más cercano.
+La razón está medida: en la primera prueba real de voz, la misma orden llegó como
+`spotify`, `sputify` y `putifique` en cinco intentos. Exigir el nombre exacto deja
+el léxico inservible justo cuando el proveedor varía.
+
+Y cuando no hay coincidencia, el objeto se prueba recortando palabras del final:
+"spotify ponme musica" termina encontrando `spotify`. Es determinista y no adivina
+en medio del nombre.
+
+**D15. Hablar y no ser transcrito no puede ser silencio.** Hoy, si el VAD abre y
+el proveedor devuelve texto vacío, Milo vuelve a `idle` sin decir nada; eso es
+indistinguible de que la app se haya roto. Callarse solo vale cuando no se oyó voz
+(`heardSpeech === false`), que es el caso "pulsaste y no hablaste". Si hubo voz y
+no hay texto, se dice "No te oí bien".
+
 **D4. Los verbos destructivos nunca adivinan.** `abrir`, `buscar` y `enfocar`
 pueden resolverse en difuso y ejecutarse con aviso. `cerrar` y `apagar` piden
 confirmación **siempre**, y la pregunta nombra el objeto exacto: "¿Cierro
@@ -163,22 +180,27 @@ mirada y click-through.
 
 Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 
-| #   | Commit                                                                | Se verifica con                                             | Estado            |
-| --- | --------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------- |
-| 1   | `feat(shared)`: catálogo de acciones y validador de destinos          | tests puros: `file:`, `javascript:`, rutas relativas        | hecho · `11f96ca` |
-| 2   | `feat(main)`: ejecutar acciones del catálogo por IPC                  | la ventana real: `window.milo.execute(...)` desde la sonda  | hecho · sonda     |
-| 2b  | `feat(main)`: mover a Milo a otra pantalla (misma PR que el 2)        | la ventana real: la sonda movió entre tres pantallas        | hecho · sonda     |
-| 3   | `feat(orders)`: gramática, destinos semilla y ejecución               | la ventana real: "abre youtube" y "sierra spotify"          | hecho · `b83c12b` |
-| 4   | `feat(core)`: léxico persistido + `lexicon:changed`                   | guarda atómica, alias `learned`, destino inválido rechazado | pendiente         |
-| 5   | `feat(core)`: resolver; estado `asking`; cancelar con el atajo        | tests del umbral; difuso no ejecuta                         | pendiente         |
-| 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                         | pendiente         |
-| 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | añadir "mi banco" y abrirlo                                 | pendiente         |
-| 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                  | pendiente         |
+| #   | Commit                                                                | Se verifica con                                            | Estado            |
+| --- | --------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------- |
+| 1   | `feat(shared)`: catálogo de acciones y validador de destinos          | tests puros: `file:`, `javascript:`, rutas relativas       | hecho · `11f96ca` |
+| 2   | `feat(main)`: ejecutar acciones del catálogo por IPC                  | la ventana real: `window.milo.execute(...)` desde la sonda | hecho · sonda     |
+| 2b  | `feat(main)`: mover a Milo a otra pantalla (misma PR que el 2)        | la ventana real: la sonda movió entre tres pantallas       | hecho · sonda     |
+| 3   | `feat(orders)`: gramática, destinos semilla y ejecución               | la ventana real: "abre youtube" y "sierra spotify"         | hecho · `b83c12b` |
+| 4   | `feat(lexicon)`: léxico persistido + `lexicon:changed`                | la ventana real: "abre spotify" abrió Spotify tres veces   | hecho · `2223956` |
+| 5   | `feat(orders)`: difuso del destino, recorte y aviso de "no te oí"     | tests del umbral; la ventana real: "no te oí bien"         | hecho · pendiente |
+| 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                        | pendiente         |
+| 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | añadir "mi banco" y abrirlo                                | pendiente         |
+| 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | pendiente         |
 
 ---
 
 ## Abierto
 
+- **El dictado puede comerse el verbo.** Medido: «abre spotify ponme música» llegó
+  como «Ahora Spotify bomba música», y sin verbo no hay nada que resolver. La
+  gramática no puede inventarlo; la mitigación es el eco, que deja ver qué se oyó.
+  Si esto se vuelve frecuente, la salida es un modelo que lea la frase entera, no
+  más reglas.
 - **El primer corte que se puede probar con la voz** necesita destino, no solo
   ejecutor: el commit 2 abre lo que le manden, pero nada traduce "youtube" a una
   URL hasta que existan los destinos semilla del commit 3. Por eso el 2 se
@@ -212,3 +234,5 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 2026-10-29 | Preguntar exige un campo de texto y ganar el foco  | La burbuja ya es interactiva y la voz resuelve un sí/no          | Cero UI nueva para confirmar; el alta de destinos va a ajustes            |
 | 2026-10-29 | "Mover" era un verbo suelto sin objeto             | Mover a Milo entre pantallas; lo demás son otras features        | Se añade D14 y el número de pantalla pasa a ser nuestro, no el de Windows |
 | 2026-10-30 | El difuso hacía falta solo para el destino         | El verbo también: con seseo el STT escribe "sierra" por "cierra" | D3 se amplía; el verbo tolera una edición si lleva a un único verbo       |
+| 2026-10-31 | Con el léxico exacto bastaba para abrir por voz    | La misma orden llegó como `spotify`, `sputify` y `putifique`     | El difuso del destino pasa a ser lo siguiente, no un refinamiento         |
+| 2026-10-31 | Hablar y no ser transcrito se notaba               | Milo se calla: indistinguible de un fallo                        | D15: solo se calla cuando no se oyó voz                                   |

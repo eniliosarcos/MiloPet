@@ -23,7 +23,13 @@ export type ParsedCommand =
   /** Una acción lista para ejecutar, ya validable por el catálogo. */
   | { readonly kind: 'action'; readonly action: MiloAction }
   /** El verbo se entiende y el objeto no está en el mapa. */
-  | { readonly kind: 'unknown-target'; readonly verb: CommandVerb; readonly target: string }
+  | {
+      readonly kind: 'unknown-target';
+      readonly verb: CommandVerb;
+      readonly target: string;
+      /** El nombre conocido más parecido, si lo hay y es único. */
+      readonly suggestion?: string;
+    }
   /** El verbo se entiende y no hay objeto: "abre". */
   | { readonly kind: 'missing-target'; readonly verb: CommandVerb }
   /** El verbo se reconoce a propósito para poder decir que no se hace. */
@@ -141,10 +147,61 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
     return { kind: 'action', action: { kind: 'openUrl', url: `https://${target}` } };
   }
 
-  const destination: Destination | undefined = destinations[target];
-  return destination
-    ? { kind: 'action', action: actionFor(destination) }
-    : { kind: 'unknown-target', verb, target };
+  const destination = resolveTarget(target, destinations);
+  if (destination) return { kind: 'action', action: actionFor(destination) };
+
+  return { kind: 'unknown-target', verb, target, suggestion: nearestName(target, destinations) };
+}
+
+/**
+ * Busca el destino de un nombre, tolerando lo que el dictado estropea.
+ *
+ * Tres intentos, en este orden: el nombre exacto, el nombre sin las palabras que
+ * se pegaron al final ("spotify ponme musica"), y el nombre a una letra de
+ * distancia ("sputify"). El primero que acierta gana, y si el difuso encuentra
+ * dos candidatos no se elige ninguno: abrir la cosa equivocada es peor que
+ * preguntar.
+ */
+function resolveTarget(target: string, destinations: DestinationMap): Destination | undefined {
+  const exact: Destination | undefined = destinations[target];
+  if (exact) return exact;
+
+  // Solo se recorta por el final: cortar por el medio convertiría cualquier frase
+  // en un nombre y abriría cosas que nadie pidió.
+  const tokens = target.split(' ');
+  for (let length = tokens.length - 1; length >= 1; length -= 1) {
+    const shorter: Destination | undefined = destinations[tokens.slice(0, length).join(' ')];
+    if (shorter) return shorter;
+  }
+
+  const close = namesWithin(target, destinations, 1);
+  return close.length === 1 ? destinations[close[0]] : undefined;
+}
+
+/** Los nombres conocidos a `limit` ediciones de distancia como mucho. */
+function namesWithin(target: string, destinations: DestinationMap, limit: number): string[] {
+  return Object.keys(destinations).filter((name) => editDistance(target, name, limit) <= limit);
+}
+
+/**
+ * El nombre más parecido, para poder preguntar "¿era Spotify?".
+ *
+ * Solo devuelve algo si hay un único candidato a esa distancia: dos parecidos
+ * iguales no son una pista, son otra duda.
+ */
+function nearestName(target: string, destinations: DestinationMap): string | undefined {
+  const scored = Object.keys(destinations).map((name) => ({
+    name,
+    distance: editDistance(target, name, 3),
+  }));
+
+  if (scored.length === 0) return undefined;
+
+  const closest = Math.min(...scored.map((entry) => entry.distance));
+  if (closest > 3) return undefined;
+
+  const winners = scored.filter((entry) => entry.distance === closest);
+  return winners.length === 1 ? winners[0].name : undefined;
 }
 
 /**
@@ -214,7 +271,7 @@ function matchVerb(token: string): CommandVerb | undefined {
   const candidates = new Set<CommandVerb>();
 
   for (const [word, verb] of Object.entries(VERBS)) {
-    if (withinOneEdit(token, word)) candidates.add(verb);
+    if (editDistance(token, word, 1) <= 1) candidates.add(verb);
   }
 
   // "abre" y "abrir" son el mismo verbo: que coincidan dos formas no es ambigüedad.
@@ -222,39 +279,35 @@ function matchVerb(token: string): CommandVerb | undefined {
 }
 
 /**
- * ¿Están a una sola edición de distancia?
+ * Distancia de edición, cortando en `limit + 1`.
  *
- * Una inserción, un borrado o una sustitución. No es una distancia de Levenshtein
- * completa a propósito: con "una letra" el riesgo está acotado, y calcular la
- * distancia real abriría la puerta a parecidos que no son errores de dictado.
+ * Se corta a propósito: solo interesa saber si está "a una letra", "a dos" o
+ * "lejos", y calcular el número exacto para palabras que no se parecen en nada es
+ * trabajo tirado. Devolver `limit + 1` significa "más lejos que el límite".
+ *
+ * Sin salida temprana por fila: la primera versión cortaba comparando el mínimo de
+ * cada fila con el límite, y la columna del string vacío (que vale justo el número
+ * de fila) disparaba el corte antes de tiempo. Palabras cortas, DP barata: no
+ * compensa el riesgo.
  */
-function withinOneEdit(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
+function editDistance(a: string, b: string, limit: number): number {
+  const ceiling = limit + 1;
+  if (Math.abs(a.length - b.length) > limit) return ceiling;
 
-  let left = 0;
-  let right = 0;
-  let edits = 0;
+  let previous = Array.from({ length: b.length + 1 }, (_unused, index) => index);
 
-  while (left < a.length && right < b.length) {
-    if (a[left] === b[right]) {
-      left += 1;
-      right += 1;
-      continue;
+  for (let left = 1; left <= a.length; left += 1) {
+    const current = [left];
+
+    for (let right = 1; right <= b.length; right += 1) {
+      const substitution = previous[right - 1] + (a[left - 1] === b[right - 1] ? 0 : 1);
+      current[right] = Math.min(previous[right] + 1, current[right - 1] + 1, substitution);
     }
 
-    edits += 1;
-    if (edits > 1) return false;
-
-    if (a.length > b.length) left += 1;
-    else if (a.length < b.length) right += 1;
-    else {
-      left += 1;
-      right += 1;
-    }
+    previous = current;
   }
 
-  return edits + (a.length - left) + (b.length - right) <= 1;
+  return Math.min(previous[b.length], ceiling);
 }
 
 /** Se come "Milo", "oye" y "por favor" cuando abren la frase. */

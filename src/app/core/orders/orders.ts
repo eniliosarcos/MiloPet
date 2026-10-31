@@ -76,7 +76,11 @@ export class Orders {
 function describeMiss(parsed: Miss, heard: string): string {
   switch (parsed.kind) {
     case 'unknown-target':
-      return `No conozco «${parsed.target}». Añádelo en Ajustes.`;
+      // Con una pista, la pregunta es útil y no hace falta abrir nada; sin ella,
+      // lo único honesto es decir que no lo conoce y dónde se añade.
+      return parsed.suggestion
+        ? `No conozco «${parsed.target}». ¿Era ${parsed.suggestion}?`
+        : `No conozco «${parsed.target}». Añádelo en Ajustes.`;
 
     case 'missing-target':
       return parsed.verb === 'move' ? '¿A qué pantalla?' : '¿Qué abro?';

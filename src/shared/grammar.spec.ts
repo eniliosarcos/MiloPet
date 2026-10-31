@@ -96,12 +96,53 @@ describe('parseCommand', () => {
     expect(parse('abre por favor')).toEqual({ kind: 'missing-target', verb: 'open' });
   });
 
-  it('dice que no conoce un destino en vez de inventarlo', () => {
-    // "espotifai" no está en el mapa: adivinar es otra decisión, con su riesgo.
+  it('dice que no conoce un destino en vez de inventarlo, y pregunta con la pista', () => {
+    // "espotifai" está más lejos de lo que se atreve a abrir, pero lo bastante
+    // cerca para preguntar en vez de mandar a ajustes.
     expect(parse('abre el espotifai')).toEqual({
       kind: 'unknown-target',
       verb: 'open',
       target: 'espotifai',
+      suggestion: 'spotify',
+    });
+  });
+
+  it('abre el nombre a una letra de distancia: la misma orden llega así por voz', () => {
+    // Medido en la ventana real: de cinco intentos, la orden llegó como
+    // "spotify", "sputify" y "putifique".
+    expect(parse('abre sputify')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+  });
+
+  it('recorta las palabras que se pegaron al final del nombre', () => {
+    // "abre spotify ponme música" dichas de corrido llegan como un solo objeto.
+    expect(parse('abre spotify ponme musica')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+  });
+
+  it('no elige cuando dos nombres están igual de cerca', () => {
+    // "caza" está a una letra de "casa" y de "cama": elegir una sería adivinar.
+    const ambiguo: DestinationMap = {
+      casa: { kind: 'url', url: 'https://casa.example' },
+      cama: { kind: 'url', url: 'https://cama.example' },
+    };
+
+    expect(parseCommand('abre caza', ambiguo)).toEqual({
+      kind: 'unknown-target',
+      verb: 'open',
+      target: 'caza',
+    });
+  });
+
+  it('no sugiere nada cuando el parecido está demasiado lejos', () => {
+    expect(parse('abre el microondas')).toEqual({
+      kind: 'unknown-target',
+      verb: 'open',
+      target: 'microondas',
     });
   });
 

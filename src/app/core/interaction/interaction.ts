@@ -125,8 +125,10 @@ export class Interaction {
     // El proveedor ya recorta, pero un texto en blanco no debe abrir la boca.
     const text = result.text.trim();
     if (!text) {
-      this.state.set('idle');
+      // Hubo voz (el caso "pulsaste y no hablaste" salió antes) y el proveedor no
+      // devolvió nada. Callarse aquí es indistinguible de que Milo se haya roto.
       this.busy = false;
+      this.fail('No te oí bien. Inténtalo otra vez.');
       return;
     }
 

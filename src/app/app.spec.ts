@@ -398,12 +398,13 @@ describe('App', () => {
     expect(stateOf(fixture)).toBe('listening');
   });
 
-  it('no responde si el proveedor devuelve texto vacío', async () => {
+  it('avisa cuando hablaste y no se transcribió nada', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
     fake.pressHotkey();
     fixture.detectChanges();
+    // El VAD abrió: sí hubo voz. El proveedor devuelve vacío.
     voice.heard();
     await flush();
     fixture.detectChanges();
@@ -411,9 +412,9 @@ describe('App', () => {
     await flush();
     fixture.detectChanges();
 
-    // Ruido que pasó el VAD pero no es una frase: no hay nada que decir.
-    expect(stateOf(fixture)).toBe('idle');
-    expect(findBubble(fixture)).toBeNull();
+    // Callarse aquí sería indistinguible de que la app se haya roto.
+    expect(stateOf(fixture)).toBe('error');
+    expect(findBubble(fixture)?.textContent).toContain('No te oí bien');
   });
 
   it('cuenta el fallo del micrófono y aparta el mensaje solo', async () => {
