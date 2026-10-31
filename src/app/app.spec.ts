@@ -52,6 +52,11 @@ function createFakeBridge() {
     setState() {
       /* sin efecto */
     },
+    async execute() {
+      // La fase 3 conectará el bucle con el ejecutor; aquí solo hace falta que
+      // el contrato esté completo.
+      return { ok: true };
+    },
     transcribe() {
       return new Promise<TranscribeResult>((resolve) => {
         answer = resolve;

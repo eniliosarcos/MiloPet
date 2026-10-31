@@ -155,22 +155,27 @@ mirada y click-through.
 
 Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 
-| #   | Commit                                                                | Se verifica con                                             | Estado    |
-| --- | --------------------------------------------------------------------- | ----------------------------------------------------------- | --------- |
-| 1   | `feat(shared)`: catálogo de acciones y validador de destinos          | tests puros: `file:`, `javascript:`, rutas relativas        | pendiente |
-| 2   | `feat(main)`: abrir web y apps por IPC                                | la ventana real: "abre youtube" abre YouTube                | pendiente |
-| 2b  | `feat(main)`: mover a Milo a otra pantalla (misma PR que el 2)        | la ventana real: "mueve a milo a la pantalla 2"             | pendiente |
-| 3   | `feat(core)`: gramática verbo + objeto                                | tests con frases: "abre spotify", "abre el espotifai"       | pendiente |
-| 4   | `feat(core)`: léxico persistido + `lexicon:changed`                   | guarda atómica, alias `learned`, destino inválido rechazado | pendiente |
-| 5   | `feat(core)`: resolver; estado `asking`; cancelar con el atajo        | tests del umbral; difuso no ejecuta                         | pendiente |
-| 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                         | pendiente |
-| 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | añadir "mi banco" y abrirlo                                 | pendiente |
-| 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                  | pendiente |
+| #   | Commit                                                                | Se verifica con                                             | Estado            |
+| --- | --------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------- |
+| 1   | `feat(shared)`: catálogo de acciones y validador de destinos          | tests puros: `file:`, `javascript:`, rutas relativas        | hecho · `11f96ca` |
+| 2   | `feat(main)`: ejecutar acciones del catálogo por IPC                  | la ventana real: `window.milo.execute(...)` desde la sonda  | hecho · sonda     |
+| 2b  | `feat(main)`: mover a Milo a otra pantalla (misma PR que el 2)        | la ventana real: "mueve a milo a la pantalla 2"             | pendiente         |
+| 3   | `feat(core)`: gramática verbo + objeto, con destinos semilla          | tests con frases: "abre spotify", "abre el espotifai"       | pendiente         |
+| 4   | `feat(core)`: léxico persistido + `lexicon:changed`                   | guarda atómica, alias `learned`, destino inválido rechazado | pendiente         |
+| 5   | `feat(core)`: resolver; estado `asking`; cancelar con el atajo        | tests del umbral; difuso no ejecuta                         | pendiente         |
+| 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                         | pendiente         |
+| 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | añadir "mi banco" y abrirlo                                 | pendiente         |
+| 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                  | pendiente         |
 
 ---
 
 ## Abierto
 
+- **El primer corte que se puede probar con la voz** necesita destino, no solo
+  ejecutor: el commit 2 abre lo que le manden, pero nada traduce "youtube" a una
+  URL hasta que existan los destinos semilla del commit 3. Por eso el 2 se
+  verifica desde la consola de la ventana real y el 3 es el primero que se prueba
+  hablando.
 - **"Mover" quedó recortado** (D14): esta fase mueve a Milo entre pantallas y
   nada más. Mover la ventana de otra aplicación necesita Win32 y un módulo
   nativo; mover archivos es destructivo y pide su propia decisión.

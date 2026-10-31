@@ -1,7 +1,9 @@
 import { app, ipcMain, Menu } from 'electron';
 
+import { parseAction } from '../src/shared/actions';
 import {
   CHANNELS,
+  type ActionResult,
   type MascotState,
   type SetKeyResult,
   type SpeechClip,
@@ -9,6 +11,7 @@ import {
   type TranscribeResult,
 } from '../src/shared/ipc';
 import { readConfig, writeConfig } from './config';
+import { executeAction } from './executor';
 import { disposeHotkeys, registerHotkey } from './hotkey';
 import { canStoreSecrets, clearSecret, readSecret, writeSecret } from './secrets';
 import { openSettingsWindow } from './settings';
@@ -149,6 +152,22 @@ function registerIpc(): void {
       }
     },
   );
+
+  ipcMain.handle(CHANNELS.execute, async (_event, payload: unknown): Promise<ActionResult> => {
+    // El payload viene del renderer y no se cree: se valida contra el catálogo
+    // antes de tocar el sistema. Es la misma puerta que usará un modelo el día
+    // que lo haya, así que no hay dos políticas de seguridad que mantener.
+    const parsed = parseAction(payload);
+
+    if (!parsed.ok) {
+      if (process.env['MILOPET_DEV'] === '1') {
+        console.debug('[milo] acción rechazada:', parsed.rejection);
+      }
+      return { ok: false, failure: 'invalid' };
+    }
+
+    return executeAction(parsed.action);
+  });
 
   ipcMain.on(CHANNELS.openSettings, () => openSettingsWindow());
 

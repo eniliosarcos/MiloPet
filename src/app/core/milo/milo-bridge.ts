@@ -68,6 +68,20 @@ function createBrowserBridge(): MiloBridge {
     setState() {
       // No hay proceso main al que informar.
     },
+    async execute(action) {
+      // En un navegador solo se puede abrir una pestaña: sirve para probar la
+      // gramática en `dev:web`. Lanzar un programa no está en nuestra mano.
+      if (action.kind !== 'openUrl') return { ok: false, failure: 'unsupported' };
+
+      const opened = window.open(action.url, '_blank');
+
+      // El navegador devuelve null cuando bloquea la pestaña, que es la forma
+      // que tiene de decir "esto no lo abrí".
+      if (!opened) return { ok: false, failure: 'unknown' };
+
+      opened.opener = null;
+      return { ok: true };
+    },
     async transcribe() {
       // Sin proceso main no hay proveedor ni clave: el navegador sirve para
       // pulir el personaje, no para hablarle.

@@ -6,6 +6,8 @@
  * quedarse sin dependencias y contener solo tipos y constantes simples.
  */
 
+import type { MiloAction } from './actions';
+
 /** Nombres de los canales IPC. Fuente única de verdad: un error de tipeo no compila. */
 export const CHANNELS = {
   /** main -> renderer: se pulsó el atajo global de push-to-talk. */
@@ -26,6 +28,8 @@ export const CHANNELS = {
   dragEnd: 'milo:drag-end',
   /** renderer -> main: informa el estado actual (se usa para trazas y logs). */
   state: 'milo:state',
+  /** renderer -> main: ejecuta una acción del catálogo (respuesta asíncrona). */
+  execute: 'milo:execute',
   /** renderer -> main: transcribe el audio de una frase (respuesta asíncrona). */
   transcribe: 'milo:transcribe',
   /** renderer -> main: ¿hay clave de voz guardada? */
@@ -105,6 +109,18 @@ export type TranscribeResult = { ok: true; text: string } | { ok: false; failure
 /** Resultado de guardar una clave: valida antes de aceptarla. */
 export type SetKeyResult = { ok: true; status: SttStatus } | { ok: false; failure: SttFailure };
 
+/**
+ * Los motivos por los que una acción no llegó a ejecutarse.
+ *
+ * `invalid` es el catálogo diciendo que no: la URL o la ruta no cumplen sus
+ * reglas. `missing` es una ruta que no existe en este equipo. `unsupported` es
+ * una acción que el catálogo acepta pero para la que todavía no hay ejecutor.
+ */
+export type ActionFailure = 'invalid' | 'missing' | 'unsupported' | 'unknown';
+
+/** Resultado de ejecutar una acción. El fallo viaja, no se lanza. */
+export type ActionResult = { ok: true } | { ok: false; failure: ActionFailure };
+
 /** La superficie que el preload expone al renderer. */
 export interface MiloBridge {
   /** Se suscribe a las pulsaciones del atajo. Devuelve la función para desuscribirse. */
@@ -137,6 +153,17 @@ export interface MiloBridge {
   endDrag(): void;
 
   setState(state: MascotState): void;
+
+  /**
+   * Ejecuta una acción del catálogo cerrado.
+   *
+   * El payload viaja tal cual y el proceso main lo vuelve a validar con
+   * `parseAction`: que el renderer sea nuestro no lo hace de fiar, y la misma
+   * puerta sirve el día que el que proponga la acción sea un modelo. Un rechazo
+   * llega como `{ ok: false }` en vez de como excepción, para que la burbuja
+   * pueda decir por qué.
+   */
+  execute(action: MiloAction): Promise<ActionResult>;
 
   /**
    * Transcribe el audio de una frase.

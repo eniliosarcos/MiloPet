@@ -13,7 +13,9 @@
  */
 import { contextBridge, ipcRenderer } from 'electron';
 
+import type { MiloAction } from '../src/shared/actions';
 import type {
+  ActionResult,
   CHANNELS,
   HotkeyRegistration,
   MascotState,
@@ -35,6 +37,7 @@ const CH = {
   dragMove: 'milo:drag-move',
   dragEnd: 'milo:drag-end',
   state: 'milo:state',
+  execute: 'milo:execute',
   transcribe: 'milo:transcribe',
   getSttStatus: 'milo:stt-status',
   setSttKey: 'milo:set-stt-key',
@@ -72,6 +75,8 @@ const bridge: MiloBridge = {
   endDrag: () => ipcRenderer.send(CH.dragEnd),
 
   setState: (state: MascotState) => ipcRenderer.send(CH.state, state),
+
+  execute: (action: MiloAction) => ipcRenderer.invoke(CH.execute, action) as Promise<ActionResult>,
 
   transcribe: (clip: SpeechClip) =>
     ipcRenderer.invoke(CH.transcribe, clip) as Promise<TranscribeResult>,
