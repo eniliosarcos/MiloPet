@@ -1,6 +1,7 @@
 import { BrowserWindow, screen } from 'electron';
 import * as path from 'node:path';
 
+import { placeInArea, screenByNumber } from '../src/shared/displays';
 import { readConfig, writeConfig } from './config';
 
 const WINDOW_SIZE = { width: 340, height: 340 };
@@ -230,6 +231,41 @@ export function endWindowDrag(): void {
 
   const { x, y } = win.getBounds();
   writeConfig({ position: { x, y } });
+}
+
+/** Qué pasó al intentar mover la ventana a una pantalla. */
+export interface MoveOutcome {
+  readonly moved: boolean;
+  /** Cuántas pantallas hay. Se dice cuando el número pedido no existe. */
+  readonly total: number;
+}
+
+/**
+ * Mueve la ventana a la pantalla `number`, contando desde 1.
+ *
+ * El número no es el de Windows: es el que define `shared/displays.ts` —de
+ * izquierda a derecha— porque el sistema no expone el suyo. Por eso el resultado
+ * lleva el total: quien lo pide puede decir dónde quedó y cuántas hay.
+ *
+ * La posición se guarda en el acto. Un arrastre tiene un "soltar" del que
+ * agarrarse; una orden, no, y sin guardar aquí Milo volvería a su sitio al
+ * reiniciar.
+ */
+export function moveWindowToScreen(number: number): MoveOutcome {
+  const boxes = screen.getAllDisplays().map((display) => ({ display, ...display.bounds }));
+  const target = screenByNumber(boxes, number)?.display;
+  const win = mascotWindow;
+
+  if (!target || !win || win.isDestroyed()) return { moved: false, total: boxes.length };
+
+  const bounds = win.getBounds();
+  const current = screen.getDisplayMatching(bounds);
+  const position = placeInArea(bounds, current.workArea, target.workArea);
+
+  win.setPosition(position.x, position.y);
+  writeConfig({ position });
+
+  return { moved: true, total: boxes.length };
 }
 
 /** Envía un evento al renderer, tolerando una ventana que todavía no está lista. */

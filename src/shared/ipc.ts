@@ -113,13 +113,29 @@ export type SetKeyResult = { ok: true; status: SttStatus } | { ok: false; failur
  * Los motivos por los que una acción no llegó a ejecutarse.
  *
  * `invalid` es el catálogo diciendo que no: la URL o la ruta no cumplen sus
- * reglas. `missing` es una ruta que no existe en este equipo. `unsupported` es
- * una acción que el catálogo acepta pero para la que todavía no hay ejecutor.
+ * reglas. `missing` es una ruta que no existe en este equipo. `no-screen` es
+ * pedir una pantalla que no hay. `unsupported` es una acción que el catálogo
+ * acepta pero para la que todavía no hay ejecutor.
  */
-export type ActionFailure = 'invalid' | 'missing' | 'unsupported' | 'unknown';
+export type ActionFailure = 'invalid' | 'missing' | 'no-screen' | 'unsupported' | 'unknown';
 
-/** Resultado de ejecutar una acción. El fallo viaja, no se lanza. */
-export type ActionResult = { ok: true } | { ok: false; failure: ActionFailure };
+/** Dónde quedó Milo al moverse: su número de pantalla y cuántas hay en total. */
+export interface ScreenPlacement {
+  readonly screen: number;
+  readonly total: number;
+}
+
+/**
+ * Resultado de ejecutar una acción. El fallo viaja, no se lanza.
+ *
+ * `placement` solo lo devuelve `moveMilo`: es lo que la burbuja necesita para
+ * decir "estoy en la pantalla 2 de 3" y que el número signifique lo mismo para
+ * los dos. `screens` viene en el fallo `no-screen`, para poder responder cuántas
+ * hay en vez de callarse.
+ */
+export type ActionResult =
+  | { readonly ok: true; readonly placement?: ScreenPlacement }
+  | { readonly ok: false; readonly failure: ActionFailure; readonly screens?: number };
 
 /** La superficie que el preload expone al renderer. */
 export interface MiloBridge {

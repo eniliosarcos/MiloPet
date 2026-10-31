@@ -4,10 +4,11 @@ import { shell } from 'electron';
 
 import type { ActionResult } from '../src/shared/ipc';
 import type { MiloAction } from '../src/shared/actions';
+import { moveWindowToScreen } from './window';
 
 /**
  * El ejecutor: lo único del proyecto que toca el sistema operativo para abrir
- * cosas.
+ * cosas y mover a Milo.
  *
  * Recibe una acción **ya validada** por `parseAction`. La validación no se
  * repite aquí a propósito: una sola puerta, un solo sitio donde equivocarse. Y
@@ -23,11 +24,16 @@ export async function executeAction(action: MiloAction): Promise<ActionResult> {
     case 'openApp':
       return openApp(action.path);
 
-    case 'moveMilo':
-      // El catálogo acepta esta acción antes de que exista quien la cumpla.
-      // Decirlo es mejor que fingir que se movió: un no-op silencioso se
-      // confunde con un fallo de la ventana.
-      return { ok: false, failure: 'unsupported' };
+    case 'moveMilo': {
+      const outcome = moveWindowToScreen(action.screen);
+
+      // Sin pantalla no hay movimiento, y callarse deja al usuario mirando una
+      // ventana que no se movió. `screens` es lo que permite contestar "solo
+      // tengo dos".
+      if (!outcome.moved) return { ok: false, failure: 'no-screen', screens: outcome.total };
+
+      return { ok: true, placement: { screen: action.screen, total: outcome.total } };
+    }
 
     default: {
       // Exhaustividad comprobada por el compilador: el día que el catálogo
