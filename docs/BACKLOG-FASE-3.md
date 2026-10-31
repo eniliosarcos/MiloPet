@@ -116,6 +116,9 @@ abandona en silencio y la pregunta se desvanece. Un fallo del proveedor se cuent
 igual que en una orden. Y la (x) cierra la pregunta: es una respuesta, sin
 ejecutar nada. La acción viaja dentro de la pregunta (`OrderReport.confirm`), no
 se recalcula al contestar: entre pregunta y respuesta el léxico puede cambiar.
+La calibración del VAD tampoco es gratis: 300 ms de calibración más 150 ms de
+inicio se comían un «sí» de 300 ms dicho enseguida, así que la respuesta calibra
+150 ms y abre con un solo frame de voz.
 
 **D7. Abrir no pasa por `acting`.** Abrir una web o una app tarda milisegundos.
 La burbuja dice "Abriendo YouTube" y se vuelve a `idle`. `acting` queda reservado
@@ -200,7 +203,7 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 3   | `feat(orders)`: gramática, destinos semilla y ejecución               | la ventana real: "abre youtube" y "sierra spotify"         | hecho · `b83c12b` |
 | 4   | `feat(lexicon)`: léxico persistido + `lexicon:changed`                | la ventana real: "abre spotify" abrió Spotify tres veces   | hecho · `2223956` |
 | 5   | `feat(orders)`: difuso del destino, recorte y aviso de "no te oí"     | tests del umbral; la ventana real: "no te oí bien"         | hecho · `8989ac4` |
-| 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                        | hecho · `06ede64` |
+| 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: el «sí» abre lo sugerido                  | hecho · `06ede64` |
 | 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | añadir "mi banco" y abrirlo                                | pendiente         |
 | 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | pendiente         |
 

@@ -13,8 +13,8 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 **Qué:** cuando Milo duda, abre el micrófono él solo y escucha un «sí», un «no» o un «cancela» con tope duro de cuatro segundos; el sí ejecuta la acción sugerida, el no y la (x) no ejecutan nada, y una orden nueva mata la pregunta.
 **Por qué:** una pregunta que no se puede contestar con la voz obliga a escribir una URL o a repetir la orden entera, que es justo lo que falla cuando el dictado ya falló una vez.
 **Tocó:** `src/shared/grammar.ts`, `core/audio/{vad,capture}.ts`, `core/orders/orders.ts`, `core/interaction/interaction.ts`, `features/bubble/`, `app.{ts,html}`, `docs/BACKLOG-FASE-3.md`.
-**Aprendido:** el tope de 4 s tiene que ser total y no de la espera: con `maxWaitMs` + `maxSpeechMs` por separado, quien empieza a hablar a los 3,9 s alarga la escucha otros 4 s. El test de la máquina de estados dejó de pasar al añadir un `await` a `Orders`: contar microtareas acopla el test a cómo esté troceada la implementación.
-**Commits:** `06ede64`
+**Aprendido:** el tope de 4 s tiene que ser total y no de la espera: con `maxWaitMs` + `maxSpeechMs` por separado, quien empieza a hablar a los 3,9 s alarga la escucha otros 4 s. La calibración del VAD no es tiempo gratis: 300 ms de calibración más 150 ms de inicio se comían un «sí» de 300 ms, y el fallo se veía como «a veces funciona». El test de la máquina de estados dejó de pasar al añadir un `await` a `Orders`: contar microtareas acopla el test a cómo esté troceada la implementación.
+**Commits:** `06ede64`, `449d74b`
 **Falta:** ajustes con el léxico y llevar la fase 3 a `ARQUITECTURA`/`RECORRIDO`/`README`.
 
 ### 2026-10-31 — Órdenes por voz: fase 3 a medias · feat
