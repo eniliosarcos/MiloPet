@@ -1,0 +1,190 @@
+/**
+ * El catálogo cerrado de acciones de Milo y su validador.
+ *
+ * Vive en `shared/` porque lo usan los dos mundos: el renderer decide qué hacer
+ * y el proceso main lo ejecuta. Y es, además, la frontera de seguridad del
+ * proyecto: todo lo que entra aquí es **dato no confiable** —hoy sale de una
+ * gramática, mañana puede salir de un modelo— y solo se convierte en acción si
+ * cumple estas reglas.
+ *
+ * La regla de diseño es **fallar cerrado**: lo que no encaja no se ejecuta y no
+ * se "arregla" por el camino. Preferimos decir "no sé hacer eso" a abrir algo
+ * que nadie pidió.
+ *
+ * "No sé hacerlo" no es una acción de este catálogo: es la ausencia de acción,
+ * y por eso no existe un miembro para ella. Un tipo que no puede representar
+ * algo ejecutable es más difícil de usar mal que uno que hay que recordar no
+ * ejecutar.
+ */
+
+/** Abrir una dirección web en el navegador del sistema. */
+export interface OpenUrlAction {
+  readonly kind: 'openUrl';
+  /** URL canónica, ya normalizada por `parseAction`. */
+  readonly url: string;
+}
+
+/** Lanzar un programa instalado. */
+export interface OpenAppAction {
+  readonly kind: 'openApp';
+  /** Ruta absoluta a un `.exe` o un acceso directo `.lnk`. */
+  readonly path: string;
+}
+
+/** Mover la ventana de Milo a una pantalla. */
+export interface MoveMiloAction {
+  readonly kind: 'moveMilo';
+  /** Número de pantalla empezando en 1, en el orden que define `electron/window.ts`. */
+  readonly screen: number;
+}
+
+/** Todo lo que Milo puede ejecutar hoy. Si un caso no está aquí, no se ejecuta. */
+export type MiloAction = OpenUrlAction | OpenAppAction | MoveMiloAction;
+
+/**
+ * Por qué se rechazó algo que decía ser una acción.
+ *
+ * Son cuatro y no diez a propósito: el usuario no necesita distinguir "el
+ * esquema era `javascript:`" de "la URL no parsea". Las dos cosas significan lo
+ * mismo en la burbuja: solo abro enlaces http o https.
+ */
+export type ActionRejection = 'kind' | 'url' | 'app' | 'screen';
+
+/** Resultado de validar algo que viene de fuera. El rechazo viaja, no se lanza. */
+export type ParsedAction =
+  | { readonly ok: true; readonly action: MiloAction }
+  | { readonly ok: false; readonly rejection: ActionRejection };
+
+/**
+ * Tope de longitud de una URL.
+ *
+ * Una orden dictada no produce URLs de kilobytes: si llega una, no es una orden,
+ * es basura o un intento de marear al validador.
+ */
+const MAX_URL_LENGTH = 2048;
+
+/**
+ * Extensiones que sabemos lanzar.
+ *
+ * `.bat`, `.cmd`, `.ps1` y `.msi` quedan fuera a propósito: los tres primeros son
+ * scripts y el último instala cosas. Milo abre programas; no ejecuta comandos.
+ */
+const ALLOWED_APP_EXTENSIONS = ['.exe', '.lnk'];
+
+/**
+ * Ruta absoluta de Windows: letra de unidad o UNC.
+ *
+ * Se aceptan las dos formas al validar la sintaxis; la UNC se descarta más abajo
+ * por lo que explica `isAllowedAppPath`.
+ */
+const ABSOLUTE_PATH = /^(?:[a-zA-Z]:[\\/]|\\\\)/;
+
+/**
+ * Caracteres imposibles en un nombre de archivo de Windows.
+ *
+ * No es una lista negra de shell: aquí no hay shell, la ruta se le pasa a
+ * `shell.openPath` tal cual. Es que un nombre con `"` o `|` no puede existir, así
+ * que su presencia significa que lo que llegó no es una ruta.
+ */
+const ILLEGAL_PATH_CHARS = /["<>|?*\0]/;
+
+/**
+ * Valida algo que dice ser una acción y devuelve la acción canónica.
+ *
+ * Es estricto a propósito: no acepta `"3"` donde espera `3` ni completa un
+ * `youtube.com` sin esquema. Quien tenga un dato más amable —lo que escribe una
+ * persona en ajustes— lo normaliza antes de llamar aquí. Esta función es la
+ * última puerta, no la primera.
+ */
+export function parseAction(value: unknown): ParsedAction {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return { ok: false, rejection: 'kind' };
+  }
+
+  const candidate = value as Record<string, unknown>;
+
+  switch (candidate['kind']) {
+    case 'openUrl': {
+      const url = normalizeUrl(candidate['url']);
+      return url ? { ok: true, action: { kind: 'openUrl', url } } : { ok: false, rejection: 'url' };
+    }
+
+    case 'openApp': {
+      const path = candidate['path'];
+      return typeof path === 'string' && isAllowedAppPath(path)
+        ? { ok: true, action: { kind: 'openApp', path } }
+        : { ok: false, rejection: 'app' };
+    }
+
+    case 'moveMilo': {
+      const screen = candidate['screen'];
+      return Number.isInteger(screen) && (screen as number) >= 1
+        ? { ok: true, action: { kind: 'moveMilo', screen: screen as number } }
+        : { ok: false, rejection: 'screen' };
+    }
+
+    // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no
+    // conozcamos: el catálogo es cerrado y no tiene casos "parecidos".
+    default:
+      return { ok: false, rejection: 'kind' };
+  }
+}
+
+/**
+ * Devuelve la URL canónica si es un enlace web que se puede abrir, o `null`.
+ *
+ * Solo `http` y `https`. `file:` abriría rutas del disco, `data:` y
+ * `javascript:` son ejecución disfrazada de enlace, y `mailto:`/`tel:` no son
+ * "abrir una web". Los enlaces con usuario y contraseña incrustados también se
+ * rechazan: son el truco más viejo para que un enlace parezca de un sitio y
+ * apunte a otro.
+ */
+export function normalizeUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_URL_LENGTH) return null;
+
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.hostname.length === 0) return null;
+  if (url.username.length > 0 || url.password.length > 0) return null;
+
+  // `href` y no el texto original: normaliza mayúsculas del esquema, el puerto
+  // por defecto y las barras, para que el mismo enlace sea el mismo string.
+  return url.href;
+}
+
+/**
+ * ¿Se puede lanzar esta ruta?
+ *
+ * La comprobación es de forma, no de existencia: `fs` no vive aquí, y este
+ * módulo se prueba en el runner del renderer sin Electron. Que el archivo exista
+ * lo verifica el proceso main justo antes de lanzarlo, que es el único que puede
+ * hacerlo.
+ *
+ * Las rutas UNC (`\\servidor\recurso\app.exe`) se rechazan aunque la sintaxis
+ * sea válida: abrir una de esas dispara una autenticación SMB contra otro equipo,
+ * y ninguna app propia vive ahí. Una letra de unidad mapeada (`Z:\`) sí pasa,
+ * porque no manda credenciales a ningún sitio.
+ */
+export function isAllowedAppPath(value: string): boolean {
+  if (value.length === 0 || !ABSOLUTE_PATH.test(value)) return false;
+  if (value.startsWith('\\\\')) return false;
+  if (ILLEGAL_PATH_CHARS.test(value)) return false;
+
+  const name = value.slice(Math.max(value.lastIndexOf('\\'), value.lastIndexOf('/')) + 1);
+  const dot = name.lastIndexOf('.');
+
+  // `dot <= 0` cubre dos casos: sin extensión, y un nombre que empieza por punto
+  // (que en Windows no es un nombre válido, es un resto de otro sistema).
+  if (dot <= 0) return false;
+
+  return ALLOWED_APP_EXTENSIONS.includes(name.slice(dot).toLowerCase());
+}

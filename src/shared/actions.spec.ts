@@ -1,0 +1,151 @@
+import { isAllowedAppPath, normalizeUrl, parseAction } from './actions';
+
+/**
+ * El catálogo es la frontera de seguridad: aquí no se prueba "abrir cosas", se
+ * prueba que lo que no debe abrirse **no pase**. Por eso casi todos los casos
+ * son rechazos.
+ */
+
+describe('parseAction', () => {
+  it('rechaza todo lo que no sea un objeto con `kind`', () => {
+    for (const value of [null, undefined, 'openUrl', 42, true, [], ['openUrl']]) {
+      expect(parseAction(value)).toEqual({ ok: false, rejection: 'kind' });
+    }
+  });
+
+  it('rechaza un `kind` fuera del catálogo, aunque suene parecido', () => {
+    for (const kind of ['openFile', 'run', 'shell', 'openurl', 'OPEN_URL', undefined]) {
+      expect(parseAction({ kind })).toEqual({ ok: false, rejection: 'kind' });
+    }
+  });
+
+  it('acepta `openUrl` y devuelve la URL canónica', () => {
+    expect(parseAction({ kind: 'openUrl', url: 'HTTPS://YouTube.com' })).toEqual({
+      ok: true,
+      action: { kind: 'openUrl', url: 'https://youtube.com/' },
+    });
+  });
+
+  it('no deja pasar campos de más: la acción que sale es la del catálogo', () => {
+    const parsed = parseAction({ kind: 'openUrl', url: 'https://a.dev', args: 'rm -rf /' });
+
+    expect(parsed).toEqual({ ok: true, action: { kind: 'openUrl', url: 'https://a.dev/' } });
+  });
+
+  it('rechaza `openUrl` si la url no es una cadena', () => {
+    for (const url of [null, 42, { href: 'https://a.dev' }, ['https://a.dev']]) {
+      expect(parseAction({ kind: 'openUrl', url })).toEqual({ ok: false, rejection: 'url' });
+    }
+  });
+
+  it('rechaza los esquemas que no son web', () => {
+    const urls = [
+      'file:///C:/Windows/System32/calc.exe',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'mailto:alguien@example.com',
+      'ms-settings:privacy',
+      'spotify:track:4uLU6hMCjMI75M1A2tKUQC',
+    ];
+
+    for (const url of urls) {
+      expect(parseAction({ kind: 'openUrl', url })).toEqual({ ok: false, rejection: 'url' });
+    }
+  });
+
+  it('rechaza una URL sin esquema o sin host', () => {
+    for (const url of ['youtube.com', '//example.com', 'https://', '   ', '']) {
+      expect(parseAction({ kind: 'openUrl', url })).toEqual({ ok: false, rejection: 'url' });
+    }
+  });
+
+  it('rechaza un enlace con credenciales incrustadas', () => {
+    // `https://banco.com@malicioso.dev` se lee como el banco y apunta a otro sitio.
+    expect(parseAction({ kind: 'openUrl', url: 'https://banco.com@malicioso.dev' })).toEqual({
+      ok: false,
+      rejection: 'url',
+    });
+    expect(parseAction({ kind: 'openUrl', url: 'https://user:pass@a.dev' })).toEqual({
+      ok: false,
+      rejection: 'url',
+    });
+  });
+
+  it('acepta una URL de desarrollo en localhost', () => {
+    expect(parseAction({ kind: 'openUrl', url: 'http://localhost:4200' })).toEqual({
+      ok: true,
+      action: { kind: 'openUrl', url: 'http://localhost:4200/' },
+    });
+  });
+
+  it('acepta `openApp` con un ejecutable o un acceso directo', () => {
+    for (const path of [
+      'C:\\Program Files\\Spotify\\Spotify.exe',
+      'C:/Users/Enilio/AppData/Roaming/Spotify/Spotify.lnk',
+      'z:\\portables\\notepad.EXE',
+    ]) {
+      expect(parseAction({ kind: 'openApp', path })).toEqual({
+        ok: true,
+        action: { kind: 'openApp', path },
+      });
+    }
+  });
+
+  it('rechaza scripts e instaladores: Milo abre programas, no ejecuta comandos', () => {
+    for (const path of [
+      'C:\\scripts\\tarea.bat',
+      'C:\\scripts\\tarea.cmd',
+      'C:\\scripts\\tarea.ps1',
+      'C:\\instaladores\\setup.msi',
+      'C:\\Windows\\System32\\cmd.exe ',
+    ]) {
+      expect(parseAction({ kind: 'openApp', path })).toEqual({ ok: false, rejection: 'app' });
+    }
+  });
+
+  it('rechaza rutas relativas, UNC y nombres sin extensión', () => {
+    for (const path of [
+      'Spotify.exe',
+      '.\\Spotify.exe',
+      '..\\Spotify.exe',
+      '\\\\servidor\\recurso\\Spotify.exe',
+      'C:\\Program Files\\Spotify',
+      'C:\\Program Files\\Spotify\\',
+      'C:\\Program Files\\a.b\\app',
+      'C:\\Program Files\\Spotify\\Spotify" .exe',
+    ]) {
+      expect(parseAction({ kind: 'openApp', path })).toEqual({ ok: false, rejection: 'app' });
+    }
+  });
+
+  it('rechaza `moveMilo` con una pantalla que no es un entero positivo', () => {
+    for (const screen of [0, -1, 1.5, '2', null, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(parseAction({ kind: 'moveMilo', screen })).toEqual({ ok: false, rejection: 'screen' });
+    }
+  });
+
+  it('acepta `moveMilo` desde la pantalla 1', () => {
+    expect(parseAction({ kind: 'moveMilo', screen: 2 })).toEqual({
+      ok: true,
+      action: { kind: 'moveMilo', screen: 2 },
+    });
+  });
+});
+
+describe('normalizeUrl', () => {
+  it('quita espacios de los extremos, como los que deja un dictado', () => {
+    expect(normalizeUrl('  https://a.dev  ')).toBe('https://a.dev/');
+  });
+
+  it('rechaza una URL desmesurada', () => {
+    expect(normalizeUrl(`https://a.dev/${'x'.repeat(2048)}`)).toBeNull();
+  });
+});
+
+describe('isAllowedAppPath', () => {
+  it('exige una ruta absoluta con extensión permitida', () => {
+    expect(isAllowedAppPath('C:\\Program Files\\Spotify\\Spotify.exe')).toBe(true);
+    expect(isAllowedAppPath('C:\\Program Files\\Spotify\\Spotify')).toBe(false);
+    expect(isAllowedAppPath('')).toBe(false);
+  });
+});
