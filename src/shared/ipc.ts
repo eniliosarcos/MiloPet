@@ -21,6 +21,8 @@ export const CHANNELS = {
   getConfig: 'milo:get-config',
   /** renderer -> main: guarda un atajo nuevo y lo vuelve a registrar. */
   setHotkey: 'milo:set-hotkey',
+  /** renderer -> main: cómo quedó el atajo que se registró al arrancar. */
+  hotkeyStatus: 'milo:hotkey-status',
   /** renderer -> main: empieza un arrastre; el main fija el punto de origen. */
   dragStart: 'milo:drag-start',
   /** renderer -> main: ha habido movimiento; el main relee el cursor y mueve. */
@@ -208,6 +210,16 @@ export interface MiloBridge {
 
   getConfig(): Promise<MiloConfig>;
   setHotkey(accelerator: string): Promise<HotkeyRegistration>;
+
+  /**
+   * Cómo quedó el atajo de arranque. `null` significa "registrado bien".
+   *
+   * El main registra el atajo antes de crear la ventana, así que el aviso de
+   * "esa combinación ya está ocupada" no puede llegar por push: se perdería en
+   * el vacío. La ventana lo pregunta al cargar. El push sigue existiendo para
+   * los cambios hechos desde Ajustes, que ocurren con la ventana abierta.
+   */
+  getStartupHotkey(): Promise<HotkeyRegistration | null>;
 
   /**
    * Arrastre de la ventana. El renderer solo avisa de que el gesto empieza,

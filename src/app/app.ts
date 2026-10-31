@@ -88,6 +88,13 @@ export class App {
     const stopHotkey = this.milo.onHotkey(() => void this.interaction.start());
     const stopFailure = this.milo.onHotkeyFailed((failure) => this.interaction.failHotkey(failure));
 
+    // El atajo se registra antes de que exista esta ventana, así que su fallo
+    // no puede llegar por push: se pregunta al cargar. El push sigue vivo para
+    // los cambios hechos desde Ajustes, que sí ocurren con la ventana abierta.
+    void this.milo.getStartupHotkey().then((failure) => {
+      if (failure) this.interaction.failHotkey(failure);
+    });
+
     // Mantiene al proceso main al día del estado. Allí vivirá la bandeja y el
     // registro de actividad más adelante. `effect` se vuelve a ejecutar cada vez
     // que cambia `state()`, sin necesidad de suscripciones manuales.

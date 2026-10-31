@@ -59,6 +59,10 @@ function createBrowserBridge(): MiloBridge {
       config = { ...config, hotkey: accelerator };
       return { ok: true, accelerator };
     },
+    async getStartupHotkey() {
+      // En un navegador no hay atajo global que registrar, así que nunca falla.
+      return null;
+    },
     startDrag() {
       // En un navegador no hay ventana de Electron que mover. El gesto sigue
       // funcionando en la página (captura de puntero incluida), solo que sin

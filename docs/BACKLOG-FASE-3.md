@@ -242,8 +242,9 @@ El plan de commits está cerrado; lo que queda no es código nuevo.
 **2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
 
-**3. Deuda que sigue abierta:** `LANGUAGE = 'es'` fijo (auditoría #8) y el aviso
-de atajo ocupado al arrancar, que se pierde antes de que la ventana cargue.
+**3. Deuda que sigue abierta:** `LANGUAGE = 'es'` fijo (auditoría #8). El aviso
+de atajo ocupado al arrancar ya no se pierde: se pregunta con
+`getStartupHotkey()` en vez de empujarse antes de que exista la ventana.
 
 ## Abierto
 
@@ -272,8 +273,9 @@ de atajo ocupado al arrancar, que se pierde antes de que la ventana cargue.
 
 ## Heredado de la fase 2
 
-- El aviso de "atajo ocupado" al arrancar se pierde: `startHotkey()` envía al
-  renderer antes de que la ventana haya cargado.
+- ~~El aviso de "atajo ocupado" al arrancar se pierde~~: resuelto con
+  `getStartupHotkey()`; el renderer pregunta al cargar y el push queda solo para
+  Ajustes.
 - `core/audio/capture.ts:12` dice que la captura todavía no guarda audio y que el
   PCM viajará al main "el día que exista el STT". Ese día llegó en la fase 2.
 

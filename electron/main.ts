@@ -6,6 +6,7 @@ import { checkEntry } from '../src/shared/lexicon';
 import {
   CHANNELS,
   type ActionResult,
+  type HotkeyRegistration,
   type LexiconLocationResult,
   type LexiconResult,
   type MascotState,
@@ -40,6 +41,14 @@ import {
 
 /** Último estado informado por el renderer. Lo usará la capa de bandeja y logs. */
 let lastState: MascotState = 'idle';
+
+/**
+ * Cómo quedó el atajo que se registró al arrancar. `null` es "registrado bien".
+ *
+ * Se guarda porque la ventana se crea justo después y pregunta por él: cuando
+ * esto era solo un push, el aviso caía antes de que hubiera a quién avisar.
+ */
+let startupHotkey: HotkeyRegistration | null = null;
 
 /**
  * Nombre con el que se guarda la clave del proveedor de voz.
@@ -86,6 +95,10 @@ function registerIpc(): void {
 
     return registration;
   });
+
+  // La ventana pregunta cómo quedó el atajo de arranque. Por push no servía:
+  // el registro ocurre antes de que exista ventana y el aviso se perdía.
+  ipcMain.handle(CHANNELS.hotkeyStatus, () => startupHotkey);
 
   ipcMain.on(CHANNELS.setInteractive, (_event, interactive: boolean) => {
     const win = getMascotWindow();
@@ -305,11 +318,9 @@ function startHotkey(): void {
   const { hotkey } = readConfig();
   const registration = registerHotkey(hotkey, notifyHotkeyPress);
 
-  if (!registration.ok) {
-    // La ventana puede estar cargando todavía; el renderer también pide la
-    // configuración al arrancar y vuelve a comprobar el registro allí.
-    sendToRenderer(CHANNELS.hotkeyFailed, registration);
-  }
+  // Se guarda en vez de avisarse: la ventana todavía no existe y el push se
+  // perdía. El orden importa, por eso esto corre antes de `createMascotWindow`.
+  startupHotkey = registration.ok ? null : registration;
 }
 
 void app.whenReady().then(async () => {
@@ -322,8 +333,10 @@ void app.whenReady().then(async () => {
   await prepareLexicon();
 
   registerIpc();
-  createMascotWindow();
+  // Antes de la ventana: la ventana pregunta por el resultado en cuanto carga,
+  // así que tiene que estar decidido cuando eso ocurra.
   startHotkey();
+  createMascotWindow();
 
   app.on('activate', () => {
     if (!getMascotWindow()) createMascotWindow();

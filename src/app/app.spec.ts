@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import type { MiloAction } from '../shared/actions';
-import type { MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
+import type { HotkeyRegistration, MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
 import { App } from './app';
 import {
   VOICE,
@@ -28,6 +28,8 @@ function createFakeBridge() {
   const executed: MiloAction[] = [];
   /** Transcripción pendiente: la resuelve el test con `respond` o `reject`. */
   let answer: ((result: TranscribeResult) => void) | null = null;
+  /** Cómo quedó el atajo de arranque; `null` es "se registró bien". */
+  let startupHotkey: HotkeyRegistration | null = null;
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -47,6 +49,9 @@ function createFakeBridge() {
     },
     async setHotkey(accelerator) {
       return { ok: true, accelerator };
+    },
+    async getStartupHotkey() {
+      return startupHotkey;
     },
     startDrag() {
       drag.push('start');
@@ -118,6 +123,9 @@ function createFakeBridge() {
     drag,
     executed,
     pressHotkey: () => press?.(),
+    setStartupHotkey(failure: HotkeyRegistration | null) {
+      startupHotkey = failure;
+    },
     get settingsOpened() {
       return settingsOpened;
     },
@@ -687,6 +695,24 @@ describe('App', () => {
 
     expect(stateOf(fixture)).toBe('error');
     expect(findBubble(fixture)?.textContent?.trim()).toContain('clave');
+  });
+
+  it('avisa de un atajo ocupado aunque el fallo ocurra antes de que exista la ventana', async () => {
+    // El main registra el atajo antes de crear la ventana, así que el push de
+    // `hotkeyFailed` cae en el vacío: el arranque tiene que preguntarse.
+    fake.setStartupHotkey({
+      ok: false,
+      accelerator: 'CommandOrControl+Shift+Space',
+      reason: 'already-taken',
+    });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+
+    expect(stateOf(fixture)).toBe('error');
+    expect(findBubble(fixture)?.getAttribute('data-tone')).toBe('error');
+    expect(findBubble(fixture)?.textContent).toContain('No puedo registrar');
   });
 
   it('el clic derecho sobre Milo abre los ajustes', () => {

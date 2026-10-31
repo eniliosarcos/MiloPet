@@ -142,6 +142,14 @@ diseño es **pulsar una vez para empezar** y que pare solo, mediante detección 
 silencio (VAD) en la fase 2. Si intentas implementar push-to-talk clásico,
 terminarás metiendo un hook de teclado nativo y builds frágiles.
 
+**El aviso de "atajo ocupado" se pregunta, no se empuja.** El atajo se registra
+antes de crear la ventana, porque la ventana lo pregunta en cuanto carga; si se
+registrara después, la respuesta podría llegar antes de que hubiera a quién
+darla. Ese orden obliga a invertir el aviso: `startHotkey()` guarda el resultado y
+la ventana lo pide con `getStartupHotkey()`. El push de `milo:hotkey-failed` sigue
+existiendo solo para los cambios hechos desde Ajustes, que sí ocurren con la
+ventana abierta.
+
 **6. Arrastrar por IPC y guardar solo al soltar.**
 `app-region: drag` ya no existe en el proyecto. El renderer avisa de que el gesto
 empieza, avanza y termina (`dragStart`, `dragMove`, `dragEnd`) y **no manda

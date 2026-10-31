@@ -37,6 +37,7 @@ const CH = {
   setInteractive: 'milo:set-interactive',
   getConfig: 'milo:get-config',
   setHotkey: 'milo:set-hotkey',
+  hotkeyStatus: 'milo:hotkey-status',
   dragStart: 'milo:drag-start',
   dragMove: 'milo:drag-move',
   dragEnd: 'milo:drag-end',
@@ -81,6 +82,8 @@ const bridge: MiloBridge = {
 
   setHotkey: (accelerator) =>
     ipcRenderer.invoke(CH.setHotkey, accelerator) as Promise<HotkeyRegistration>,
+
+  getStartupHotkey: () => ipcRenderer.invoke(CH.hotkeyStatus) as Promise<HotkeyRegistration | null>,
 
   startDrag: () => ipcRenderer.send(CH.dragStart),
   moveDrag: () => ipcRenderer.send(CH.dragMove),
