@@ -8,6 +8,15 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-10-31 — La fase 3 entra en los documentos · docs
+
+**Qué:** `ARQUITECTURA`, `RECORRIDO`, `README` y `AGENTS.md` describen las órdenes: catálogo cerrado, gramática en tres pasos, léxico y su ubicación, estado `asking` y confirmación hablada. De paso se corrige el comentario de `capture.ts`, que seguía diciendo que el PCM no viajaba al main.
+**Por qué:** los documentos describían un Milo sin manos y la fase 3 se las dio; un mapa que miente cuesta más que no tenerlo.
+**Tocó:** `docs/ARQUITECTURA.md`, `docs/RECORRIDO-DEL-CODIGO.md`, `README.md`, `AGENTS.md`, `src/app/core/audio/capture.ts`.
+**Aprendido:** la decisión 8 de `ARQUITECTURA` estaba escrita como deuda de la fase 3, y la fase 3 la resolvió al revés: no rehizo `acting`, lo dejó sin uso porque abrir tarda milisegundos. La nota se reescribió en vez de borrarse, que es lo que evita que el mapa vuelva a envejecer en silencio.
+**Commits:** `366e553`
+**Falta:** probar con voz «no», «cancela», el tope de 4 s y el reintento; el diálogo de carpetas a mano.
+
 ### 2026-10-31 — Lo que Milo aprende se puede guardar en otro sitio · feat
 
 **Qué:** el léxico sale de `userData`: por defecto vive en `Documentos\Milo\lexicon.json`, el puntero queda en `config.json` y Ajustes enseña la ruta y deja moverlo a otra carpeta, llevándose los nombres y borrando el anterior.

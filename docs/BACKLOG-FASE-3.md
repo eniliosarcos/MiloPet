@@ -228,34 +228,21 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: el «sí» abre lo sugerido                  | hecho · `06ede64` |
 | 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | la ventana real: añadir "mi banco" y abrirlo               | hecho · `2f82659` |
 | 7b  | `feat(lexicon)`: elegir dónde vive lo aprendido (defecto: Documentos) | la ventana real: mover a otra carpeta y volver             | hecho · `7b4cd09` |
-| 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | pendiente         |
+| 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | hecho · `366e553` |
 
 ---
 
 ## Para la próxima sesión
 
-Cierre de la fase 3, en orden. Todo lo demás del plan está hecho.
+El plan de commits está cerrado; lo que queda no es código nuevo.
 
-**1. Commit 8 (`docs`).** Los tres documentos siguen describiendo un Milo sin
-manos:
-
-- `ARQUITECTURA`: estado `asking`, confirmación hablada (D6), el léxico y su
-  ubicación (D16), los canales `pick-app`, `pick-folder`, `get/set-lexicon-location`.
-- `RECORRIDO`: el viaje de una orden (voz → gramática → catálogo → main) y el de
-  una respuesta (pregunta → micrófono corto → tabla cerrada).
-- `README`: qué se le puede pedir a Milo hoy y dónde vive lo que aprende.
-- `AGENTS.md`: la línea "hoy no existe el cerebro" sigue siendo cierta, pero ya
-  hay manos; nombrar el léxico y su ruta por defecto.
-- El comentario de cabecera de `core/audio/capture.ts` sigue diciendo que el PCM
-  "viajará al main el día que exista el STT". Ese día llegó en la fase 2.
-
-**2. Probar con voz lo que solo está probado con micrófono falso:** «no»,
+**1. Probar con voz lo que solo está probado con micrófono falso:** «no»,
 «cancela», el tope de 4 s y el reintento «¿Sí o no?». El «sí» ya se probó.
 
-**3. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
+**2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
 
-**4. Deuda que sigue abierta:** `LANGUAGE = 'es'` fijo (auditoría #8) y el aviso
+**3. Deuda que sigue abierta:** `LANGUAGE = 'es'` fijo (auditoría #8) y el aviso
 de atajo ocupado al arrancar, que se pierde antes de que la ventana cargue.
 
 ## Abierto
