@@ -13,8 +13,8 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 **Qué:** Ajustes estrena «Lo que Milo entiende»: la lista de lo aprendido con su «Quitar», los diez destinos de fábrica en un desplegable, y un alta de alias que acepta una web escrita o un programa elegido con el diálogo de Windows (`milo:pick-app`).
 **Por qué:** una URL o una ruta dictadas se transcriben fatal (D8), así que el alta va con teclado; y sin ver la lista, un alias equivocado no se puede quitar, que era la mitad del argumento de D2.
 **Tocó:** `src/app/features/settings/`, `src/shared/ipc.ts`, `electron/{main,preload,settings}.ts`, `src/app/core/milo/milo-bridge.ts`, `docs/BACKLOG-FASE-3.md`.
-**Aprendido:** los 580 px de la ventana dejaban el botón de añadir bajo el pliegue: el léxico pedía 720. Y el script de verificación pulsó el primer «Quitar» de la lista, que era un `spotify` real del usuario: un script que toca datos del equipo no puede elegir «el primero» sin comprobar cuál es.
-**Commits:** `2f82659`
+**Aprendido:** `styles.scss` apaga el scroll de `html`/`body` porque la ventana de Milo es transparente: cualquier ventana con más contenido del que cabe necesita su propia caja con `overflow-y`, o el botón de guardar queda fuera sin manera de llegar. Los 580 px tampoco daban para el léxico: pedía 720. Y el script de verificación pulsó el primer «Quitar» de la lista, que era un `spotify` real del usuario: un script que toca datos del equipo no puede elegir «el primero» sin comprobar cuál es.
+**Commits:** `2f82659`, `22dfd81`
 **Falta:** llevar la fase 3 a `ARQUITECTURA`/`RECORRIDO`/`README` (commit 8).
 
 ### 2026-10-31 — La pregunta se contesta hablando · feat
