@@ -123,12 +123,10 @@ export class Orders {
           // Con una pista clara es una pregunta, no un fallo: cambia el estado del
           // personaje, no solo el texto.
           state: 'asking',
-          confirm: {
-            action: actionForDestination(destination),
-            // El sí enseña: es la mitad de la decisión de producto que la fase 3
-            // dejó sin escribir (D25 de la fase 4).
-            learnAs: [target],
-          },
+          // Aquí no se enseña nada: el destino ya está en el léxico. Guardar lo
+          // dictado metería una variante basura que después compite en las
+          // sugerencias (medido: «estim» preguntaba «¿Era stiim?»).
+          confirm: { action: actionForDestination(destination) },
         };
       }
 
@@ -136,7 +134,7 @@ export class Orders {
       // se aprendió, pero el programa sí está instalado (D18 de la fase 4).
       if (target !== undefined) {
         const found = await this.findInstalled(target);
-        if (found) return this.suggestInstalled(found, target);
+        if (found) return this.suggestInstalled(found);
       }
 
       return { message: describeMiss(parsed, heard), state: 'failed' };
@@ -179,17 +177,18 @@ export class Orders {
   /**
    * La pregunta de lo encontrado.
    *
-   * Se guarda lo dictado **y** el nombre real (D25): el dictado es lo que el
-   * usuario dijo esta vez —y probablemente repita— y el nombre real es lo que
-   * Ajustes puede enseñar y el usuario reconocer.
+   * Se guarda **solo el nombre real** (D25), nunca lo dictado: medido con el
+   * código, guardar también la variante que devolvió el STT hace que la próxima
+   * pregunta ofrezca la variante —«¿Era stiim?»— en vez del programa. El difuso
+   * ya cubre las transcripciones raras; el léxico solo guarda el nombre bueno.
    */
-  private suggestInstalled(app: InstalledApp, heardTarget: string): OrderReport {
+  private suggestInstalled(app: InstalledApp): OrderReport {
     return {
       message: `Tengo ${app.name} instalado. ¿Lo abro?`,
       state: 'asking',
       confirm: {
         action: { kind: 'openApp', path: app.path },
-        learnAs: [heardTarget, normalizePhrase(app.name)],
+        learnAs: [normalizePhrase(app.name)],
       },
     };
   }

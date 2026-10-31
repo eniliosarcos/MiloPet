@@ -117,10 +117,17 @@ fallo posible: parece que Milo ignoró al usuario.
 `parseAnswer` solo mira la primera palabra, así que «el dos» devuelve nada. Un
 número fuera de rango no elige: se dice qué números hay y no se abre nada.
 
-**D25. Elegir es confirmar.**
-El candidato elegido se guarda como alias del nombre que se dictó y se abre, en
-ese orden (escribir antes de abrir deja rastro aunque abrir falle). Cancelar no
-guarda nada. Es la mitad que faltaba de la decisión de producto de la fase 3.
+**D25. Elegir es confirmar, y se guarda el nombre bueno.**
+El candidato elegido se guarda en el léxico con su **nombre real** (`steam`), nunca
+con lo que devolvió el dictado, y se abre después (escribir antes de abrir deja
+rastro aunque abrir falle). Cancelar no guarda nada.
+
+Guardar la variante dictada (`stiim`) parecía buena idea —la próxima vez
+coincidiría exacto— y está medido que es un error: con `stiim` y `steam` en el
+léxico, «abre estim» sugiere **`stiim`**, porque está más cerca, y Milo pregunta
+«¿Era stiim?» en vez de nombrar el programa. Las transcripciones raras ya las
+cubre el difuso (D3 de la fase 3); el léxico solo guarda lo que el usuario
+reconocería en Ajustes.
 
 **D26. `openSteamGame` lleva un número, nunca una URI.**
 El catálogo acepta hoy `http` y `https` y eso no se relaja con una URL libre.

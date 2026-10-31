@@ -510,8 +510,9 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://google.com' }]);
-    // Y el sí enseña: la próxima vez «goooogle» no pregunta (D25).
-    expect(fake.learned).toEqual([{ alias: 'goooogle', url: 'https://google.com' }]);
+    // No se guarda nada: «google» ya estaba en el léxico y «goooogle» solo
+    // habría metido una variante basura en las sugerencias.
+    expect(fake.learned).toEqual([]);
     expect(stateOf(fixture)).toBe('idle');
     expect(findBubble(fixture)?.textContent).toContain('Abriendo google.com.');
   });
@@ -762,9 +763,9 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fake.executed).toEqual([{ kind: 'openApp', path: steam.path }]);
-    // El dictado y el nombre real: la próxima vez acierta aunque el proveedor
-    // vuelva a escribir «stiim» (D25 de la fase 4).
-    expect(fake.learned.map((draft) => draft.alias)).toEqual(['stiim', 'steam']);
+    // Solo el nombre real: guardar «stiim» haría que la próxima pregunta ofreciera
+    // la variante en vez del programa (medido con el código real).
+    expect(fake.learned.map((draft) => draft.alias)).toEqual(['steam']);
   });
 
   it('el clic derecho sobre Milo abre los ajustes', () => {
