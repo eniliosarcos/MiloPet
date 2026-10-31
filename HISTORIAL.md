@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-10-31 — Milo se habla en español, y es una decisión · docs
+
+**Qué:** `LANGUAGE = 'es'` deja de figurar como deuda: pasa a ser la decisión 11 de `ARQUITECTURA`, con la razón técnica —la gramática solo conoce verbos en español, así que detectar idioma en el STT no arregla nada— y el precio aceptado: quien dicte en inglés recibe un «no te entendí».
+**Por qué:** la auditoría #8 lo listaba como pendiente y no lo era; dejarlo así invitaba a «arreglarlo» con un flag que habría empeorado el diagnóstico sin cambiar el resultado.
+**Tocó:** `docs/{ARQUITECTURA,BACKLOG-FASE-3}.md`, `electron/stt/transcriber.ts`.
+**Aprendido:** una deuda mal etiquetada cuesta más que un bug: alguien la «arregla» y rompe otra cosa, o se pasa la vida esperando un trabajo que no era. Nombrarla decisión, con su contrapartida, la saca del montón de pendientes.
+**Commits:** `7055bd4`
+
 ### 2026-10-31 — El aviso de atajo ocupado llega al arrancar · fix
 
 **Qué:** si el atajo configurado ya lo tiene otro programa, Milo lo dice nada más abrir. El main guarda el resultado del registro y la ventana lo pregunta con `getStartupHotkey()`; el push de `milo:hotkey-failed` queda solo para los cambios hechos desde Ajustes. De paso, una combinación que el sistema no entiende se trata como registro inválido en vez de tumbar el arranque.
