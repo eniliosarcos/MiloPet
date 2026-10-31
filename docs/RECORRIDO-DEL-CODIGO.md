@@ -224,11 +224,13 @@ que es un componente raíz distinto: `src/main.ts` mira la query y arranca `App`
 `Settings`. Esa es la razón de que la ventana de ajustes no abra el micrófono ni
 se suscriba al atajo: no instancia la mascota.
 
-Esa misma ventana tiene hoy cuatro bloques: la clave, el léxico visible y
-borrable, el alta de destinos y dónde vive el archivo. Los dos selectores
-—programa y carpeta— son diálogos nativos del main (`pickApp`, `pickFolder`) y
-devuelven una ruta o `null`: el renderer nunca toca el disco, y por eso un script
-de verificación no puede pulsarlos (llama al canal que usa el botón).
+Esa misma ventana tiene dos secciones: «Voz a texto», con la clave, y «Lo que Milo
+entiende», con la ruta del archivo y su «Cambiar ubicación», la lista de lo
+aprendido con su «Quitar», los diez destinos de fábrica y el alta de un alias
+nuevo. Los dos selectores —programa y carpeta— son diálogos nativos del main
+(`pickApp`, `pickFolder`) y devuelven una ruta o `null`: el renderer nunca toca el
+disco, y por eso un script de verificación no puede pulsarlos (llama al canal que
+usa el botón).
 
 El recorrido de la clave, de la ventana al disco:
 
