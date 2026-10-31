@@ -227,7 +227,7 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 5   | `feat(orders)`: difuso del destino, recorte y aviso de "no te oí"     | tests del umbral; la ventana real: "no te oí bien"         | hecho · `8989ac4` |
 | 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: el «sí» abre lo sugerido                  | hecho · `06ede64` |
 | 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | la ventana real: añadir "mi banco" y abrirlo               | hecho · `2f82659` |
-| 7b  | `feat(lexicon)`: elegir dónde vive lo aprendido (defecto: Documentos) | la ventana real: mover a otra carpeta y volver             | pendiente         |
+| 7b  | `feat(lexicon)`: elegir dónde vive lo aprendido (defecto: Documentos) | la ventana real: mover a otra carpeta y volver             | hecho · `7b4cd09` |
 | 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | pendiente         |
 
 ---
