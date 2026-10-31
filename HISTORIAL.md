@@ -8,6 +8,15 @@ Al pasar de 350 líneas, las entradas antiguas se archivan en `docs/historial/`.
 
 ## Historial
 
+### 2026-10-31 — Órdenes por voz: fase 3 a medias · feat
+
+**Qué:** Milo ejecuta lo que le dices: abrir una web, abrir un programa instalado y moverse entre pantallas. Hay catálogo cerrado de acciones, gramática verbo+objeto, léxico propio en `lexicon.json` y estado `asking` para preguntar cuando duda.
+**Por qué:** el objetivo real no era un compañero que conversa sino un ejecutor de órdenes; el roadmap lo tenía al revés y la fase 3 se replanteó antes de escribir código.
+**Tocó:** `src/shared/{actions,grammar,destinations,lexicon,displays,ipc}.ts`, `electron/{executor,lexicon-store,main,preload,settings,window}.ts`, `src/app/core/{orders,interaction}`, `features/mascot`, `docs/BACKLOG-FASE-3.md`.
+**Aprendido:** con seseo el dictado escribe "sierra" por "cierra" siempre, y la misma orden llegó como `spotify`, `sputify` y `putifique`: el nombre tolera una letra y recorta por el final. Girar un círculo no se ve; la duda necesita movimiento.
+**Commits:** `1f5de44..f253496`
+**Falta:** responder sí/no por voz, ajustes con el léxico, y llevar esto a `ARQUITECTURA`/`RECORRIDO`/`README`.
+
 ### 2026-10-29 — Revisión de la documentación tras cerrar la fase 2 · docs
 
 **Qué:** `README` pasa de "fase 1, no hay micrófono" a fase 2 con micrófono, VAD, transcripción y ajustes; añade cómo configurar la clave y dónde vive. `RECORRIDO` corrige lo que la fase 2 movió: `MessageTone`, tiempos en `interaction.ts`, arranque de dos ventanas, tipos del contrato, `lockPermissions`, `backgroundThrottling`, numeración del viaje y el glosario (STT ya no es solo Whisper).
