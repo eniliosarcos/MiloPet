@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-10-31 — El léxico aprende alias y se puede deshacer · feat
+
+**Qué:** cada programa pasa a ser una fila con **nombre canónico y alias** (formato v2, migración de v1 al vuelo): «stiim» → `steam`. La pregunta usa el canónico, el alias se guarda al confirmar y la burbuja enseña «Aprendí «stiim» como steam · Deshacer»; Ajustes lista los alias uno a uno, borrables por separado.
+**Por qué:** guardar solo el nombre real hacía preguntar cada vez que el STT variaba; guardar la variante suelta hacía preguntar «¿Era stiim?». Con canónico + alias se cumplen las dos cosas, y sin deshacer un alias equivocado abre lo incorrecto para siempre.
+**Tocó:** `src/shared/{lexicon,lexicon.spec,ipc}.ts`, `electron/{lexicon-store,main,preload}.ts`, `src/app/core/{orders,interaction,milo}`, `src/app/{app.ts,app.html,app.spec.ts}`, `features/{bubble,settings}`, `docs/{ARQUITECTURA,BACKLOG-FASE-4}.md`.
+**Aprendido:** un alias que ya es de otro programa se rechaza con `conflict` en vez de pisarse: un nombre que significa dos cosas es una pregunta. Y el deshacer tiene que estar donde se ve el error —la burbuja, en ese momento—, no solo en Ajustes.
+**Commits:** `55822de`
+
 ### 2026-10-31 — Milo busca en lo instalado y aprende si le dices que sí · feat
 
 **Qué:** el proceso main indexa el menú Inicio —**93 programas** de 106 accesos, tras quitar ruido y duplicados— y el renderer lo consulta al arrancar y otra vez cuando una búsqueda falla. Si la orden no está en el léxico pero el programa sí está instalado, Milo pregunta «Tengo Steam instalado. ¿Lo abro?» y **solo guarda el nombre real** cuando contestas que sí.
