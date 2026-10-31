@@ -168,7 +168,7 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 1   | `feat(shared)`: catálogo de acciones y validador de destinos          | tests puros: `file:`, `javascript:`, rutas relativas        | hecho · `11f96ca` |
 | 2   | `feat(main)`: ejecutar acciones del catálogo por IPC                  | la ventana real: `window.milo.execute(...)` desde la sonda  | hecho · sonda     |
 | 2b  | `feat(main)`: mover a Milo a otra pantalla (misma PR que el 2)        | la ventana real: la sonda movió entre tres pantallas        | hecho · sonda     |
-| 3   | `feat(orders)`: gramática, destinos semilla y ejecución               | la ventana real: "abre youtube" y "sierra spotify"          | hecho · pendiente |
+| 3   | `feat(orders)`: gramática, destinos semilla y ejecución               | la ventana real: "abre youtube" y "sierra spotify"          | hecho · `b83c12b` |
 | 4   | `feat(core)`: léxico persistido + `lexicon:changed`                   | guarda atómica, alias `learned`, destino inválido rechazado | pendiente         |
 | 5   | `feat(core)`: resolver; estado `asking`; cancelar con el atajo        | tests del umbral; difuso no ejecuta                         | pendiente         |
 | 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                         | pendiente         |
