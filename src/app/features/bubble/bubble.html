@@ -17,7 +17,11 @@
     }
     @if (learning(); as learned) {
       <span class="bubble__learned">
-        Aprendí «{{ learned.alias }}» como {{ learned.canonical }}
+        @if (learned.alias === learned.canonical) {
+          Aprendí «{{ learned.canonical }}».
+        } @else {
+          Aprendí «{{ learned.alias }}» como {{ learned.canonical }}.
+        }
         <button type="button" class="bubble__undo" (click)="undo.emit()">Deshacer</button>
       </span>
     }
