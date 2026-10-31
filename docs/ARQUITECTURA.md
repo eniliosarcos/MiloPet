@@ -106,7 +106,7 @@ métodos que `preload.ts` decidió publicar.
 | `src/app/features/mascot/`                | El cuerpo: SVG + estados + animaciones + mirada que sigue al cursor.             |
 | `src/app/features/bubble/`                | La burbuja de texto.                                                             |
 
-## Las diez decisiones que no son obvias
+## Las once decisiones que no son obvias
 
 Cada una existe por un bug concreto que ya nos costó tiempo.
 
@@ -344,6 +344,20 @@ Cuidado con el endpoint de validación: `/v1/models` de Deepgram es **público**
 responde 200 sin token. Se usó primero y una clave inventada se guardaba como
 buena; el fallo aparecía en la primera frase. `/v1/auth/token` sí es autenticado.
 
+**11. Milo entiende un idioma, y es el español.**
+`LANGUAGE = 'es'` en `electron/stt/transcriber.ts` no es una limitación a medio
+hacer: es la mitad del contrato, y la otra mitad es la tabla `VERBS` de
+`src/shared/grammar.ts`, que solo conoce imperativos en español. Poner la
+detección de idioma en Deepgram no arreglaría nada: cambiaría una orden inglesa
+transcrita por fonética española por una frase inglesa que la gramática rechaza
+igual, solo que más tarde. Entender otro idioma es una tabla de verbos,
+artículos y números propia —una feature con su plan—, no una bandera.
+
+El precio, aceptado a sabiendas: quien dicte en inglés recibe un "no te entendí".
+Se paga a gusto mientras Milo sea personal y su dueño hable español. El día que
+exista una tabla por idioma, el STT pedirá el mismo idioma que la tabla activa,
+y ambas cosas viajarán juntas o no viajarán.
+
 ## La fase 3: de la frase a lo que pasó
 
 Una orden recorre cuatro piezas, y cada una se prueba sola:
@@ -408,32 +422,33 @@ npm run dev:web      # solo Chrome, para pulir el personaje
 
 ## Si quieres cambiar algo, toca aquí
 
-| Quiero…                                   | Archivo                                                          |
-| ----------------------------------------- | ---------------------------------------------------------------- |
-| Cambiar el color o la forma del personaje | `features/mascot/mascot.html`                                    |
-| Que reaccione distinto en un estado       | `features/mascot/mascot.scss`                                    |
-| Añadir un estado nuevo                    | `src/shared/ipc.ts` (`MascotState`) + `mascot.scss`              |
-| Cambiar el atajo por defecto              | `src/shared/ipc.ts` (`DEFAULT_HOTKEY`)                           |
-| Añadir una operación privilegiada         | `src/shared/ipc.ts` → `preload.ts` → handler en `main.ts`        |
-| Mover o redimensionar la ventana          | `electron/window.ts`                                             |
-| Cambiar el área cliqueable y de arrastre  | `.hotspot` en `src/app/app.scss`                                 |
-| Cuándo se descarta una posición guardada  | `MIN_VISIBLE` en `electron/window.ts`                            |
-| Cambiar el estilo de la burbuja           | `features/bubble/bubble.scss`                                    |
-| Cuánto dura el mensaje en pantalla        | `BUBBLE_VISIBLE_MS` en `src/app/core/interaction/interaction.ts` |
-| Cuánto silencio corta la frase            | `HANGOVER_MS` en `src/app/core/audio/capture.ts`                 |
-| Cuánto hay que hablar para abrirla        | `ONSET_MS` en `capture.ts`; umbral en `vad.ts`                   |
-| Cambiar el permiso que se concede         | `ALLOWED_PERMISSIONS` en `electron/window.ts`                    |
-| Cuánto tarda en "pensar"                  | Ya no: dura lo que tarde el proveedor de voz                     |
-| Cambiar de proveedor de voz               | `electron/stt/transcriber.ts` (interfaz `Transcriber`)           |
-| Cambiar modelo o idioma de transcripción  | `MODEL` y `LANGUAGE` en `electron/stt/transcriber.ts`            |
-| Qué webs y apps conoce de fábrica         | `SEED_DESTINATIONS` en `src/shared/destinations.ts`              |
-| Qué acciones existen                      | `MiloAction` y `parseAction` en `src/shared/actions.ts`          |
-| Cuánto se tolera un nombre mal dictado    | umbral de `editDistance` en `src/shared/grammar.ts`              |
-| Dónde vive lo aprendido por defecto       | `defaultLexiconFile()` en `electron/lexicon-store.ts`            |
-| Cuánto espera Milo un sí/no               | `ANSWER_*` en `src/app/core/interaction/interaction.ts`          |
-| Qué número es cada pantalla               | `src/shared/displays.ts`                                         |
-| Dónde se guarda la clave                  | `electron/secrets.ts`; nunca en `config.json`                    |
-| Cuánto y hasta dónde sigue al cursor      | `features/mascot/gaze.ts`                                        |
+| Quiero…                                   | Archivo                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| Cambiar el color o la forma del personaje | `features/mascot/mascot.html`                                          |
+| Que reaccione distinto en un estado       | `features/mascot/mascot.scss`                                          |
+| Añadir un estado nuevo                    | `src/shared/ipc.ts` (`MascotState`) + `mascot.scss`                    |
+| Cambiar el atajo por defecto              | `src/shared/ipc.ts` (`DEFAULT_HOTKEY`)                                 |
+| Añadir una operación privilegiada         | `src/shared/ipc.ts` → `preload.ts` → handler en `main.ts`              |
+| Mover o redimensionar la ventana          | `electron/window.ts`                                                   |
+| Cambiar el área cliqueable y de arrastre  | `.hotspot` en `src/app/app.scss`                                       |
+| Cuándo se descarta una posición guardada  | `MIN_VISIBLE` en `electron/window.ts`                                  |
+| Cambiar el estilo de la burbuja           | `features/bubble/bubble.scss`                                          |
+| Cuánto dura el mensaje en pantalla        | `BUBBLE_VISIBLE_MS` en `src/app/core/interaction/interaction.ts`       |
+| Cuánto silencio corta la frase            | `HANGOVER_MS` en `src/app/core/audio/capture.ts`                       |
+| Cuánto hay que hablar para abrirla        | `ONSET_MS` en `capture.ts`; umbral en `vad.ts`                         |
+| Cambiar el permiso que se concede         | `ALLOWED_PERMISSIONS` en `electron/window.ts`                          |
+| Cuánto tarda en "pensar"                  | Ya no: dura lo que tarde el proveedor de voz                           |
+| Cambiar de proveedor de voz               | `electron/stt/transcriber.ts` (interfaz `Transcriber`)                 |
+| Cambiar el modelo de transcripción        | `MODEL` en `electron/stt/transcriber.ts`                               |
+| Que Milo entienda otro idioma             | `LANGUAGE` allí **y** `VERBS` en `src/shared/grammar.ts` (decisión 11) |
+| Qué webs y apps conoce de fábrica         | `SEED_DESTINATIONS` en `src/shared/destinations.ts`                    |
+| Qué acciones existen                      | `MiloAction` y `parseAction` en `src/shared/actions.ts`                |
+| Cuánto se tolera un nombre mal dictado    | umbral de `editDistance` en `src/shared/grammar.ts`                    |
+| Dónde vive lo aprendido por defecto       | `defaultLexiconFile()` en `electron/lexicon-store.ts`                  |
+| Cuánto espera Milo un sí/no               | `ANSWER_*` en `src/app/core/interaction/interaction.ts`                |
+| Qué número es cada pantalla               | `src/shared/displays.ts`                                               |
+| Dónde se guarda la clave                  | `electron/secrets.ts`; nunca en `config.json`                          |
+| Cuánto y hasta dónde sigue al cursor      | `features/mascot/gaze.ts`                                              |
 
 ## Reglas que no se negocian
 

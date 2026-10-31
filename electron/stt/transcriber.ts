@@ -60,6 +60,11 @@ const MODEL = 'nova-2';
 /**
  * Idioma fijo por ahora. Dárselo al modelo baja la latencia y los errores: sin
  * él tiene que adivinar entre decenas de idiomas en cada frase corta.
+ *
+ * No es deuda: es la decisión 11 de `docs/ARQUITECTURA.md`. La gramática solo
+ * conoce verbos en español, así que cambiar este valor sin cambiar `VERBS` en
+ * `src/shared/grammar.ts` convierte una frase que no se entiende en otra que
+ * tampoco. Los dos viajan juntos o no viajan.
  */
 const LANGUAGE = 'es';
 

@@ -205,7 +205,7 @@ rutas de los programas son de este equipo.
 | 5   | `ACTING_MS = 3200` frente a un abrir de ~50 ms                                               | `core/interaction/interaction.ts:42`  | resuelto por D7                       |
 | 6   | Dos renderers y un solo léxico: hace falta `lexicon:changed`                                 | `electron/settings.ts:29`             | resuelto · `2223956`                  |
 | 7   | `listen()` no tiene modo corto: 800 ms de hangover para un "sí"                              | `core/audio/capture.ts:32`            | resuelto · `ListenOptions`            |
-| 8   | `LANGUAGE = 'es'` fijo: las órdenes en inglés llegan por fonética española                   | `electron/stt/transcriber.ts:64`      | pendiente                             |
+| 8   | `LANGUAGE = 'es'` fijo: las órdenes en inglés llegan por fonética española                   | `electron/stt/transcriber.ts:64`      | decisión · D11 (español)              |
 
 Lo que **no** se toca: captura y VAD, STT y sus fallos clasificados, secretos
 cifrados, contrato IPC (el `satisfies` de `preload.ts` protege), arrastre,
@@ -242,9 +242,11 @@ El plan de commits está cerrado; lo que queda no es código nuevo.
 **2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
 
-**3. Deuda que sigue abierta:** `LANGUAGE = 'es'` fijo (auditoría #8). El aviso
-de atajo ocupado al arrancar ya no se pierde: se pregunta con
-`getStartupHotkey()` en vez de empujarse antes de que exista la ventana.
+**3. La deuda de la fase 3 está cerrada.** El aviso de atajo ocupado ya no se
+pierde: se pregunta con `getStartupHotkey()` en vez de empujarse antes de que
+exista la ventana. Y `LANGUAGE = 'es'` dejó de ser deuda: es la decisión 11 de
+`ARQUITECTURA` — Milo entiende un idioma, y cambiarlo es una tabla de verbos
+nueva, no un flag.
 
 ## Abierto
 
@@ -266,8 +268,8 @@ de atajo ocupado al arrancar ya no se pierde: se pregunta con
 - **Spotify / cambiar de canción**: la API Web exige OAuth y cuenta Premium;
   `globalShortcut` **captura** las teclas multimedia, no las reenvía, así que
   "siguiente canción" no es gratis.
-- **Inglés en las órdenes**: hoy `LANGUAGE = 'es'` está fijo. O se detecta, o se
-  acepta que se le habla en español.
+- **Inglés en las órdenes**: decidido (D11 de `ARQUITECTURA`): Milo se habla en
+  español. Detectar idioma en el STT no basta; haría falta una tabla de verbos.
 - **Voz de salida (TTS)**: decidiría la duración real de `acting` y desbloquearía
   la decisión 8 de `ARQUITECTURA.md`.
 
