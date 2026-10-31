@@ -4,7 +4,12 @@ import { vi } from 'vitest';
 import type { MiloAction } from '../shared/actions';
 import type { MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
 import { App } from './app';
-import { VOICE, type CaptureResult, type VoiceCapture } from './core/audio/capture';
+import {
+  VOICE,
+  type CaptureResult,
+  type ListenOptions,
+  type VoiceCapture,
+} from './core/audio/capture';
 import { MILO } from './core/milo/milo-bridge';
 
 /**
@@ -131,6 +136,8 @@ function createFakeVoice() {
   let settle: ((result: CaptureResult) => void) | null = null;
   let reject: ((error: Error) => void) | null = null;
   let listening = false;
+  /** Lo que el bucle pidió al micro: interesa el tope de una respuesta. */
+  let options: ListenOptions | undefined;
 
   /** Muestras de relleno: el VAD no se prueba aquí, solo el cableado. */
   const clip = (heardSpeech: boolean, durationMs: number): CaptureResult => ({
@@ -141,8 +148,9 @@ function createFakeVoice() {
   });
 
   const capture: VoiceCapture = {
-    listen() {
+    listen(config) {
       listening = true;
+      options = config;
       return new Promise<CaptureResult>((resolve, fail) => {
         settle = (result) => {
           listening = false;
@@ -170,6 +178,9 @@ function createFakeVoice() {
     get listening() {
       return listening;
     },
+    get lastOptions() {
+      return options;
+    },
     heard(durationMs = 1200) {
       settle?.(clip(true, durationMs));
     },
@@ -185,13 +196,14 @@ function createFakeVoice() {
 /**
  * Deja correr las microtareas.
  *
- * Cada `await` del bucle (captura, transcripción) necesita su vuelta. Dos
- * bastan para el camino más largo: la captura resuelve y, con ella, la
- * transcripción arranca.
+ * Cada `await` de la cadena cuesta una vuelta, y la cadena tiene varios
+ * eslabones (captura → transcripción → órdenes → ejecución). Se dan de sobra en
+ * vez de contar eslabones: contar acopla el test a cómo esté troceada la
+ * implementación, y el test debe fallar por lo que hace, no por cuántos `await`
+ * tenga por dentro.
  */
 async function flush(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
+  for (let tick = 0; tick < 8; tick += 1) await Promise.resolve();
 }
 
 /**
@@ -228,6 +240,8 @@ const BUBBLE_VISIBLE_MS = 4000;
 const BUBBLE_FADE_MS = 420;
 const ERROR_MS = 4200;
 const DRAG_MAX_MS = 30_000;
+/** Tope duro de la escucha de una respuesta (D6). */
+const ANSWER_MS = 4000;
 
 const findBubble = (fixture: ComponentFixture<App>) =>
   fixture.nativeElement.querySelector('.bubble') as HTMLElement | null;
@@ -258,6 +272,23 @@ describe('App', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+
+  /**
+   * Deja a Milo esperando una respuesta.
+   *
+   * «goooogle» está a dos letras de «google»: no se atreve a abrirlo, pero sabe
+   * qué preguntar. Es el único camino que hoy deja una pregunta abierta.
+   */
+  async function waitForQuestion(fixture: ComponentFixture<App>): Promise<void> {
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre goooogle');
+    await flush();
+    fixture.detectChanges();
+  }
 
   it('dibuja al personaje en estado idle', () => {
     const fixture = TestBed.createComponent(App);
@@ -418,6 +449,163 @@ describe('App', () => {
     expect(bubble?.getAttribute('data-tone')).toBe('neutral');
     expect(bubble?.textContent).toContain('¿Era google?');
     expect(fake.executed).toEqual([]);
+  });
+
+  it('abre lo sugerido cuando se contesta que sí, sin volver a pulsar nada', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    expect(stateOf(fixture)).toBe('asking');
+
+    // El micrófono se abrió solo y con el tope duro de cuatro segundos (D6):
+    // nadie pidió esta escucha, así que no puede alargarse.
+    expect(voice.listening).toBe(true);
+    expect(voice.lastOptions?.maxTotalMs).toBe(ANSWER_MS);
+
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('sí');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://google.com' }]);
+    expect(stateOf(fixture)).toBe('idle');
+    expect(findBubble(fixture)?.textContent).toContain('Abriendo google.com.');
+  });
+
+  it('con un no no ejecuta nada y lo dice', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('no');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([]);
+    expect(stateOf(fixture)).toBe('idle');
+    expect(findBubble(fixture)?.textContent).toContain('Vale, lo dejo.');
+  });
+
+  it('«cancela» suelta la pregunta sin ejecutar nada', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('cancela');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([]);
+    expect(stateOf(fixture)).toBe('idle');
+    expect(findBubble(fixture)?.textContent).toContain('Cancelado.');
+  });
+
+  it('reintenta una vez y abandona si la respuesta no es ninguna de las tres', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('mmm');
+    await flush();
+    fixture.detectChanges();
+
+    // La pregunta se acorta y se vuelve a escuchar: un reintento, no dos.
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('¿Sí o no?');
+    expect(voice.listening).toBe(true);
+
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('pues no sé');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([]);
+    expect(stateOf(fixture)).toBe('idle');
+    // Aquí sí hubo voz: callarse sería indistinguible de un fallo (D15).
+    expect(findBubble(fixture)?.textContent).toContain('Lo dejo.');
+  });
+
+  it('la pregunta no se desvanece mientras espera la respuesta', async () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+
+    // El desvanecido se programaba al preguntar, y a los cuatro segundos se
+    // llevaba por delante la pregunta justo cuando empezaba la escucha.
+    vi.advanceTimersByTime(BUBBLE_VISIBLE_MS + 1000);
+    fixture.detectChanges();
+
+    expect(findBubble(fixture)).not.toBeNull();
+    expect(findBubble(fixture)?.closest('.bubble-wrap--leaving')).toBeNull();
+  });
+
+  it('una orden nueva mata la pregunta pendiente', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    expect(voice.listening).toBe(true);
+
+    // Durante una pregunta el atajo no es un botón muerto: la pregunta muere y
+    // empieza otra interacción (D6.5).
+    fake.pressHotkey();
+    fixture.detectChanges();
+    expect(stateOf(fixture)).toBe('listening');
+    expect(findBubble(fixture)).toBeNull();
+
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre github');
+    await flush();
+    fixture.detectChanges();
+
+    // El sí de la pregunta vieja ya no puede abrir google.
+    expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://github.com' }]);
+  });
+
+  it('la (x) cierra la pregunta y suelta el micrófono', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    const close = fixture.nativeElement.querySelector('.bubble__close') as HTMLButtonElement;
+    close.click();
+    fixture.detectChanges();
+
+    // Cerrar la pregunta es responderla: nada que ejecutar y el micro cerrado.
+    expect(voice.listening).toBe(false);
+    expect(fake.executed).toEqual([]);
+    expect(stateOf(fixture)).toBe('idle');
+  });
+
+  it('la burbuja enseña que está escuchando la respuesta', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    const bubble = findBubble(fixture);
+
+    // Sin esta pista, una burbuja quieta con una pregunta parece un mensaje ya
+    // terminado y nadie contesta (D6).
+    expect(bubble?.getAttribute('data-awaiting')).toBe('true');
+    expect(bubble?.textContent).toContain('Escuchando');
   });
 
   it('avisa cuando hablaste y no se transcribió nada', async () => {

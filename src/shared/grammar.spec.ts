@@ -1,5 +1,5 @@
 import type { DestinationMap } from './destinations';
-import { normalizePhrase, parseCommand } from './grammar';
+import { normalizePhrase, parseAnswer, parseCommand } from './grammar';
 
 /**
  * La gramática se prueba con frases escritas a mano, que es exactamente lo que
@@ -23,6 +23,30 @@ describe('normalizePhrase', () => {
 
   it('conserva el punto de un dominio y se come el final', () => {
     expect(normalizePhrase('Abre youtube.com.')).toBe('abre youtube.com');
+  });
+});
+
+describe('parseAnswer', () => {
+  it('reconoce las tres respuestas, con acento o sin él', () => {
+    expect(parseAnswer('sí')).toBe('yes');
+    expect(parseAnswer('Sí.')).toBe('yes');
+    // La respuesta no necesita ser la frase entera: "sí, ábrelo" ya dice sí.
+    expect(parseAnswer('sí, ábrelo')).toBe('yes');
+
+    expect(parseAnswer('no')).toBe('no');
+    expect(parseAnswer('no, gracias')).toBe('no');
+
+    expect(parseAnswer('cancela')).toBe('cancel');
+    expect(parseAnswer('Cancelar.')).toBe('cancel');
+    expect(parseAnswer('cancélalo')).toBe('cancel');
+  });
+
+  it('no inventa un no cuando la respuesta no es ninguna de las tres', () => {
+    // El conjunto es cerrado (D6): un «vale» no confirma abrir algo.
+    expect(parseAnswer('vale')).toBeNull();
+    expect(parseAnswer('claro')).toBeNull();
+    expect(parseAnswer('pues no sé')).toBeNull();
+    expect(parseAnswer('   ')).toBeNull();
   });
 });
 

@@ -59,6 +59,8 @@ export class App {
   protected readonly message = this.interaction.message;
   protected readonly tone = this.interaction.tone;
   protected readonly leaving = this.interaction.leaving;
+  /** El micrófono está abierto por una pregunta: la burbuja lo enseña. */
+  protected readonly awaiting = this.interaction.awaiting;
 
   /**
    * Modo dev de zonas: pinta los límites que no se ven (caja interactiva,

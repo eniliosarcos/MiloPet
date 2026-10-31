@@ -93,6 +93,21 @@ describe('Vad', () => {
     expect(vad.heardSpeech).toBe(true);
   });
 
+  it('el tope duro cierra la escucha aunque la frase esté empezando', () => {
+    // La pregunta de sí/no abre el micrófono con un tope que no depende de la
+    // fase: si se cumple, la escucha acaba aunque haya voz (D6).
+    const vad = new Vad({ ...BASE, maxTotalMs: 4000 });
+
+    const signals = push(vad, VOICE, 79);
+    expect(signals).not.toContain('close');
+
+    // Frame 80: 4 s exactos, con la frase abierta y sin silencio.
+    expect(push(vad, VOICE, 1)).toEqual(['close']);
+    // Hubo voz, así que lo capturado se puede transcribir: decidir si vale
+    // como respuesta ya es trabajo de `parseAnswer`.
+    expect(vad.heardSpeech).toBe(true);
+  });
+
   it('después de cerrar no emite nada más', () => {
     const vad = new Vad(BASE);
     push(vad, VOICE, 3);

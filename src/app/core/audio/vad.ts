@@ -22,6 +22,15 @@ export interface VadConfig {
   maxSpeechMs: number;
   /** Tope sin oír nada: pulsaste el atajo y no hablaste. */
   maxWaitMs: number;
+  /**
+   * Tope duro de la escucha completa, contando todas las fases.
+   *
+   * `maxWaitMs` y `maxSpeechMs` topan cada fase por separado; esto topa el
+   * total. Existe por la pregunta de sí/no (D6): el micrófono se abre sin que
+   * nadie lo pida y no puede quedarse escuchando más de lo prometido, ni
+   * siquiera si alguien empieza a hablar en el último segundo.
+   */
+  maxTotalMs?: number;
   /** Duración de cada frame. El VAD cuenta con ella, no con el reloj real. */
   frameMs: number;
 }
@@ -61,9 +70,18 @@ export class Vad {
   push(level: number): VadSignal {
     if (this.phase === 'closed') return 'none';
 
-    const { threshold, onsetMs, hangoverMs, maxSpeechMs, maxWaitMs, frameMs } = this.config;
+    const { threshold, onsetMs, hangoverMs, maxSpeechMs, maxWaitMs, maxTotalMs, frameMs } =
+      this.config;
     const voiced = level >= threshold;
     this.waitedMs += frameMs;
+
+    // El tope duro no distingue fases: si se cumple, la escucha termina. Es lo
+    // que impide que una pregunta abierta por Milo se alargue porque llegó voz
+    // justo antes del límite.
+    if (maxTotalMs !== undefined && this.waitedMs >= maxTotalMs) {
+      this.phase = 'closed';
+      return 'close';
+    }
 
     if (this.phase === 'waiting') {
       this.onsetRunMs = voiced ? this.onsetRunMs + frameMs : 0;

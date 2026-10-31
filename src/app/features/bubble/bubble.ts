@@ -18,6 +18,13 @@ export class Bubble {
   readonly tone = input<MessageTone>('neutral');
   /** Mientras es true, la burbuja se está desvaneciendo. El padre la retira al acabar. */
   readonly leaving = input(false);
+  /**
+   * Milo tiene el micrófono abierto esperando un sí o un no.
+   *
+   * Sin esta pista, una burbuja quieta con una pregunta parece un mensaje ya
+   * terminado y nadie contesta (D6).
+   */
+  readonly awaiting = input(false);
   /** El usuario pidió cerrarla antes de que se desvanezca sola. */
   readonly dismiss = output<void>();
 }

@@ -112,6 +112,38 @@ export function normalizePhrase(text: string): string {
     .trim();
 }
 
+/** Las tres únicas respuestas que Milo acepta a una pregunta. */
+export type Answer = 'yes' | 'no' | 'cancel';
+
+/**
+ * Palabras que valen por cada respuesta.
+ *
+ * El conjunto es cerrado a propósito (decisión D6): un «claro», un «vale» o un
+ * «pues sí» no entran, aunque suenen a sí. Una confirmación que admite matices
+ * acaba confirmando lo que no era, y aquí lo que se confirma es abrir algo.
+ * «cancelar» y «cancelalo» sí están porque son la misma palabra con otra forma.
+ */
+const ANSWERS: Readonly<Record<string, Answer>> = {
+  si: 'yes',
+  no: 'no',
+  cancela: 'cancel',
+  cancelar: 'cancel',
+  cancelalo: 'cancel',
+};
+
+/**
+ * Interpreta una respuesta a la pregunta de Milo.
+ *
+ * Solo mira la primera palabra: «sí, ábrelo» es un sí, y exigir la frase exacta
+ * obligaría a repetir una respuesta que ya se entendió. Lo que no está en la
+ * tabla devuelve `null`, que **no** es un no: es no haber respondido, y quien
+ * llama decide si repite la pregunta o se calla.
+ */
+export function parseAnswer(heard: string): Answer | null {
+  const [first] = normalizePhrase(heard).split(' ').filter(Boolean);
+  return first === undefined ? null : (ANSWERS[first] ?? null);
+}
+
 /**
  * Interpreta una frase contra un mapa de destinos.
  *
@@ -148,7 +180,7 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
   }
 
   const destination = resolveTarget(target, destinations);
-  if (destination) return { kind: 'action', action: actionFor(destination) };
+  if (destination) return { kind: 'action', action: actionForDestination(destination) };
 
   return { kind: 'unknown-target', verb, target, suggestion: nearestName(target, destinations) };
 }
@@ -349,7 +381,14 @@ function looksLikeDomain(target: string): boolean {
   return !target.includes(' ') && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(target);
 }
 
-function actionFor(destination: Destination): MiloAction {
+/**
+ * La acción de abrir un destino.
+ *
+ * Es pública porque la confirmación hablada necesita lo mismo: cuando Milo
+ * pregunta «¿era google?», el sí tiene que ejecutar exactamente la acción que la
+ * gramática habría ejecutado, no una parecida.
+ */
+export function actionForDestination(destination: Destination): MiloAction {
   return destination.kind === 'url'
     ? { kind: 'openUrl', url: destination.url }
     : { kind: 'openApp', path: destination.path };

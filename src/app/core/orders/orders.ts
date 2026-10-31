@@ -3,7 +3,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import type { MiloAction } from '../../../shared/actions';
 import { SEED_DESTINATIONS, type DestinationMap } from '../../../shared/destinations';
 import type { ParsedCommand } from '../../../shared/grammar';
-import { parseCommand } from '../../../shared/grammar';
+import { actionForDestination, parseCommand } from '../../../shared/grammar';
 import type { ActionResult } from '../../../shared/ipc';
 import type { LexiconEntry } from '../../../shared/lexicon';
 import { toDestinationMap } from '../../../shared/lexicon';
@@ -30,6 +30,14 @@ export interface OrderReport {
    * una pregunta.
    */
   readonly state: 'done' | 'asking' | 'failed';
+  /**
+   * La acción que un «sí» ejecutaría, ya resuelta.
+   *
+   * Viaja con la pregunta y no se recalcula después: entre pregunta y respuesta
+   * el léxico puede cambiar (otra ventana añade un alias), y un sí no puede
+   * confirmar algo que ya no es lo que se preguntó (D6).
+   */
+  readonly confirm?: MiloAction;
 }
 
 /** Lo que no llegó a ser una acción. */
@@ -63,24 +71,45 @@ export class Orders {
 
   /** Interpreta la frase, ejecuta lo que entendió y devuelve qué decir. */
   async run(heard: string): Promise<OrderReport> {
-    const parsed = parseCommand(heard, this.destinations());
+    const destinations = this.destinations();
+    const parsed = parseCommand(heard, destinations);
 
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
     // queda al usuario para saber qué transcribió el proveedor.
     if (parsed.kind !== 'action') {
+      // Solo hay pregunta si hay una pista que abrir: un "¿era spotify?" sin
+      // destino detrás sería una pregunta que no se puede contestar con un sí.
+      const suggestion = parsed.kind === 'unknown-target' ? parsed.suggestion : undefined;
+      const destination = suggestion === undefined ? undefined : destinations[suggestion];
+
       return {
         message: describeMiss(parsed, heard),
         // Con una pista clara es una pregunta, no un fallo: cambia el estado del
         // personaje, no solo el texto.
-        state: parsed.kind === 'unknown-target' && parsed.suggestion ? 'asking' : 'failed',
+        state: destination ? 'asking' : 'failed',
+        ...(destination ? { confirm: actionForDestination(destination) } : {}),
       };
     }
 
-    const result = await this.milo.execute(parsed.action);
+    return this.act(parsed.action);
+  }
+
+  /**
+   * Ejecuta lo que un «sí» confirmó.
+   *
+   * Es la misma puerta que usa `run()`: la confirmación no salta la validación
+   * del catálogo ni la ejecución del main, solo decide **cuándo** se ejecuta.
+   */
+  async confirm(action: MiloAction): Promise<OrderReport> {
+    return this.act(action);
+  }
+
+  private async act(action: MiloAction): Promise<OrderReport> {
+    const result = await this.milo.execute(action);
 
     return result.ok
-      ? { message: describeDone(parsed.action, result), state: 'done' }
+      ? { message: describeDone(action, result), state: 'done' }
       : { message: describeFailure(result), state: 'failed' };
   }
 }

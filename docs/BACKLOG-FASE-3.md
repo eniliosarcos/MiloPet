@@ -105,6 +105,18 @@ algo". Con estas condiciones, sin excepción:
 6. Los destructivos no usan este camino con ambigüedad: la pregunta nombra el
    objeto o no hay pregunta.
 
+Consecuencias al implementarlo: el tope de 4 s es **total**, no de la espera —
+si alguien empieza a hablar a los 3,9 s, la escucha corta igual, porque una
+respuesta que no cabe en cuatro segundos no es un sí—. La respuesta se lee **solo
+por la primera palabra** ("sí, ábrelo" es un sí) y la tabla sigue cerrada:
+`sí`, `no`, `cancela`/`cancelar`/`cancélalo`; un "vale" o un "claro" no confirman
+nada. El reintento **acorta la pregunta** a "¿Sí o no?" y después se abandona con
+"Lo dejo.", porque ahí sí hubo voz: callarse sería un fallo (D15). Sin voz, se
+abandona en silencio y la pregunta se desvanece. Un fallo del proveedor se cuenta
+igual que en una orden. Y la (x) cierra la pregunta: es una respuesta, sin
+ejecutar nada. La acción viaja dentro de la pregunta (`OrderReport.confirm`), no
+se recalcula al contestar: entre pregunta y respuesta el léxico puede cambiar.
+
 **D7. Abrir no pasa por `acting`.** Abrir una web o una app tarda milisegundos.
 La burbuja dice "Abriendo YouTube" y se vuelve a `idle`. `acting` queda reservado
 para lo que de verdad tarde; la animación de la decisión 8 de `ARQUITECTURA.md`
@@ -159,16 +171,16 @@ vuelve a decidir.
 
 ## Lo que rompe el cambio (auditoría del código real)
 
-| #   | Qué                                                                                          | Dónde                                 | Estado          |
-| --- | -------------------------------------------------------------------------------------------- | ------------------------------------- | --------------- |
-| 1   | No hay estado para "esperando respuesta": `idle \| listening \| thinking \| acting \| error` | `src/shared/ipc.ts:44`                | pendiente       |
-| 2   | La burbuja deja de enseñar lo transcrito; sin eco, un fallo es a ciegas                      | `core/interaction/interaction.ts:135` | pendiente       |
-| 3   | `busy` hace que pulsar el atajo durante una pregunta no haga nada                            | `core/interaction/interaction.ts:74`  | pendiente       |
-| 4   | `scheduleDismiss()` desvanece a los 4 s y mataría la pregunta                                | `core/interaction/interaction.ts:187` | pendiente       |
-| 5   | `ACTING_MS = 3200` frente a un abrir de ~50 ms                                               | `core/interaction/interaction.ts:42`  | resuelto por D7 |
-| 6   | Dos renderers y un solo léxico: hace falta `lexicon:changed`                                 | `electron/settings.ts:29`             | pendiente       |
-| 7   | `listen()` no tiene modo corto: 800 ms de hangover para un "sí"                              | `core/audio/capture.ts:32`            | pendiente       |
-| 8   | `LANGUAGE = 'es'` fijo: las órdenes en inglés llegan por fonética española                   | `electron/stt/transcriber.ts:64`      | pendiente       |
+| #   | Qué                                                                                          | Dónde                                 | Estado                                |
+| --- | -------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------- |
+| 1   | No hay estado para "esperando respuesta": `idle \| listening \| thinking \| acting \| error` | `src/shared/ipc.ts:44`                | resuelto · `asking`                   |
+| 2   | La burbuja deja de enseñar lo transcrito; sin eco, un fallo es a ciegas                      | `core/interaction/interaction.ts:135` | resuelto · `8989ac4`                  |
+| 3   | `busy` hace que pulsar el atajo durante una pregunta no haga nada                            | `core/interaction/interaction.ts:74`  | resuelto · `awaiting`                 |
+| 4   | `scheduleDismiss()` desvanece a los 4 s y mataría la pregunta                                | `core/interaction/interaction.ts:187` | resuelto · la pregunta no la programa |
+| 5   | `ACTING_MS = 3200` frente a un abrir de ~50 ms                                               | `core/interaction/interaction.ts:42`  | resuelto por D7                       |
+| 6   | Dos renderers y un solo léxico: hace falta `lexicon:changed`                                 | `electron/settings.ts:29`             | resuelto · `2223956`                  |
+| 7   | `listen()` no tiene modo corto: 800 ms de hangover para un "sí"                              | `core/audio/capture.ts:32`            | resuelto · `ListenOptions`            |
+| 8   | `LANGUAGE = 'es'` fijo: las órdenes en inglés llegan por fonética española                   | `electron/stt/transcriber.ts:64`      | pendiente                             |
 
 Lo que **no** se toca: captura y VAD, STT y sus fallos clasificados, secretos
 cifrados, contrato IPC (el `satisfies` de `preload.ts` protege), arrastre,
@@ -187,7 +199,7 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 2b  | `feat(main)`: mover a Milo a otra pantalla (misma PR que el 2)        | la ventana real: la sonda movió entre tres pantallas       | hecho · sonda     |
 | 3   | `feat(orders)`: gramática, destinos semilla y ejecución               | la ventana real: "abre youtube" y "sierra spotify"         | hecho · `b83c12b` |
 | 4   | `feat(lexicon)`: léxico persistido + `lexicon:changed`                | la ventana real: "abre spotify" abrió Spotify tres veces   | hecho · `2223956` |
-| 5   | `feat(orders)`: difuso del destino, recorte y aviso de "no te oí"     | tests del umbral; la ventana real: "no te oí bien"         | hecho · pendiente |
+| 5   | `feat(orders)`: difuso del destino, recorte y aviso de "no te oí"     | tests del umbral; la ventana real: "no te oí bien"         | hecho · `8989ac4` |
 | 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: "cancela" funciona                        | pendiente         |
 | 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | añadir "mi banco" y abrirlo                                | pendiente         |
 | 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | pendiente         |

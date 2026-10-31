@@ -4,8 +4,17 @@
   donde `elementFromPoint` encuentra este atributo (ver `app.ts`).
 -->
 <div class="bubble-wrap" [class.bubble-wrap--leaving]="leaving()" data-interactive>
-  <div class="bubble" [attr.data-tone]="tone()" role="status" aria-live="polite">
+  <div
+    class="bubble"
+    [attr.data-tone]="tone()"
+    [attr.data-awaiting]="awaiting()"
+    role="status"
+    aria-live="polite"
+  >
     {{ text() }}
+    @if (awaiting()) {
+      <span class="bubble__hint">Escuchando… di «sí» o «no»</span>
+    }
   </div>
 
   <button

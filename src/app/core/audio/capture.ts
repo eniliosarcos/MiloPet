@@ -61,10 +61,24 @@ export interface VoiceCapture {
   /**
    * Abre el micro y resuelve cuando el VAD cierra la frase (o cuando se agota
    * el tope). Rechaza si no hay permiso o no hay dispositivo.
+   *
+   * Las opciones existen por la respuesta a una pregunta: un «sí» no necesita
+   * los 800 ms de cortesía de una orden dictada ni los 6 s de espera, y sobre
+   * todo necesita un tope duro que no dependa de lo que la persona esté haciendo.
    */
-  listen(): Promise<CaptureResult>;
+  listen(options?: ListenOptions): Promise<CaptureResult>;
   /** Suelta el micrófono. Idempotente: se llama al terminar y al destruir. */
   dispose(): void;
+}
+
+/** Lo que se puede acortar en una escucha. Lo que no se diga, va por defecto. */
+export interface ListenOptions {
+  /** Tope duro de la escucha completa. */
+  readonly maxTotalMs?: number;
+  /** Silencio seguido que cierra la frase. */
+  readonly hangoverMs?: number;
+  /** Tope de una frase ya empezada. */
+  readonly maxSpeechMs?: number;
 }
 
 /**
@@ -84,7 +98,7 @@ export class MicrophoneCapture implements VoiceCapture {
   /** Cancelación de la escucha en curso, para poder soltar el micro desde fuera. */
   private cancel: (() => void) | null = null;
 
-  async listen(): Promise<CaptureResult> {
+  async listen(options: ListenOptions = {}): Promise<CaptureResult> {
     // Una escucha nueva manda: si la anterior seguía abierta, se cierra antes de
     // pedir el micro. Dos peticiones simultáneas dejan el dispositivo bloqueado.
     this.dispose();
@@ -188,9 +202,11 @@ export class MicrophoneCapture implements VoiceCapture {
           vad = new Vad({
             threshold: thresholdForFloor(medianLevel(calibration)),
             onsetMs: ONSET_MS,
-            hangoverMs: HANGOVER_MS,
-            maxSpeechMs: MAX_SPEECH_MS,
-            maxWaitMs: MAX_WAIT_MS,
+            hangoverMs: options.hangoverMs ?? HANGOVER_MS,
+            maxSpeechMs: options.maxSpeechMs ?? MAX_SPEECH_MS,
+            // Con tope duro, la espera se mide contra él: el total manda.
+            maxWaitMs: options.maxTotalMs ?? MAX_WAIT_MS,
+            maxTotalMs: options.maxTotalMs,
             frameMs: FRAME_MS,
           });
         }

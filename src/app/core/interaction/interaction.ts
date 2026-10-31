@@ -1,8 +1,11 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 import type { HotkeyRegistration, MascotState } from '../../../shared/ipc';
+import type { MiloAction } from '../../../shared/actions';
+import { parseAnswer } from '../../../shared/grammar';
 import { VOICE, type CaptureResult } from '../audio/capture';
 import { MILO } from '../milo/milo-bridge';
+import type { OrderReport } from '../orders/orders';
 import { Orders } from '../orders/orders';
 import { bubbleMessage } from '../stt/failure';
 
@@ -36,6 +39,40 @@ const BUBBLE_FADE_MS = 420;
  */
 const ERROR_MS = 4200;
 
+/**
+ * Tope duro de la escucha de una respuesta (D6).
+ *
+ * Cuatro segundos porque una respuesta son dos palabras: si en cuatro segundos
+ * no salió un «sí», no va a salir. Es el único caso en que el micrófono se abre
+ * sin que se pulse el atajo, y por eso el tope no se negocia con la actividad de
+ * la persona: nadie pidió esta escucha.
+ */
+const ANSWER_MS = 4000;
+
+/** Silencio que cierra un «sí». Más corto que el de una orden: no hay frase que dictar. */
+const ANSWER_HANGOVER_MS = 600;
+
+/** Tope de la respuesta hablada, por si alguien se enrolla después del sí. */
+const ANSWER_MAX_SPEECH_MS = 3000;
+
+/** Intentos antes de abandonar la pregunta: uno, y el reintento (D6.4). */
+const ANSWER_ATTEMPTS = 2;
+
+/**
+ * El reintento, más corto que la pregunta.
+ *
+ * Repetir «No conozco “goooogle”. ¿Era google?» alarga la lectura justo cuando
+ * ya falló una vez; lo que falta ya no es información, es la respuesta.
+ */
+const RETRY_QUESTION = '¿Sí o no?';
+
+/** Lo que se le pide al micrófono para una respuesta de una palabra. */
+const ANSWER_LISTEN = {
+  maxTotalMs: ANSWER_MS,
+  hangoverMs: ANSWER_HANGOVER_MS,
+  maxSpeechMs: ANSWER_MAX_SPEECH_MS,
+} as const;
+
 @Injectable({ providedIn: 'root' })
 export class Interaction {
   private readonly milo = inject(MILO);
@@ -51,11 +88,21 @@ export class Interaction {
   private busy = false;
   /** Una escucha en vuelo no debe seguir escribiendo estados después de morir. */
   private alive = true;
+  /**
+   * Número de interacción. Cada pulsación del atajo lo incrementa, y lo que
+   * venía de la anterior se descarta al volver de su siguiente `await`.
+   *
+   * Sin esto, una pregunta pendiente y una orden nueva escribirían estados y
+   * mensajes a la vez sobre el mismo micrófono.
+   */
+  private round = 0;
 
   readonly state = signal<MascotState>('idle');
   readonly message = signal('');
   readonly tone = signal<MessageTone>('neutral');
   readonly leaving = signal(false);
+  /** Hay una pregunta abierta y el micrófono esperando la respuesta. */
+  readonly awaiting = signal(false);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.dispose());
@@ -66,11 +113,18 @@ export class Interaction {
    *
    * La duración de `listening` la decide el VAD y la de `thinking` el proveedor.
    * El texto transcrito ya no es la respuesta: es una orden, y quien la cumple o
-   * la rechaza es `Orders`.
+   * la rechaza es `Orders`. Si la orden deja una duda con una pista concreta,
+   * Milo pregunta y escucha el sí o el no.
    */
   async start(): Promise<void> {
-    if (this.busy) return;
+    // Una orden nueva manda sobre una pregunta pendiente (D6.5): un «sí» no
+    // puede confirmar algo que ya no es lo que se preguntó. Por eso una pregunta
+    // abierta no bloquea el atajo; una escucha normal, sí.
+    if (this.busy && !this.awaiting()) return;
+
+    const round = ++this.round;
     this.busy = true;
+    this.awaiting.set(false);
 
     // Una interacción nueva manda: se lleva por delante el mensaje anterior
     // aunque estuviera a medio desvanecer.
@@ -82,16 +136,18 @@ export class Interaction {
 
     let capture: CaptureResult;
     try {
+      // Si había una pregunta abierta, este `listen()` suelta su micrófono.
       capture = await this.voice.listen();
     } catch (error) {
+      if (round !== this.round) return;
       this.busy = false;
       this.fail(error instanceof Error ? error.message : 'No pude escucharte.');
       return;
     }
 
-    // El servicio murió mientras el micro estaba abierto: no hay a quién contar
-    // el resultado y `dispose()` ya soltó el dispositivo.
-    if (!this.alive) return;
+    // El servicio murió o llegó otra interacción mientras el micro estaba
+    // abierto: esta ya no cuenta nada.
+    if (!this.alive || round !== this.round) return;
 
     if (!capture.heardSpeech) {
       // Pulsaste y no dijiste nada. No es un error: no hay nada que pensar ni
@@ -110,10 +166,7 @@ export class Interaction {
       sampleRate: capture.sampleRate,
     });
 
-    if (!this.alive) {
-      this.busy = false;
-      return;
-    }
+    if (!this.alive || round !== this.round) return;
 
     if (!result.ok) {
       this.busy = false;
@@ -137,24 +190,125 @@ export class Interaction {
     // burbuja cuenta qué pasó y Milo vuelve a `idle`.
     const report = await this.orders.run(text);
 
-    if (!this.alive) {
-      this.busy = false;
-      return;
-    }
+    if (!this.alive || round !== this.round) return;
 
     this.busy = false;
 
-    // `done` y `asking` comparten la misma pinta neutra; lo que cambia es el
-    // personaje, que inclina el cuerpo cuando espera una respuesta.
-    if (report.state !== 'failed') {
-      this.tone.set('neutral');
-      this.message.set(report.message);
-      this.state.set(report.state === 'asking' ? 'asking' : 'idle');
-      this.scheduleDismiss();
+    if (report.state === 'asking' && report.confirm) {
+      await this.ask(report.message, report.confirm, round);
       return;
     }
 
-    this.fail(report.message);
+    this.show(report);
+  }
+
+  /**
+   * Hace la pregunta y espera un sí, un no o un «cancela» (D6).
+   *
+   * El micrófono se abre aquí, y solo aquí, sin que se pulse el atajo: como
+   * consecuencia de una pregunta que Milo acaba de hacer, con tope duro y con un
+   * conjunto cerrado de respuestas. Cualquier otra cosa no confirma nada.
+   */
+  private async ask(question: string, action: MiloAction, round: number): Promise<void> {
+    this.busy = true;
+    this.awaiting.set(true);
+    this.tone.set('neutral');
+    this.message.set(question);
+    this.state.set('asking');
+
+    for (let attempt = 1; attempt <= ANSWER_ATTEMPTS; attempt += 1) {
+      if (attempt > 1) this.message.set(RETRY_QUESTION);
+
+      let capture: CaptureResult;
+      try {
+        capture = await this.voice.listen(ANSWER_LISTEN);
+      } catch (error) {
+        if (!this.alive || round !== this.round) return;
+        this.endQuestion();
+        this.fail(error instanceof Error ? error.message : 'No pude escucharte.');
+        return;
+      }
+
+      if (!this.alive || round !== this.round) return;
+
+      // Ni una palabra en el tope: se abandona en silencio (D6.2). La pregunta
+      // se desvanece sola; un error aquí culparía al usuario de no contestar
+      // algo que quizá ni quiso.
+      if (!capture.heardSpeech) {
+        this.endQuestion();
+        this.startFade();
+        return;
+      }
+
+      const result = await this.milo.transcribe({
+        pcm: capture.pcm,
+        sampleRate: capture.sampleRate,
+      });
+
+      if (!this.alive || round !== this.round) return;
+
+      if (!result.ok) {
+        // El fallo del proveedor no es una respuesta: se cuenta, porque callarse
+        // con el micro abierto parece que Milo se rompió (D15).
+        this.endQuestion();
+        this.fail(bubbleMessage(result.failure));
+        return;
+      }
+
+      const answer = parseAnswer(result.text);
+
+      if (answer === 'yes') {
+        // El cerrojo del atajo sigue echado hasta que la acción termina: entre
+        // el sí y el resultado no hay nada que una pulsación nueva mejore.
+        this.awaiting.set(false);
+        const report = await this.orders.confirm(action);
+        if (!this.alive || round !== this.round) return;
+        this.busy = false;
+        this.show(report);
+        return;
+      }
+
+      if (answer === 'no' || answer === 'cancel') {
+        this.endQuestion();
+        this.settle(answer === 'no' ? 'Vale, lo dejo.' : 'Cancelado.');
+        return;
+      }
+
+      // Ninguna de las tres palabras: se repite una vez y se abandona.
+    }
+
+    // Dos respuestas que no se entienden. Se dice: aquí sí hubo voz, y callarse
+    // después de oír algo es indistinguible de un fallo (D15).
+    this.endQuestion();
+    this.settle('Lo dejo.');
+  }
+
+  /** Pinta el resultado de una acción ya ejecutada. */
+  private show(report: OrderReport): void {
+    if (report.state === 'failed') {
+      this.fail(report.message);
+      return;
+    }
+
+    this.tone.set('neutral');
+    this.message.set(report.message);
+    this.state.set(report.state === 'asking' ? 'asking' : 'idle');
+    this.scheduleDismiss();
+  }
+
+  /** Cierra la pregunta: se suelta el micrófono y el cerrojo del atajo. */
+  private endQuestion(): void {
+    this.awaiting.set(false);
+    this.busy = false;
+  }
+
+  /** Deja un mensaje neutro con su tiempo de lectura. */
+  private settle(message: string): void {
+    this.tone.set('neutral');
+    this.message.set(message);
+    this.state.set('idle');
+    this.cancelFade();
+    this.scheduleDismiss();
   }
 
   /** Un fallo del atajo global, contado con el nombre de la combinación. */
@@ -168,12 +322,22 @@ export class Interaction {
    * El usuario pulsó la (x): no esperamos los cuatro segundos de cortesía.
    *
    * Vale igual para un mensaje normal y para uno de error: el error también se
-   * puede apartar a mano.
+   * puede apartar a mano. Si lo que había era una pregunta, cerrarla es
+   * responderla: se suelta el micrófono y no se ejecuta nada.
    */
   closeBubble(): void {
     // Si ya se está desvaneciendo, dejamos que termine: reiniciar el timer
     // dejaría el mensaje huérfano en pantalla.
     if (this.leaving()) return;
+
+    if (this.awaiting()) {
+      this.endQuestion();
+      this.voice.dispose();
+      // La escucha en vuelo ya no puede contar su respuesta: el número de
+      // interacción la invalida antes de que escriba nada.
+      this.round += 1;
+    }
+
     this.cancelFade();
     this.startFade();
   }
