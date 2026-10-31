@@ -85,19 +85,41 @@
 
     @if (entries().length > 0) {
       <ul class="settings__list settings__list--learned">
-        @for (entry of entries(); track entry.alias) {
+        @for (entry of entries(); track entry.canonical) {
           <li class="settings__item">
-            <span class="settings__item-alias">{{ entry.alias }}</span>
+            <span class="settings__item-alias">{{ entry.canonical }}</span>
             <span class="settings__item-target">{{ describe(entry.target) }}</span>
             <button
               class="settings__remove"
               type="button"
               [disabled]="editing()"
-              [attr.aria-label]="'Quitar ' + entry.alias"
-              (click)="remove(entry.alias)"
+              [attr.aria-label]="'Quitar ' + entry.canonical"
+              (click)="remove(entry.canonical)"
             >
               Quitar
             </button>
+            @if (entry.aliases.length > 0) {
+              <!--
+                Los alias son las formas en que lo dices tú (o el STT). Cada uno
+                se puede quitar solo: borrar la variante no borra el programa.
+              -->
+              <ul class="settings__aliases">
+                @for (alias of entry.aliases; track alias) {
+                  <li class="settings__alias">
+                    {{ alias }}
+                    <button
+                      class="settings__remove settings__remove--alias"
+                      type="button"
+                      [disabled]="editing()"
+                      [attr.aria-label]="'Quitar el alias ' + alias"
+                      (click)="remove(alias)"
+                    >
+                      ×
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
           </li>
         }
       </ul>

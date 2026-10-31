@@ -16,8 +16,8 @@ import {
 } from '../../../shared/grammar';
 import type { InstalledApp } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
-import type { LexiconEntry } from '../../../shared/lexicon';
-import { toDestinationMap } from '../../../shared/lexicon';
+import type { LearnReceipt, LexiconEntry } from '../../../shared/lexicon';
+import { canonicalOf, toDestinationMap } from '../../../shared/lexicon';
 import { MILO } from '../milo/milo-bridge';
 
 /**
@@ -47,19 +47,29 @@ export interface OrderReport {
    * Viaja con la pregunta y no se recalcula después: entre pregunta y respuesta
    * el léxico puede cambiar (otra ventana añade un alias), y un sí no puede
    * confirmar algo que ya no es lo que se preguntó (D6).
-   *
-   * `learnAs` son los nombres que se guardan en el léxico al confirmar. Hoy solo
-   * lo usan las sugerencias de lo instalado (D25 de la fase 4): un «sí» a
-   * «¿Era spotify?» no enseña nada, y eso sigue siendo una decisión pendiente.
    */
-  readonly confirm?: {
-    readonly action: MiloAction;
-    readonly learnAs?: readonly string[];
-  };
+  readonly confirm?: Question;
+
+  /**
+   * Lo que se aprendió al confirmar, para que la burbuja pueda deshacerlo.
+   *
+   * Aprender sin poder desaprender deja al usuario con un alias equivocado que
+   * abre lo incorrecto y sin rastro de cuándo se aprendió.
+   */
+  readonly learned?: LearnReceipt;
 }
 
-/** Lo que una pregunta lleva consigo: la acción y, si toca, lo que enseña. */
-export type Question = NonNullable<OrderReport['confirm']>;
+/**
+ * Lo que una pregunta lleva consigo.
+ *
+ * `learn` es el alias que se guardará si el usuario dice que sí: `alias` es lo que
+ * dijo y `canonical` el nombre real. Sin canónico, guardar «stiim» haría que la
+ * siguiente pregunta ofreciera la variante en vez del programa.
+ */
+export interface Question {
+  readonly action: MiloAction;
+  readonly learn?: { readonly alias: string; readonly canonical?: string };
+}
 
 /** Lo que no llegó a ser una acción. */
 type Miss = Exclude<ParsedCommand, { kind: 'action' }>;
@@ -118,15 +128,19 @@ export class Orders {
       const destination = suggestion === undefined ? undefined : destinations[suggestion];
 
       if (destination && target !== undefined) {
+        // Se pregunta con el nombre canónico, nunca con el alias: si ya existe
+        // «steam» con el alias «stiim», la pregunta dice «¿Era steam?».
+        const canonical = canonicalOf(suggestion ?? target, this.learned()) ?? suggestion ?? target;
+
         return {
-          message: describeMiss(parsed, heard),
+          message: describeMiss(parsed, heard, canonical),
           // Con una pista clara es una pregunta, no un fallo: cambia el estado del
           // personaje, no solo el texto.
           state: 'asking',
-          // Aquí no se enseña nada: el destino ya está en el léxico. Guardar lo
-          // dictado metería una variante basura que después compite en las
-          // sugerencias (medido: «estim» preguntaba «¿Era stiim?»).
-          confirm: { action: actionForDestination(destination) },
+          confirm: {
+            action: actionForDestination(destination),
+            learn: { alias: target, canonical },
+          },
         };
       }
 
@@ -134,7 +148,7 @@ export class Orders {
       // se aprendió, pero el programa sí está instalado (D18 de la fase 4).
       if (target !== undefined) {
         const found = await this.findInstalled(target);
-        if (found) return this.suggestInstalled(found);
+        if (found) return this.suggestInstalled(found, target);
       }
 
       return { message: describeMiss(parsed, heard), state: 'failed' };
@@ -177,18 +191,17 @@ export class Orders {
   /**
    * La pregunta de lo encontrado.
    *
-   * Se guarda **solo el nombre real** (D25), nunca lo dictado: medido con el
-   * código, guardar también la variante que devolvió el STT hace que la próxima
-   * pregunta ofrezca la variante —«¿Era stiim?»— en vez del programa. El difuso
-   * ya cubre las transcripciones raras; el léxico solo guarda el nombre bueno.
+   * Se guarda el alias que dictó el usuario **y** el nombre real como canónico
+   * (D25): así la próxima vez coincide exacto, pero la pregunta y Ajustes siguen
+   * hablando del programa y no de lo que escribió el STT.
    */
-  private suggestInstalled(app: InstalledApp): OrderReport {
+  private suggestInstalled(app: InstalledApp, heardTarget: string): OrderReport {
     return {
       message: `Tengo ${app.name} instalado. ¿Lo abro?`,
       state: 'asking',
       confirm: {
         action: { kind: 'openApp', path: app.path },
-        learnAs: [normalizePhrase(app.name)],
+        learn: { alias: heardTarget, canonical: normalizePhrase(app.name) },
       },
     };
   }
@@ -205,37 +218,39 @@ export class Orders {
    * abrir, no a un trámite. Si se guarda mal, la próxima vez vuelve a preguntar,
    * que es exactamente el estado anterior.
    */
-  async confirm(decision: {
-    readonly action: MiloAction;
-    readonly learnAs?: readonly string[];
-  }): Promise<OrderReport> {
+  async confirm(decision: Question): Promise<OrderReport> {
     const { action } = decision;
 
-    if (decision.learnAs?.length && action.kind !== 'moveMilo') {
-      await this.learn(
-        decision.learnAs,
-        action.kind === 'openUrl'
-          ? { kind: 'url', url: action.url }
-          : { kind: 'app', path: action.path },
-      );
-    }
+    const learned =
+      decision.learn && action.kind !== 'moveMilo'
+        ? await this.learn(
+            decision.learn,
+            action.kind === 'openUrl'
+              ? { kind: 'url', url: action.url }
+              : { kind: 'app', path: action.path },
+          )
+        : undefined;
 
-    return this.act(action);
+    const report = await this.act(action);
+    return learned ? { ...report, learned } : report;
   }
 
   /**
-   * Guarda los nombres elegidos en el léxico.
+   * Guarda el alias con su nombre canónico.
    *
    * Recibe el destino ya validado del catálogo, no un texto suelto: lo que se
-   * escribe en disco pasó por `parseAction` igual que lo que se abre.
+   * escribe en disco pasó por `parseAction` igual que lo que se abre. Un fallo al
+   * guardar no impide abrir (el usuario dijo que sí a abrir), pero tampoco se
+   * anuncia: sin recibo no hay nada que deshacer.
    */
-  private async learn(aliases: readonly string[], target: Destination): Promise<void> {
+  private async learn(
+    learn: { readonly alias: string; readonly canonical?: string },
+    target: Destination,
+  ): Promise<LearnReceipt | undefined> {
     const draft = target.kind === 'url' ? { url: target.url } : { path: target.path };
+    const result = await this.milo.addLexiconEntry({ ...learn, ...draft });
 
-    for (const alias of new Set(aliases)) {
-      if (alias.length === 0) continue;
-      await this.milo.addLexiconEntry({ alias, ...draft });
-    }
+    return result.ok ? result.receipt : undefined;
   }
 
   private async act(action: MiloAction): Promise<OrderReport> {
@@ -258,13 +273,13 @@ function toInstalledMap(apps: readonly InstalledApp[]): DestinationMap {
   return map;
 }
 
-function describeMiss(parsed: Miss, heard: string): string {
+function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
   switch (parsed.kind) {
     case 'unknown-target':
       // Con una pista, la pregunta es útil y no hace falta abrir nada; sin ella,
       // lo único honesto es decir que no lo conoce y dónde se añade.
       return parsed.suggestion
-        ? `No conozco «${parsed.target}». ¿Era ${parsed.suggestion}?`
+        ? `No conozco «${parsed.target}». ¿Era ${canonical ?? parsed.suggestion}?`
         : `No conozco «${parsed.target}». Añádelo en Ajustes.`;
 
     case 'missing-target':

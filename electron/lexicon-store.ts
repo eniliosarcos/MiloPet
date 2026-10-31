@@ -3,8 +3,15 @@ import { access, constants, mkdir, readFile, rename, rm, stat, writeFile } from 
 import * as path from 'node:path';
 
 import type { LexiconLocation, LexiconLocationResult } from '../src/shared/ipc';
-import type { LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
-import { checkEntry, checkMove } from '../src/shared/lexicon';
+import type { LearnReceipt, LexiconApply, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
+import {
+  applyEntry,
+  checkEntry,
+  checkMove,
+  parseStored,
+  removeName,
+  undoLearn,
+} from '../src/shared/lexicon';
 import { readConfig, writeConfig } from './config';
 
 /**
@@ -60,11 +67,10 @@ function legacyLexiconFile(): string {
 /**
  * Versión del formato.
  *
- * Se guarda desde el primer día aunque hoy solo haya una: cambiar la forma de un
- * archivo que ya está en los equipos sin saber qué forma tiene es cómo se pierden
- * los datos de alguien.
+ * v2 separa el nombre canónico de sus alias. Los archivos v1 se leen igual —se
+ * convierten al vuelo— y se guardan ya en v2 la próxima vez que se escriba.
  */
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 
 interface StoredLexicon {
   version: number;
@@ -84,7 +90,9 @@ async function readAt(file: string): Promise<LexiconEntry[]> {
 
     if (!Array.isArray(parsed.entries)) return [];
 
-    return parsed.entries.filter(isEntry);
+    // v1 y v2 se leen igual: `parseStored` convierte lo viejo al vuelo, sin
+    // perder ningún alias.
+    return parseStored(parsed.entries);
   } catch (error) {
     // Solo interesa en desarrollo: en producción, un archivo ausente es lo normal
     // la primera vez.
@@ -237,25 +245,39 @@ export async function setLexiconFolder(folder: string): Promise<LexiconLocationR
   }
 }
 
-/** Añade o reemplaza un alias. Devuelve la lista completa, que es lo que se pinta. */
-export async function upsertEntry(draft: LexiconDraft): Promise<LexiconEntry[]> {
+/**
+ * Añade o amplía una entrada. Devuelve la lista completa y qué se aprendió.
+ *
+ * Un alias que ya pertenece a otro destino no se pisa: se devuelve `conflict` y
+ * quien llama decide (hoy: avisar; en el corte 2: preguntar con la lista).
+ */
+export async function upsertEntry(draft: LexiconDraft): Promise<LexiconApply> {
   const check = checkEntry(draft);
   if (!check.ok) throw new Error(`Borrador inválido: ${check.failure}`);
 
   const entries = await readLexicon();
-  const withoutPrevious = entries.filter((entry) => entry.alias !== check.entry.alias);
+  const applied = applyEntry(entries, check.entry);
+  if (!applied.ok) return applied;
 
-  await writeAt(lexiconFile(), [...withoutPrevious, check.entry]);
-  return readLexicon();
+  await writeAt(lexiconFile(), applied.entries);
+  return applied;
 }
 
-/** Borra un alias. Si no estaba, no es un error: el resultado es el mismo. */
-export async function removeEntry(alias: string): Promise<LexiconEntry[]> {
+/** Deshace un aprendizaje concreto, con el recibo que devolvió `upsertEntry`. */
+export async function undoLearning(receipt: LearnReceipt): Promise<LexiconEntry[]> {
   const entries = await readLexicon();
-  const remaining = entries.filter((entry) => entry.alias !== alias);
+  const remaining = undoLearn(entries, receipt);
 
-  if (remaining.length !== entries.length) await writeAt(lexiconFile(), remaining);
+  await writeAt(lexiconFile(), remaining);
+  return remaining;
+}
 
+/** Borra un nombre. Si es el canónico, se va la entrada con sus alias. */
+export async function removeEntry(name: string): Promise<LexiconEntry[]> {
+  const entries = await readLexicon();
+  const remaining = removeName(entries, name);
+
+  await writeAt(lexiconFile(), remaining);
   return remaining;
 }
 
@@ -267,22 +289,6 @@ export async function existsFile(target: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/** Un archivo editado a mano puede traer cualquier cosa: lo que no encaja se ignora. */
-function isEntry(value: unknown): value is LexiconEntry {
-  if (typeof value !== 'object' || value === null) return false;
-
-  const candidate = value as Partial<LexiconEntry>;
-  const target = candidate.target;
-
-  return (
-    typeof candidate.alias === 'string' &&
-    typeof target === 'object' &&
-    target !== null &&
-    ((target.kind === 'url' && typeof target.url === 'string') ||
-      (target.kind === 'app' && typeof target.path === 'string'))
-  );
 }
 
 function isMissing(error: unknown): boolean {

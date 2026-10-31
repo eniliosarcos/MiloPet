@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, type OpenDialogOptions } from 'electron';
 
 import { parseAction } from '../src/shared/actions';
-import type { LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
+import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import { checkEntry } from '../src/shared/lexicon';
 import {
   CHANNELS,
@@ -26,6 +26,7 @@ import {
   readLexicon,
   removeEntry,
   setLexiconFolder,
+  undoLearning,
   upsertEntry,
 } from './lexicon-store';
 import { canStoreSecrets, clearSecret, readSecret, writeSecret } from './secrets';
@@ -242,7 +243,25 @@ function registerLexiconIpc(): void {
       }
 
       try {
-        const entries = await upsertEntry(draft);
+        const applied = await upsertEntry(draft);
+
+        // Un alias que ya es de otro programa no se pisa: se dice, y en el corte 2
+        // esto se convierte en la pregunta con la lista de candidatos.
+        if (!applied.ok) return { ok: false, failure: applied.failure };
+
+        broadcastLexicon(applied.entries);
+        return { ok: true, entries: applied.entries, receipt: applied.receipt };
+      } catch {
+        return { ok: false, failure: 'unknown' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    CHANNELS.undoLearn,
+    async (_event, receipt: LearnReceipt): Promise<LexiconResult> => {
+      try {
+        const entries = await undoLearning(receipt);
         broadcastLexicon(entries);
         return { ok: true, entries };
       } catch {

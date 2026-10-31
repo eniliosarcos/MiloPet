@@ -6,6 +6,7 @@ import { VOICE, type CaptureResult } from '../audio/capture';
 import { MILO } from '../milo/milo-bridge';
 import type { OrderReport, Question } from '../orders/orders';
 import { Orders } from '../orders/orders';
+import type { LearnReceipt } from '../../../shared/lexicon';
 import { bubbleMessage } from '../stt/failure';
 
 /**
@@ -109,6 +110,14 @@ export class Interaction {
   readonly leaving = signal(false);
   /** Hay una pregunta abierta y el micrófono esperando la respuesta. */
   readonly awaiting = signal(false);
+  /**
+   * Lo aprendido en la última interacción, mientras se puede deshacer.
+   *
+   * Vive poco: la burbuja lo enseña junto al resultado y desaparece con ella. Es
+   * la única forma de que el usuario vea lo que Milo guardó **en el momento** en
+   * que lo guardó, que es cuando un error todavía tiene arreglo.
+   */
+  readonly learning = signal<LearnReceipt | null>(null);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.dispose());
@@ -131,6 +140,9 @@ export class Interaction {
     const round = ++this.round;
     this.busy = true;
     this.awaiting.set(false);
+    // Lo aprendido de la interacción anterior ya no se puede deshacer: la
+    // burbuja que lo enseñaba se va con el mensaje nuevo.
+    this.learning.set(null);
 
     // Una interacción nueva manda: se lleva por delante el mensaje anterior
     // aunque estuviera a medio desvanecer.
@@ -299,6 +311,30 @@ export class Interaction {
     this.tone.set('neutral');
     this.message.set(report.message);
     this.state.set(report.state === 'asking' ? 'asking' : 'idle');
+    // Si esta interacción enseñó algo, la burbuja lo dice y ofrece deshacerlo. Es
+    // lo único que convierte un aprendizaje equivocado en algo reversible.
+    this.learning.set(report.learned ?? null);
+    this.scheduleDismiss();
+  }
+
+  /**
+   * Deshace lo último aprendido.
+   *
+   * Se llama desde la burbuja, no por voz: es el gesto que el usuario acaba de
+   * ver, con el ratón ya encima, y no depende de que el STT acierte otra frase.
+   */
+  async undoLearning(): Promise<void> {
+    const receipt = this.learning();
+    if (!receipt) return;
+
+    const result = await this.milo.undoLearn(receipt);
+    if (!this.alive) return;
+
+    this.learning.set(null);
+    this.message.set(result.ok ? `Olvidado: «${receipt.alias}».` : 'No pude deshacerlo.');
+    this.tone.set(result.ok ? 'neutral' : 'error');
+    this.state.set(result.ok ? 'idle' : 'error');
+    this.cancelFade();
     this.scheduleDismiss();
   }
 

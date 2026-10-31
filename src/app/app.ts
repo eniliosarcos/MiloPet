@@ -61,6 +61,8 @@ export class App {
   protected readonly leaving = this.interaction.leaving;
   /** El micrófono está abierto por una pregunta: la burbuja lo enseña. */
   protected readonly awaiting = this.interaction.awaiting;
+  /** Lo aprendido con deshacer disponible, si esta interacción enseñó algo. */
+  protected readonly learning = this.interaction.learning;
 
   /**
    * Modo dev de zonas: pinta los límites que no se ven (caja interactiva,
@@ -193,6 +195,11 @@ export class App {
   /** La (x) de la burbuja: el bucle decide si se puede cerrar y cómo. */
   protected closeBubble(): void {
     this.interaction.closeBubble();
+  }
+
+  /** La burbuja pidió deshacer lo último aprendido. */
+  protected undoLearning(): void {
+    void this.interaction.undoLearning();
   }
 
   /**

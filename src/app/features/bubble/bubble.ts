@@ -25,6 +25,15 @@ export class Bubble {
    * terminado y nadie contesta (D6).
    */
   readonly awaiting = input(false);
-  /** El usuario pidió cerrarla antes de que se desvanezca sola. */
+  /**
+   * Lo que Milo acaba de aprender, si esta interacción enseñó algo.
+   *
+   * La burbuja lo enseña con un «Deshacer»: aprender sin poder desaprender deja
+   * un alias equivocado que abre lo incorrecto y sin rastro de cuándo se aprendió.
+   */
+  readonly learning = input<{ readonly alias: string; readonly canonical: string } | null>(null);
+  /** El usuario puso cerrarla antes de que se desvanezca sola. */
   readonly dismiss = output<void>();
+  /** El usuario pulsó deshacer sobre lo aprendido. */
+  readonly undo = output<void>();
 }

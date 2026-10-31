@@ -15,6 +15,12 @@
     @if (awaiting()) {
       <span class="bubble__hint">Escuchando… di «sí» o «no»</span>
     }
+    @if (learning(); as learned) {
+      <span class="bubble__learned">
+        Aprendí «{{ learned.alias }}» como {{ learned.canonical }}
+        <button type="button" class="bubble__undo" (click)="undo.emit()">Deshacer</button>
+      </span>
+    }
   </div>
 
   <button

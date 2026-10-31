@@ -281,6 +281,9 @@ function lexiconMessage(failure: LexiconEditFailure): string {
     case 'missing':
       return 'No encuentro ese archivo en este equipo.';
 
+    case 'conflict':
+      return 'Ese nombre ya es de otro programa. Quítalo allí primero.';
+
     case 'unreachable':
       return 'No encuentro la carpeta del léxico. ¿Está conectado el disco?';
 

@@ -4,6 +4,8 @@ import { vi } from 'vitest';
 import type { MiloAction } from '../shared/actions';
 import type { HotkeyRegistration, MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
 import type { InstalledApp } from '../shared/installed';
+import type { LexiconEntry } from '../shared/lexicon';
+import { applyEntry, checkEntry, undoLearn } from '../shared/lexicon';
 import { App } from './app';
 import {
   VOICE,
@@ -34,7 +36,9 @@ function createFakeBridge() {
   /** Lo que el equipo tiene instalado según el menú Inicio. */
   let installed: InstalledApp[] = [];
   /** Lo que se guardó en el léxico, en orden. */
-  const learned: { alias: string; path?: string; url?: string }[] = [];
+  const learned: { alias: string; canonical?: string; path?: string; url?: string }[] = [];
+  /** El léxico en memoria del falso, con su forma v2. */
+  let lexicon: LexiconEntry[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -96,10 +100,19 @@ function createFakeBridge() {
     },
     async addLexiconEntry(draft) {
       learned.push(draft);
-      return {
-        ok: true,
-        entries: [{ alias: draft.alias, target: { kind: 'url', url: 'https://a.dev/' } }],
-      };
+
+      const check = checkEntry(draft);
+      if (!check.ok) return { ok: false as const, failure: check.failure };
+
+      const applied = applyEntry(lexicon, check.entry);
+      if (!applied.ok) return { ok: false as const, failure: applied.failure };
+
+      lexicon = [...applied.entries];
+      return { ok: true as const, entries: lexicon, receipt: applied.receipt };
+    },
+    async undoLearn(receipt) {
+      lexicon = undoLearn(lexicon, receipt);
+      return { ok: true as const, entries: lexicon };
     },
     async removeLexiconEntry() {
       return { ok: true, entries: [] };
@@ -139,6 +152,9 @@ function createFakeBridge() {
       installed = apps;
     },
     learned,
+    get lexicon() {
+      return lexicon;
+    },
     get settingsOpened() {
       return settingsOpened;
     },
@@ -510,9 +526,11 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://google.com' }]);
-    // No se guarda nada: «google» ya estaba en el léxico y «goooogle» solo
-    // habría metido una variante basura en las sugerencias.
-    expect(fake.learned).toEqual([]);
+    // Se guarda la variante con su canónico: «goooogle» pasa a responder, pero la
+    // pregunta y Ajustes siguen hablando de google.
+    expect(fake.learned).toEqual([
+      { alias: 'goooogle', canonical: 'google', url: 'https://google.com' },
+    ]);
     expect(stateOf(fixture)).toBe('idle');
     expect(findBubble(fixture)?.textContent).toContain('Abriendo google.com.');
   });
@@ -763,9 +781,47 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fake.executed).toEqual([{ kind: 'openApp', path: steam.path }]);
-    // Solo el nombre real: guardar «stiim» haría que la próxima pregunta ofreciera
-    // la variante en vez del programa (medido con el código real).
-    expect(fake.learned.map((draft) => draft.alias)).toEqual(['steam']);
+    // Se guarda lo dictado **con** su nombre canónico: la próxima vez «stiim»
+    // coincide exacto, pero la pregunta y Ajustes siguen diciendo «steam».
+    expect(fake.learned).toEqual([
+      { alias: 'stiim', canonical: 'steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' },
+    ]);
+  });
+
+  it('deshacer el aprendizaje quita el alias en el mismo momento', async () => {
+    const steam = { name: 'Steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' };
+    fake.setInstalledApps([steam]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre stiim');
+    await flush();
+    fixture.detectChanges();
+
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('sí');
+    await flush();
+    fixture.detectChanges();
+
+    // Enseñar lo aprendido no es opcional: es lo único que hace reversible un
+    // aprendizaje equivocado.
+    expect(fixture.nativeElement.querySelector('.bubble__learned').textContent).toContain('steam');
+    const undo = fixture.nativeElement.querySelector('.bubble__undo') as HTMLButtonElement;
+
+    undo.click();
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.lexicon).toEqual([]);
+    expect(findBubble(fixture)?.textContent).toContain('Olvidado');
   });
 
   it('el clic derecho sobre Milo abre los ajustes', () => {

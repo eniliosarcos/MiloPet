@@ -387,8 +387,14 @@ dictado escribe "sierra" por "cierra"— y solo si lleva a un único verbo. El d
 destructivos (`cerrar`, `apagar`) no adivinan: preguntan siempre, y la pregunta
 nombra el objeto.
 
-**El léxico es un diccionario, no un modelo.** `alias → destino`, editable, visible
-y borrable en Ajustes. Por defecto vive en `Documentos\Milo\lexicon.json`; el
+**El léxico es un diccionario, no un modelo.** Cada programa es una fila con un
+**nombre canónico** y sus **alias**: `steam` con `stiim`. El canónico es lo que se
+enseña y lo que pregunta Milo; los alias son las formas en que lo dices tú
+—incluidas las que estropea el dictado— y solo sirven para buscar. Sin esa
+separación, guardar la variante del STT hacía que la pregunta ofreciera la
+variante en vez del programa. Editable y visible en Ajustes, con cada alias
+borrable por separado, y todo aprendizaje se puede deshacer en la burbuja en el
+momento en que ocurre. Por defecto vive en `Documentos\Milo\lexicon.json`; el
 puntero está en `config.json`, porque un puntero junto al archivo se movería con
 él. Mover de carpeta es una secuencia —escribir, releer, apuntar, borrar— para que
 un corte deje dos copias y nunca cero. Si la carpeta desaparece (un disco

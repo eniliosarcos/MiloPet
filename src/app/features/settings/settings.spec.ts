@@ -1,7 +1,8 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
+import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
+import { applyEntry, checkEntry, removeName, undoLearn } from '../../../shared/lexicon';
 import type {
   LexiconEditFailure,
   LexiconLocation,
@@ -44,20 +45,23 @@ function createBridge(initial: SttStatus) {
     addLexiconEntry: vi.fn(async (draft: LexiconDraft) => {
       if (reject) return { ok: false as const, failure: reject };
 
-      const target =
-        'url' in draft
-          ? { kind: 'url' as const, url: draft.url }
-          : { kind: 'app' as const, path: draft.path };
+      const check = checkEntry(draft);
+      if (!check.ok) return { ok: false as const, failure: check.failure };
 
-      entries = [
-        ...entries.filter((entry) => entry.alias !== draft.alias),
-        { alias: draft.alias, target },
-      ];
+      const applied = applyEntry(entries, check.entry);
+      if (!applied.ok) return { ok: false as const, failure: applied.failure };
+
+      entries = [...applied.entries];
+      onChange?.(entries);
+      return { ok: true as const, entries, receipt: applied.receipt };
+    }),
+    undoLearn: vi.fn(async (receipt: LearnReceipt) => {
+      entries = undoLearn(entries, receipt);
       onChange?.(entries);
       return { ok: true as const, entries };
     }),
-    removeLexiconEntry: vi.fn(async (alias: string) => {
-      entries = entries.filter((entry) => entry.alias !== alias);
+    removeLexiconEntry: vi.fn(async (name: string) => {
+      entries = removeName(entries, name);
       onChange?.(entries);
       return { ok: true as const, entries };
     }),
@@ -366,7 +370,11 @@ describe('Settings', () => {
   it('quita un nombre de la lista', async () => {
     const fake = createBridge({ configured: false, provider: null });
     fake.entries = [
-      { alias: 'spotify', target: { kind: 'url', url: 'https://open.spotify.com/' } },
+      {
+        canonical: 'spotify',
+        target: { kind: 'url', url: 'https://open.spotify.com/' },
+        aliases: [],
+      },
     ];
     TestBed.configureTestingModule({
       imports: [Settings],
@@ -525,7 +533,11 @@ describe('Settings', () => {
     // Dos renderers y un solo archivo (D12): sin el aviso, esta ventana seguiría
     // enseñando la lista vieja hasta reiniciar.
     fake.broadcast([
-      { alias: 'mi banco', target: { kind: 'url', url: 'https://bancolombia.com' } },
+      {
+        canonical: 'mi banco',
+        target: { kind: 'url', url: 'https://bancolombia.com' },
+        aliases: [],
+      },
     ]);
     fixture.detectChanges();
 

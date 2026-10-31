@@ -15,7 +15,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 import type { MiloAction } from '../src/shared/actions';
 import type { InstalledApp } from '../src/shared/installed';
-import type { LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
+import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import type {
   ActionResult,
   CHANNELS,
@@ -52,6 +52,7 @@ const CH = {
   getLexicon: 'milo:get-lexicon',
   addLexiconEntry: 'milo:add-lexicon-entry',
   removeLexiconEntry: 'milo:remove-lexicon-entry',
+  undoLearn: 'milo:undo-learn',
   pickApp: 'milo:pick-app',
   pickFolder: 'milo:pick-folder',
   getLexiconLocation: 'milo:lexicon-location',
@@ -113,6 +114,9 @@ const bridge: MiloBridge = {
 
   removeLexiconEntry: (alias: string) =>
     ipcRenderer.invoke(CH.removeLexiconEntry, alias) as Promise<LexiconResult>,
+
+  undoLearn: (receipt: LearnReceipt) =>
+    ipcRenderer.invoke(CH.undoLearn, receipt) as Promise<LexiconResult>,
 
   onLexiconChanged: (handler) => subscribe<LexiconEntry[]>(CH.lexiconChanged, handler),
 

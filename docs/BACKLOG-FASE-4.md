@@ -117,17 +117,31 @@ fallo posible: parece que Milo ignoró al usuario.
 `parseAnswer` solo mira la primera palabra, así que «el dos» devuelve nada. Un
 número fuera de rango no elige: se dice qué números hay y no se abre nada.
 
-**D25. Elegir es confirmar, y se guarda el nombre bueno.**
-El candidato elegido se guarda en el léxico con su **nombre real** (`steam`), nunca
-con lo que devolvió el dictado, y se abre después (escribir antes de abrir deja
-rastro aunque abrir falle). Cancelar no guarda nada.
+**D25. Elegir es confirmar: se guarda el alias con su nombre canónico.**
+El candidato elegido se abre en el acto y, al confirmar, el léxico guarda **el
+alias que dictó el usuario y el nombre real como canónico**: «stiim» → canónico
+`steam`. Se escribe antes de abrir, para que un fallo al abrir no deje el
+aprendizaje a medias; un fallo al guardar no impide abrir. Cancelar no guarda nada.
 
-Guardar la variante dictada (`stiim`) parecía buena idea —la próxima vez
-coincidiría exacto— y está medido que es un error: con `stiim` y `steam` en el
-léxico, «abre estim» sugiere **`stiim`**, porque está más cerca, y Milo pregunta
-«¿Era stiim?» en vez de nombrar el programa. Las transcripciones raras ya las
-cubre el difuso (D3 de la fase 3); el léxico solo guarda lo que el usuario
-reconocería en Ajustes.
+La primera versión guardaba solo uno de los dos y las dos formas fallaban, por
+motivos opuestos y medidos: guardar solo `steam` obligaba a preguntar cada vez que
+el STT escribía «stiim»; guardar también `stiim` como fila suelta hacía que
+«abre estim» preguntara **«¿Era stiim?»**, porque el alias basura compite con el
+programa en el difuso. Con un canónico que se enseña y alias que solo se buscan,
+se cumplen las dos cosas: la próxima «stiim» coincide exacto y la pregunta sigue
+diciendo «Steam».
+
+**D25b. Todo aprendizaje se puede deshacer en el momento.**
+La burbuja enseña «Aprendí «stiim» como steam · Deshacer» y el botón llama a
+`undoLearn` con el recibo que devolvió el guardado: si la entrada nació con ese
+aprendizaje se borra entera; si ya existía, se quita solo el alias. Aprender sin
+poder desaprender deja un alias equivocado que abre lo incorrecto y sin rastro de
+cuándo se aprendió. En Ajustes, además, cada alias se puede borrar por separado.
+
+**D25c. Un alias que ya es de otro programa se rechaza, no se pisa.**
+El guardado devuelve `conflict` y hoy se avisa. En el corte 2 ese conflicto se
+convierte en la pregunta con la lista de candidatos: un nombre que significa dos
+cosas es una pregunta, no un dato.
 
 **D26. `openSteamGame` lleva un número, nunca una URI.**
 El catálogo acepta hoy `http` y `https` y eso no se relaja con una URL libre.
@@ -181,6 +195,14 @@ Tres cortes; cada uno se prueba solo y se puede parar entre medias.
 | --- | -------------------------------------------------------------- | ---------------------------------------------------------------------- | ------ |
 | 1   | `feat(main)`: índice del menú Inicio (lectura, filtro, dedupe) | tests puros del filtro; la ventana real: 93 programas de 106 accesos   | hecho  |
 | 2   | `feat(orders)`: sugerencia con confirmación y guardado del sí  | la ventana real: «abre steam» → pregunta → sí → abre y queda aprendido | hecho  |
+
+### Corte 1b — un nombre canónico y sus alias
+
+| #    | Commit                                                                      | Se verifica con                                                     | Estado |
+| ---- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------ |
+| 1b.1 | `feat(lexicon)`: formato v2 (`canonical` + `aliases`) y migración de v1     | tests puros: `parseStored`, `applyEntry`, `undoLearn`, `removeName` | hecho  |
+| 1b.2 | `feat(lexicon)`: aprendizaje con alias, pregunta por el canónico y deshacer | la ventana real: alta con canónico y deshacer (3 → 2 entradas)      | hecho  |
+| 1b.3 | `feat(settings)`: una fila por programa, alias borrables uno a uno          | tests de ajustes: lista agrupada y borrado de un alias              | hecho  |
 
 ### Corte 2 — elegir entre varios
 

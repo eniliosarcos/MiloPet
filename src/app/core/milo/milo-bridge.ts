@@ -7,7 +7,7 @@ import {
   type MiloConfig,
 } from '../../../shared/ipc';
 import type { LexiconEntry } from '../../../shared/lexicon';
-import { checkEntry } from '../../../shared/lexicon';
+import { applyEntry, checkEntry, removeName, undoLearn } from '../../../shared/lexicon';
 
 /**
  * Sustituto que se usa cuando la app corre en un navegador normal
@@ -120,12 +120,20 @@ function createBrowserBridge(): MiloBridge {
       const check = checkEntry(draft);
       if (!check.ok) return { ok: false, failure: check.failure };
 
-      learned = [...learned.filter((entry) => entry.alias !== check.entry.alias), check.entry];
+      const applied = applyEntry(learned, check.entry);
+      if (!applied.ok) return { ok: false, failure: applied.failure };
+
+      learned = [...applied.entries];
+      lexiconHandlers.forEach((handler) => handler(learned));
+      return { ok: true, entries: learned, receipt: applied.receipt };
+    },
+    async removeLexiconEntry(alias) {
+      learned = removeName(learned, alias);
       lexiconHandlers.forEach((handler) => handler(learned));
       return { ok: true, entries: learned };
     },
-    async removeLexiconEntry(alias) {
-      learned = learned.filter((entry) => entry.alias !== alias);
+    async undoLearn(receipt) {
+      learned = undoLearn(learned, receipt);
       lexiconHandlers.forEach((handler) => handler(learned));
       return { ok: true, entries: learned };
     },

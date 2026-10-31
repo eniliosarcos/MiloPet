@@ -8,7 +8,13 @@
 
 import type { MiloAction } from './actions';
 import type { InstalledApp } from './installed';
-import type { LexiconDraft, LexiconEntry, LexiconFailure } from './lexicon';
+import type {
+  LearnReceipt,
+  LexiconConflict,
+  LexiconDraft,
+  LexiconEntry,
+  LexiconFailure,
+} from './lexicon';
 
 /** Nombres de los canales IPC. Fuente única de verdad: un error de tipeo no compila. */
 export const CHANNELS = {
@@ -50,6 +56,8 @@ export const CHANNELS = {
   addLexiconEntry: 'milo:add-lexicon-entry',
   /** renderer -> main: borra un nombre del léxico. */
   removeLexiconEntry: 'milo:remove-lexicon-entry',
+  /** renderer -> main: deshace un aprendizaje concreto (lo que dijo «Aprendí»). */
+  undoLearn: 'milo:undo-learn',
   /** renderer -> main: abre el selector de archivos para elegir un programa. */
   pickApp: 'milo:pick-app',
   /** renderer -> main: abre el selector de carpetas para elegir dónde vive el léxico. */
@@ -174,11 +182,17 @@ export type ActionResult =
  * `missing` es una ruta que no existe en este equipo, y `unknown` es un fallo al
  * escribir el archivo.
  */
-export type LexiconEditFailure = LexiconFailure | 'missing' | 'unreachable' | 'unknown';
+export type LexiconEditFailure =
+  LexiconFailure | LexiconConflict | 'missing' | 'unreachable' | 'unknown';
 
-/** Resultado de tocar el léxico: si salió bien, la lista entera para repintar. */
+/**
+ * Resultado de tocar el léxico: si salió bien, la lista entera para repintar.
+ *
+ * `receipt` solo viene cuando hubo aprendizaje: es lo que la burbuja necesita
+ * para poder deshacerlo.
+ */
 export type LexiconResult =
-  | { readonly ok: true; readonly entries: LexiconEntry[] }
+  | { readonly ok: true; readonly entries: LexiconEntry[]; readonly receipt?: LearnReceipt }
   | { readonly ok: false; readonly failure: LexiconEditFailure };
 
 /** Dónde vive el léxico y si Milo puede leerlo y escribirlo ahora mismo. */
@@ -292,11 +306,19 @@ export interface MiloBridge {
    */
   getLexicon(): Promise<LexiconEntry[]>;
 
-  /** Añade o reemplaza un nombre. Devuelve la lista entera si lo aceptó. */
+  /** Añade o amplía una entrada. Devuelve la lista entera y qué se aprendió. */
   addLexiconEntry(draft: LexiconDraft): Promise<LexiconResult>;
 
   /** Borra un nombre. Devuelve la lista entera. */
   removeLexiconEntry(alias: string): Promise<LexiconResult>;
+
+  /**
+   * Deshace un aprendizaje concreto.
+   *
+   * Existe porque aprender sin desaprender es enseñar mal para siempre: un alias
+   * equivocado abre lo incorrecto y nadie sabe cuándo se aprendió.
+   */
+  undoLearn(receipt: LearnReceipt): Promise<LexiconResult>;
 
   /** Avisa cuando el léxico cambia, venga el cambio de la ventana que venga. */
   onLexiconChanged(handler: (entries: LexiconEntry[]) => void): () => void;
