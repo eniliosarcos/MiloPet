@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-10-31 — Milo busca en lo instalado y aprende si le dices que sí · feat
+
+**Qué:** el proceso main indexa el menú Inicio —**93 programas** de 106 accesos, tras quitar ruido y duplicados— y el renderer lo consulta al arrancar y otra vez cuando una búsqueda falla. Si la orden no está en el léxico pero el programa sí está instalado, Milo pregunta «Tengo Steam instalado. ¿Lo abro?» y **solo guarda el alias cuando contestas que sí**; lo mismo hace ahora el «¿Era spotify?» del léxico, que antes no enseñaba nada.
+**Por qué:** la fase 3 prometió «pregunta y guarda» y cumplió solo la mitad, y Milo no sabía nada de lo que hay en el equipo.
+**Tocó:** `src/shared/{installed,ipc,grammar}.ts`, `electron/{app-index,main,preload}.ts`, `src/app/core/{orders,interaction,milo}`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** el índice no se cachea: leer un centenar de accesos tarda milisegundos y un índice guardado miente en cuanto instalas algo. El dictado sucio («stiim») entra por el mismo difuso que ya existía, sin reglas nuevas; se guardan el dictado y el nombre real para que la próxima vez acierte.
+**Commits:** `b5fe03f`
+
 ### 2026-10-31 — La fase 4 se llama encontrar y elegir · docs
 
 **Qué:** nuevo `docs/BACKLOG-FASE-4.md`: índice de lo instalado (menú Inicio y manifiestos de Steam), sugerencia con confirmación, lista de tres candidatos con «otros» y elección por número, y `openSteamGame` con `appid` entero. Reordena el roadmap: multimedia pasa a la fase 5 y contexto a la 6.
