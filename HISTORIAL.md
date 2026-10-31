@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-10-31 — La fase 4 se llama encontrar y elegir · docs
+
+**Qué:** nuevo `docs/BACKLOG-FASE-4.md`: índice de lo instalado (menú Inicio y manifiestos de Steam), sugerencia con confirmación, lista de tres candidatos con «otros» y elección por número, y `openSteamGame` con `appid` entero. Reordena el roadmap: multimedia pasa a la fase 5 y contexto a la 6.
+**Por qué:** la fase 3 terminó preguntando «¿Era spotify?» sin guardar nada, y Milo no sabía nada de lo que hay en el equipo. La fase 4 paga esa promesa y deja que decida el usuario entre lo encontrado, no el algoritmo.
+**Tocó:** `docs/BACKLOG-FASE-4.md`, `docs/ARQUITECTURA.md`, `README.md`, `AGENTS.md`.
+**Aprendido:** la ventana de 340 × 340 fija el diseño del producto: caben tres candidatos, no cinco. Y el tope de 4 s de la confirmación no da para leer: la lista necesita su propio reloj o la pregunta se cierra mientras estás leyendo.
+**Commits:** `52e5871`
+
 ### 2026-10-31 — Milo se habla en español, y es una decisión · docs
 
 **Qué:** `LANGUAGE = 'es'` deja de figurar como deuda: pasa a ser la decisión 11 de `ARQUITECTURA`, con la razón técnica —la gramática solo conoce verbos en español, así que detectar idioma en el STT no arregla nada— y el precio aceptado: quien dicte en inglés recibe un «no te entendí».
