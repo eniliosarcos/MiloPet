@@ -8,6 +8,15 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-10-31 — Lo que Milo aprende se puede guardar en otro sitio · feat
+
+**Qué:** el léxico sale de `userData`: por defecto vive en `Documentos\Milo\lexicon.json`, el puntero queda en `config.json` y Ajustes enseña la ruta y deja moverlo a otra carpeta, llevándose los nombres y borrando el anterior.
+**Por qué:** es el único estado de Milo que no es secreto y que el usuario puede querer ver, copiar o respaldar; en una carpeta elegida por él, eso deja de ser un deseo.
+**Tocó:** `electron/{lexicon-store,main,preload,settings}.ts`, `src/shared/{ipc,lexicon}.ts`, `core/milo/milo-bridge.ts`, `features/settings/`, `docs/BACKLOG-FASE-3.md`.
+**Aprendido:** mover datos del usuario es una secuencia, no un `mv`: escribir, releer, apuntar y borrar al final, para que un corte deje dos copias y nunca cero. La migración del primer arranque hace lo mismo, y si falla apunta al archivo viejo en vez de borrar nada. El diálogo de carpetas no se puede automatizar: la verificación llamó al canal que usa el botón.
+**Commits:** `PENDIENTE`
+**Falta:** llevar la fase 3 a `ARQUITECTURA`/`RECORRIDO`/`README` (commit 8).
+
 ### 2026-10-31 — El léxico se ve, se borra y se amplía · feat
 
 **Qué:** Ajustes estrena «Lo que Milo entiende»: la lista de lo aprendido con su «Quitar», los diez destinos de fábrica en un desplegable, y un alta de alias que acepta una web escrita o un programa elegido con el diálogo de Windows (`milo:pick-app`).

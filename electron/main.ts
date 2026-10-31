@@ -6,6 +6,7 @@ import { checkEntry } from '../src/shared/lexicon';
 import {
   CHANNELS,
   type ActionResult,
+  type LexiconLocationResult,
   type LexiconResult,
   type MascotState,
   type SetKeyResult,
@@ -16,7 +17,15 @@ import {
 import { readConfig, writeConfig } from './config';
 import { executeAction } from './executor';
 import { disposeHotkeys, registerHotkey } from './hotkey';
-import { existsFile, readLexicon, removeEntry, upsertEntry } from './lexicon-store';
+import {
+  existsFile,
+  lexiconLocation,
+  prepareLexicon,
+  readLexicon,
+  removeEntry,
+  setLexiconFolder,
+  upsertEntry,
+} from './lexicon-store';
 import { canStoreSecrets, clearSecret, readSecret, writeSecret } from './secrets';
 import { getSettingsWindow, openSettingsWindow } from './settings';
 import { DeepgramTranscriber, TranscriberError } from './stt/transcriber';
@@ -205,6 +214,10 @@ function registerLexiconIpc(): void {
       const check = checkEntry(draft);
       if (!check.ok) return { ok: false, failure: check.failure };
 
+      // Con la ruta elegida por el usuario, la carpeta puede no estar: un disco
+      // extraíble desconectado. Se dice, en vez de un "no pude guardarlo" genérico.
+      if (!(await lexiconLocation()).usable) return { ok: false, failure: 'unreachable' };
+
       // La existencia del archivo es lo único que el módulo puro no puede saber.
       if (check.entry.target.kind === 'app' && !(await existsFile(check.entry.target.path))) {
         return { ok: false, failure: 'missing' };
@@ -251,6 +264,37 @@ function registerLexiconIpc(): void {
 
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
+
+  ipcMain.handle(CHANNELS.getLexiconLocation, () => lexiconLocation());
+
+  ipcMain.handle(
+    CHANNELS.setLexiconLocation,
+    async (_event, folder: unknown): Promise<LexiconLocationResult> => {
+      // Lo que llega del renderer no se cree: una ruta vacía no llega al disco.
+      if (typeof folder !== 'string' || folder.trim().length === 0) {
+        return { ok: false, failure: 'unreachable' };
+      }
+
+      return setLexiconFolder(folder.trim());
+    },
+  );
+
+  // Mismo diálogo que el de los programas, pero de carpetas y con
+  // `createDirectory`: el usuario puede estrenar una carpeta en el otro disco.
+  ipcMain.handle(CHANNELS.pickFolder, async (event): Promise<string | null> => {
+    const options: OpenDialogOptions = {
+      title: 'Elige dónde guardar lo que Milo aprende',
+      buttonLabel: 'Elegir carpeta',
+      properties: ['openDirectory', 'createDirectory'],
+    };
+
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const result = owner
+      ? await dialog.showOpenDialog(owner, options)
+      : await dialog.showOpenDialog(options);
+
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
 }
 
 function notifyHotkeyPress(): void {
@@ -268,10 +312,14 @@ function startHotkey(): void {
   }
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   // Necesario para las notificaciones toast de Windows más adelante.
   app.setAppUserModelId('com.milopet.app');
   Menu.setApplicationMenu(null);
+
+  // Antes de abrir ventanas: el renderer pregunta por el léxico en cuanto carga,
+  // y la migración (y la carpeta por defecto) tienen que estar resueltas.
+  await prepareLexicon();
 
   registerIpc();
   createMascotWindow();

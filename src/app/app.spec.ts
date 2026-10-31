@@ -96,6 +96,15 @@ function createFakeBridge() {
     async pickApp() {
       return null;
     },
+    async getLexiconLocation() {
+      return { file: 'C:\\Documents\\Milo\\lexicon.json', usable: true };
+    },
+    async setLexiconLocation() {
+      return { ok: false, failure: 'same' };
+    },
+    async pickFolder() {
+      return null;
+    },
     openSettings() {
       settingsOpened += 1;
     },

@@ -19,6 +19,8 @@ import type {
   ActionResult,
   CHANNELS,
   HotkeyRegistration,
+  LexiconLocation,
+  LexiconLocationResult,
   LexiconResult,
   MascotState,
   MiloBridge,
@@ -48,6 +50,9 @@ const CH = {
   addLexiconEntry: 'milo:add-lexicon-entry',
   removeLexiconEntry: 'milo:remove-lexicon-entry',
   pickApp: 'milo:pick-app',
+  pickFolder: 'milo:pick-folder',
+  getLexiconLocation: 'milo:lexicon-location',
+  setLexiconLocation: 'milo:set-lexicon-location',
   lexiconChanged: 'milo:lexicon-changed',
   openSettings: 'milo:open-settings',
   quit: 'milo:quit',
@@ -105,6 +110,13 @@ const bridge: MiloBridge = {
   onLexiconChanged: (handler) => subscribe<LexiconEntry[]>(CH.lexiconChanged, handler),
 
   pickApp: () => ipcRenderer.invoke(CH.pickApp) as Promise<string | null>,
+
+  getLexiconLocation: () => ipcRenderer.invoke(CH.getLexiconLocation) as Promise<LexiconLocation>,
+
+  setLexiconLocation: (folder: string) =>
+    ipcRenderer.invoke(CH.setLexiconLocation, folder) as Promise<LexiconLocationResult>,
+
+  pickFolder: () => ipcRenderer.invoke(CH.pickFolder) as Promise<string | null>,
 
   openSettings: () => ipcRenderer.send(CH.openSettings),
 

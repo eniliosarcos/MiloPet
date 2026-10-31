@@ -60,6 +60,29 @@
       lo de fábrica: si pones «youtube» apuntando a otra dirección, gana la tuya.
     </p>
 
+    <div class="settings__location">
+      <div class="settings__location-line">
+        <span class="settings__label">Se guarda en</span>
+        <code class="settings__path">{{ location()?.file ?? '…' }}</code>
+      </div>
+
+      <button class="settings__quiet" type="button" [disabled]="editing()" (click)="chooseFolder()">
+        Cambiar ubicación…
+      </button>
+
+      @if (location(); as place) {
+        @if (!place.usable) {
+          <p class="settings__note" data-tone="error" role="status">
+            No encuentro esa carpeta. Milo usa los destinos de fábrica hasta que vuelva.
+          </p>
+        }
+      }
+
+      @if (locationNote(); as note) {
+        <p class="settings__note" [attr.data-tone]="note.tone" role="status">{{ note.text }}</p>
+      }
+    </div>
+
     @if (entries().length > 0) {
       <ul class="settings__list settings__list--learned">
         @for (entry of entries(); track entry.alias) {

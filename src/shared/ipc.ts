@@ -47,6 +47,12 @@ export const CHANNELS = {
   removeLexiconEntry: 'milo:remove-lexicon-entry',
   /** renderer -> main: abre el selector de archivos para elegir un programa. */
   pickApp: 'milo:pick-app',
+  /** renderer -> main: abre el selector de carpetas para elegir dónde vive el léxico. */
+  pickFolder: 'milo:pick-folder',
+  /** renderer -> main: dónde vive el archivo del léxico. */
+  getLexiconLocation: 'milo:lexicon-location',
+  /** renderer -> main: mueve el léxico a otra carpeta y borra el anterior. */
+  setLexiconLocation: 'milo:set-lexicon-location',
   /** main -> renderer: el léxico cambió; se manda a todas las ventanas. */
   lexiconChanged: 'milo:lexicon-changed',
   /** renderer -> main: abre la ventana de ajustes. */
@@ -66,6 +72,14 @@ export interface MiloConfig {
    * proceso main al soltar el arrastre; el renderer solo la recibe de vuelta.
    */
   position?: { x: number; y: number };
+  /**
+   * Ruta absoluta del archivo del léxico.
+   *
+   * Ausente significa "el sitio por defecto" (Documentos\Milo\lexicon.json). El
+   * puntero vive aquí, y no junto al archivo, porque si viviera al lado, mover
+   * el archivo se llevaría el puntero consigo y no habría forma de encontrarlo.
+   */
+  lexiconPath?: string;
 }
 
 /**
@@ -155,12 +169,28 @@ export type ActionResult =
  * `missing` es una ruta que no existe en este equipo, y `unknown` es un fallo al
  * escribir el archivo.
  */
-export type LexiconEditFailure = LexiconFailure | 'missing' | 'unknown';
+export type LexiconEditFailure = LexiconFailure | 'missing' | 'unreachable' | 'unknown';
 
 /** Resultado de tocar el léxico: si salió bien, la lista entera para repintar. */
 export type LexiconResult =
   | { readonly ok: true; readonly entries: LexiconEntry[] }
   | { readonly ok: false; readonly failure: LexiconEditFailure };
+
+/** Dónde vive el léxico y si Milo puede leerlo y escribirlo ahora mismo. */
+export interface LexiconLocation {
+  /** Ruta absoluta del archivo, no de la carpeta. */
+  readonly file: string;
+  /** La carpeta existe y admite escritura. En un disco desconectado, false. */
+  readonly usable: boolean;
+}
+
+/** Por qué no se movió el léxico. Ver `checkMove` en `shared/lexicon.ts`. */
+export type LexiconLocationFailure = 'same' | 'exists' | 'unreachable' | 'unknown';
+
+/** Resultado de mover el léxico: si salió bien, dónde quedó. */
+export type LexiconLocationResult =
+  | { readonly ok: true; readonly location: LexiconLocation }
+  | { readonly ok: false; readonly failure: LexiconLocationFailure };
 
 /** La superficie que el preload expone al renderer. */
 export interface MiloBridge {
@@ -256,6 +286,21 @@ export interface MiloBridge {
    * extensión y existencia, que es la única puerta.
    */
   pickApp(): Promise<string | null>;
+
+  /** Dónde vive el léxico ahora mismo. */
+  getLexiconLocation(): Promise<LexiconLocation>;
+
+  /**
+   * Mueve el léxico a otra carpeta y borra el anterior.
+   *
+   * La carpeta la elige el usuario; el nombre del archivo no. Si algo falla, el
+   * léxico se queda donde estaba: la operación nunca deja al usuario sin sus
+   * nombres.
+   */
+  setLexiconLocation(folder: string): Promise<LexiconLocationResult>;
+
+  /** Selector de carpetas del sistema. `null` si se cancela. */
+  pickFolder(): Promise<string | null>;
 
   quit(): void;
 }

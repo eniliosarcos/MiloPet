@@ -131,6 +131,17 @@ function createBrowserBridge(): MiloBridge {
       // mismo que cancelar, y la pantalla de ajustes sigue siendo maquetable.
       return null;
     },
+    async getLexiconLocation() {
+      return { file: 'En memoria: solo en el navegador', usable: true };
+    },
+    async setLexiconLocation() {
+      // Sin proceso main no hay archivo que mover; el léxico del navegador se
+      // pierde al recargar de todos modos.
+      return { ok: false, failure: 'unknown' };
+    },
+    async pickFolder() {
+      return null;
+    },
     openSettings() {
       // En el navegador la pantalla de ajustes es la misma página con otra
       // query, así que basta con recargar: útil para maquetarla.

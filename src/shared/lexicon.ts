@@ -78,3 +78,37 @@ export function toDestinationMap(
 
   return map;
 }
+
+/** Por qué no se mueve el léxico a la carpeta que pidió el usuario. */
+export type LexiconMoveRefusal = 'same' | 'exists' | 'unreachable';
+
+export type LexiconMoveCheck =
+  { readonly ok: true } | { readonly ok: false; readonly failure: LexiconMoveRefusal };
+
+/**
+ * Decide si el léxico se puede mover a otra carpeta.
+ *
+ * Vive aquí y no en el proceso main porque es la parte que se puede equivocar en
+ * silencio: mover el archivo del usuario y borrar el anterior no admite un "más
+ * o menos". Las rutas llegan ya resueltas (`path.resolve`), que es lo único que
+ * hace comparables dos caminos de Windows.
+ *
+ * Las tres negativas son distintas a propósito:
+ * - `same`: ya vive ahí, no hay nada que mover.
+ * - `exists`: hay otro `lexicon.json` en el destino. No se pisa ni se fusiona:
+ *   fusionar dos léxicos es cómo un alias se pisa sin que nadie lo vea.
+ * - `unreachable`: la carpeta no existe o no admite escritura (disco extraíble
+ *   desconectado, permisos).
+ */
+export function checkMove(input: {
+  readonly current: string;
+  readonly target: string;
+  readonly targetExists: boolean;
+  readonly folderUsable: boolean;
+}): LexiconMoveCheck {
+  if (input.current === input.target) return { ok: false, failure: 'same' };
+  if (!input.folderUsable) return { ok: false, failure: 'unreachable' };
+  if (input.targetExists) return { ok: false, failure: 'exists' };
+
+  return { ok: true };
+}

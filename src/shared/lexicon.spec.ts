@@ -1,4 +1,4 @@
-import { checkEntry, toDestinationMap, type LexiconEntry } from './lexicon';
+import { checkEntry, checkMove, toDestinationMap, type LexiconEntry } from './lexicon';
 
 /**
  * La validación del léxico es la puerta por la que entra lo que Milo va a abrir
@@ -89,5 +89,38 @@ describe('toDestinationMap', () => {
   it('no muta la semilla', () => {
     toDestinationMap(learned, seed);
     expect(Object.keys(seed)).toEqual(['youtube', 'github']);
+  });
+});
+
+describe('checkMove', () => {
+  const base = {
+    current: 'C:\\Users\\ana\\Documents\\Milo\\lexicon.json',
+    target: 'D:\\Milo\\lexicon.json',
+    targetExists: false,
+    folderUsable: true,
+  };
+
+  it('deja mover cuando el destino está libre y la carpeta responde', () => {
+    expect(checkMove(base)).toEqual({ ok: true });
+  });
+
+  it('no mueve un archivo sobre sí mismo', () => {
+    expect(checkMove({ ...base, target: base.current })).toEqual({ ok: false, failure: 'same' });
+  });
+
+  it('no pisa un léxico que ya existe en el destino', () => {
+    // Fusionar dos léxicos en silencio es cómo un alias se pisa sin que se vea.
+    expect(checkMove({ ...base, targetExists: true })).toEqual({
+      ok: false,
+      failure: 'exists',
+    });
+  });
+
+  it('no mueve a una carpeta que no responde', () => {
+    // El caso real: el usuario guardó el léxico en un disco que ahora no está.
+    expect(checkMove({ ...base, folderUsable: false })).toEqual({
+      ok: false,
+      failure: 'unreachable',
+    });
   });
 });

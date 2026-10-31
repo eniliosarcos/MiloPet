@@ -247,6 +247,37 @@
   margin-top: 8px;
 }
 
+// Dónde vive el léxico. La ruta se enseña entera a propósito: si el usuario la
+// cambió, tiene que poder reconocerla y copiarla.
+.settings__location {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.settings__location-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings__location .settings__label {
+  margin-bottom: 0;
+}
+
+.settings__path {
+  overflow-wrap: anywhere;
+  color: #cbd5e1;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 11.5px;
+}
+
+.settings__location .settings__note {
+  margin-top: 8px;
+}
+
 .settings__footer {
   font-size: 11px;
 }

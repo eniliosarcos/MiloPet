@@ -2,7 +2,13 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
-import type { LexiconEditFailure, MiloBridge, SttStatus } from '../../../shared/ipc';
+import type {
+  LexiconEditFailure,
+  LexiconLocation,
+  LexiconLocationFailure,
+  MiloBridge,
+  SttStatus,
+} from '../../../shared/ipc';
 import { MILO } from '../../core/milo/milo-bridge';
 import { Settings } from './settings';
 
@@ -19,6 +25,9 @@ function createBridge(initial: SttStatus) {
   let onChange: ((entries: LexiconEntry[]) => void) | null = null;
   let picked: string | null = null;
   let reject: LexiconEditFailure | null = null;
+  let location: LexiconLocation = { file: 'C:\\Documents\\Milo\\lexicon.json', usable: true };
+  let moveFailure: LexiconLocationFailure | null = null;
+  let folder: string | null = null;
 
   const bridge = {
     getSttStatus: vi.fn(async () => status),
@@ -59,6 +68,17 @@ function createBridge(initial: SttStatus) {
       };
     },
     pickApp: vi.fn(async () => picked),
+    getLexiconLocation: vi.fn(async () => location),
+    setLexiconLocation: vi.fn(async (folder: string) => {
+      if (moveFailure) return { ok: false as const, failure: moveFailure };
+
+      location = {
+        file: `${folder}\\lexicon.json`,
+        usable: true,
+      };
+      return { ok: true as const, location };
+    }),
+    pickFolder: vi.fn(async () => folder),
   } as unknown as MiloBridge;
 
   return {
@@ -78,6 +98,18 @@ function createBridge(initial: SttStatus) {
     set reject(value: LexiconEditFailure | null) {
       reject = value;
     },
+    set folder(value: string | null) {
+      folder = value;
+    },
+    set moveFailure(value: LexiconLocationFailure | null) {
+      moveFailure = value;
+    },
+    get location() {
+      return location;
+    },
+    set location(value: LexiconLocation) {
+      location = value;
+    },
     /** Simula un cambio hecho en la otra ventana. */
     broadcast(value: LexiconEntry[]) {
       entries = value;
@@ -89,6 +121,23 @@ function createBridge(initial: SttStatus) {
 async function flush(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
+}
+
+/**
+ * El botón de borrar la clave.
+ *
+ * Se busca por texto y no por clase porque la pantalla tiene más de un botón
+ * discreto (el de mover el léxico) y «el primer `.settings__quiet`» dejaría de
+ * ser el de la clave en cuanto se añada otro.
+ */
+function clearKeyButton(fixture: ComponentFixture<Settings>): HTMLButtonElement | null {
+  const buttons = fixture.nativeElement.querySelectorAll(
+    '.settings__quiet',
+  ) as NodeListOf<HTMLButtonElement>;
+
+  return (
+    Array.from(buttons).find((button) => button.textContent?.includes('Borrar la clave')) ?? null
+  );
 }
 
 describe('Settings', () => {
@@ -103,7 +152,7 @@ describe('Settings', () => {
     await flush();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.settings__quiet')).toBeNull();
+    expect(clearKeyButton(fixture)).toBeNull();
     expect(
       (fixture.nativeElement.querySelector('.settings__input') as HTMLInputElement).placeholder,
     ).toContain('API key');
@@ -174,7 +223,7 @@ describe('Settings', () => {
     await flush();
     fixture.detectChanges();
 
-    const clear = fixture.nativeElement.querySelector('.settings__quiet') as HTMLButtonElement;
+    const clear = clearKeyButton(fixture) as HTMLButtonElement;
     expect(clear).not.toBeNull();
 
     clear.click();
@@ -183,7 +232,7 @@ describe('Settings', () => {
 
     expect(fake.bridge.clearSttKey).toHaveBeenCalled();
     expect(fake.status.configured).toBe(false);
-    expect(fixture.nativeElement.querySelector('.settings__quiet')).toBeNull();
+    expect(clearKeyButton(fixture)).toBeNull();
   });
 
   it('enseña los destinos de fábrica aunque no haya aprendido nada', async () => {
@@ -362,6 +411,104 @@ describe('Settings', () => {
       alias: 'mi banco',
       url: 'https://bancolombia.com',
     });
+  });
+
+  it('enseña dónde se guarda el léxico', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    fake.location = { file: 'C:\\Users\\ana\\Documents\\Milo\\lexicon.json', usable: true };
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    // La ruta entera, no solo la carpeta: es lo que el usuario tiene que poder
+    // reconocer si la cambió, y lo que abre si quiere mirar el archivo.
+    expect(fixture.nativeElement.querySelector('.settings__path').textContent).toContain(
+      'Documents\\Milo\\lexicon.json',
+    );
+  });
+
+  it('avisa cuando la carpeta del léxico no está (disco desconectado)', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    fake.location = { file: 'E:\\Milo\\lexicon.json', usable: false };
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    const warning = fixture.nativeElement.querySelector(
+      '.settings__location .settings__note[data-tone="error"]',
+    );
+    expect(warning).not.toBeNull();
+    expect(warning.textContent).toContain('No encuentro esa carpeta');
+  });
+
+  it('mueve el léxico a la carpeta elegida', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    fake.folder = 'D:\\Milo';
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    const change = fixture.nativeElement.querySelector(
+      '.settings__location .settings__quiet',
+    ) as HTMLButtonElement;
+    change.click();
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.bridge.setLexiconLocation).toHaveBeenCalledWith('D:\\Milo');
+    expect(fixture.nativeElement.querySelector('.settings__path').textContent).toContain(
+      'D:\\Milo',
+    );
+
+    const note = fixture.nativeElement.querySelector('.settings__location .settings__note');
+    expect(note.getAttribute('data-tone')).toBe('ok');
+    expect(note.textContent).toContain('se movió');
+  });
+
+  it('no mueve el léxico si en esa carpeta ya hay uno', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    fake.folder = 'D:\\Milo';
+    fake.moveFailure = 'exists';
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.settings__location .settings__quiet',
+      ) as HTMLButtonElement
+    ).click();
+    await flush();
+    fixture.detectChanges();
+
+    const note = fixture.nativeElement.querySelector('.settings__location .settings__note');
+    expect(note.getAttribute('data-tone')).toBe('error');
+    expect(note.textContent).toContain('ya tiene un lexicon.json');
+
+    // Y la ruta que se enseña sigue siendo la de siempre: no se movió nada.
+    expect(fixture.nativeElement.querySelector('.settings__path').textContent).toContain(
+      'C:\\Documents\\Milo\\lexicon.json',
+    );
   });
 
   it('se entera de un cambio hecho en la otra ventana', async () => {

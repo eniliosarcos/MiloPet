@@ -4,7 +4,12 @@ import type { Destination } from '../../../shared/destinations';
 import { SEED_DESTINATIONS } from '../../../shared/destinations';
 import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
 import { normalizeAlias } from '../../../shared/grammar';
-import type { LexiconEditFailure, SttStatus } from '../../../shared/ipc';
+import type {
+  LexiconEditFailure,
+  LexiconLocation,
+  LexiconLocationFailure,
+  SttStatus,
+} from '../../../shared/ipc';
 import { MILO } from '../../core/milo/milo-bridge';
 import { settingsMessage } from '../../core/stt/failure';
 
@@ -61,9 +66,14 @@ export class Settings {
   protected readonly editing = signal(false);
   protected readonly lexiconNote = signal<Note | null>(null);
 
+  /** Dónde se guarda hoy, y si esa carpeta responde. */
+  protected readonly location = signal<LexiconLocation | null>(null);
+  protected readonly locationNote = signal<Note | null>(null);
+
   constructor() {
     void this.milo.getSttStatus().then((status) => this.status.set(status));
     void this.milo.getLexicon().then((entries) => this.entries.set(entries));
+    void this.milo.getLexiconLocation().then((location) => this.location.set(location));
 
     // Sin esta baja, cada ventana que se destruya deja un listener vivo en el
     // main. Y el aviso no sobra: el léxico lo puede tocar la otra ventana (D12).
@@ -146,6 +156,38 @@ export class Settings {
 
     this.destination.set(path);
     this.lexiconNote.set(null);
+  }
+
+  /**
+   * Cambia la carpeta del léxico.
+   *
+   * El diálogo lo cierra el usuario, así que cancelar no es un fallo: `null` y
+   * se volvió. Si el main rechaza el cambio, la nota dice por qué y el léxico
+   * sigue donde estaba.
+   */
+  protected async chooseFolder(): Promise<void> {
+    if (this.editing()) return;
+
+    const folder = await this.milo.pickFolder();
+    if (folder === null) return;
+
+    this.editing.set(true);
+    this.locationNote.set(null);
+
+    const result = await this.milo.setLexiconLocation(folder);
+
+    this.editing.set(false);
+
+    if (!result.ok) {
+      this.locationNote.set({ tone: 'error', text: locationMessage(result.failure) });
+      return;
+    }
+
+    this.location.set(result.location);
+    this.locationNote.set({
+      tone: 'ok',
+      text: 'El léxico se movió. Milo sigue con los mismos nombres.',
+    });
   }
 
   protected async addDestination(): Promise<void> {
@@ -239,7 +281,32 @@ function lexiconMessage(failure: LexiconEditFailure): string {
     case 'missing':
       return 'No encuentro ese archivo en este equipo.';
 
+    case 'unreachable':
+      return 'No encuentro la carpeta del léxico. ¿Está conectado el disco?';
+
     case 'unknown':
       return 'No pude guardarlo. Revisa los permisos de la carpeta de datos.';
+  }
+}
+
+/**
+ * Traduce el rechazo del movimiento.
+ *
+ * `exists` no es un fallo técnico, es una decisión: no se fusionan dos léxicos en
+ * silencio, porque un alias pisado no se ve.
+ */
+function locationMessage(failure: LexiconLocationFailure): string {
+  switch (failure) {
+    case 'same':
+      return 'Ya se guarda en esa carpeta.';
+
+    case 'exists':
+      return 'Esa carpeta ya tiene un lexicon.json. Elige otra, o borra el que hay allí.';
+
+    case 'unreachable':
+      return 'No puedo escribir en esa carpeta. ¿Está conectado el disco?';
+
+    case 'unknown':
+      return 'No pude moverlo. El léxico se queda donde estaba.';
   }
 }

@@ -170,6 +170,28 @@ pantalla que no existe, responde cuántas hay; nunca un no-op silencioso. Al
 desconectar un monitor, la validación de `MIN_VISIBLE` de `initialPosition()`
 vuelve a decidir.
 
+**D16. El léxico vive donde el usuario decida; por defecto, `Documentos\Milo\`.**
+
+`userData` guarda el **puntero** (`config.json`), no el archivo: si el puntero
+viviera al lado, mover el archivo se lo llevaría consigo y no habría forma de
+encontrarlo. En Ajustes se elige una **carpeta**, no un archivo; el nombre lo
+fija Milo, así que no hay que decidirlo cada vez.
+
+Mover es una **secuencia**, no un `mv`: escribir en el destino, releerlo para
+comprobar que está entero, apuntarlo y solo entonces borrar el anterior. Si se
+corta a mitad quedan dos copias; nunca cero. Si el destino ya tiene un
+`lexicon.json` no se sobrescribe **ni se fusiona**: fusionar dos léxicos en
+silencio es cómo un alias se pisa sin que nadie lo vea.
+
+Si la carpeta guardada desaparece (disco extraíble desconectado), Milo sigue con
+la semilla y lo dice en Ajustes. No se auto-cura ni vuelve a `userData` a
+escondidas: eso dejaría dos léxicos y ninguna verdad.
+
+**La clave no se mueve.** Va cifrada con DPAPI y ligada a este usuario de
+Windows; en Documentos sería un secreto dentro de una carpeta que OneDrive suele
+sincronizar. Y mover el archivo no hace portable el léxico: las webs viajan, las
+rutas de los programas son de este equipo.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
@@ -205,6 +227,7 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 5   | `feat(orders)`: difuso del destino, recorte y aviso de "no te oí"     | tests del umbral; la ventana real: "no te oí bien"         | hecho · `8989ac4` |
 | 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: el «sí» abre lo sugerido                  | hecho · `06ede64` |
 | 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | la ventana real: añadir "mi banco" y abrirlo               | hecho · `2f82659` |
+| 7b  | `feat(lexicon)`: elegir dónde vive lo aprendido (defecto: Documentos) | la ventana real: mover a otra carpeta y volver             | pendiente         |
 | 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | pendiente         |
 
 ---
