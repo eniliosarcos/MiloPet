@@ -63,6 +63,11 @@ function createBrowserBridge(): MiloBridge {
       // En un navegador no hay atajo global que registrar, así que nunca falla.
       return null;
     },
+    async getInstalledApps() {
+      // En un navegador no hay menú Inicio que leer: el índice llega vacío y
+      // Milo se comporta como antes, solo con el léxico.
+      return [];
+    },
     startDrag() {
       // En un navegador no hay ventana de Electron que mover. El gesto sigue
       // funcionando en la página (captura de puntero incluida), solo que sin

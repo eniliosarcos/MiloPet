@@ -195,19 +195,32 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
  * preguntar.
  */
 function resolveTarget(target: string, destinations: DestinationMap): Destination | undefined {
-  const exact: Destination | undefined = destinations[target];
-  if (exact) return exact;
+  const name = matchTarget(target, destinations);
+  return name === undefined ? undefined : destinations[name];
+}
+
+/**
+ * El **nombre** que corresponde a lo dictado, si la coincidencia es segura.
+ *
+ * Misma búsqueda que usa la gramática —exacto, recorte por el final y una
+ * edición de distancia— pero devolviendo la clave en vez del destino: quien
+ * busca en lo instalado necesita el nombre para contárselo al usuario y para
+ * guardarlo en el léxico (D25 de la fase 4). Duplicar esta lógica en otro sitio
+ * sería la forma más rápida de que dos búsquedas decidan distinto.
+ */
+export function matchTarget(target: string, destinations: DestinationMap): string | undefined {
+  if (destinations[target]) return target;
 
   // Solo se recorta por el final: cortar por el medio convertiría cualquier frase
   // en un nombre y abriría cosas que nadie pidió.
   const tokens = target.split(' ');
   for (let length = tokens.length - 1; length >= 1; length -= 1) {
-    const shorter: Destination | undefined = destinations[tokens.slice(0, length).join(' ')];
-    if (shorter) return shorter;
+    const shortened = tokens.slice(0, length).join(' ');
+    if (destinations[shortened]) return shortened;
   }
 
   const close = namesWithin(target, destinations, 1);
-  return close.length === 1 ? destinations[close[0]] : undefined;
+  return close.length === 1 ? close[0] : undefined;
 }
 
 /** Los nombres conocidos a `limit` ediciones de distancia como mucho. */
@@ -220,8 +233,12 @@ function namesWithin(target: string, destinations: DestinationMap, limit: number
  *
  * Solo devuelve algo si hay un único candidato a esa distancia: dos parecidos
  * iguales no son una pista, son otra duda.
+ *
+ * Se exporta porque la fase 4 pregunta con esta misma regla cuando el nombre
+ * viene de lo instalado: una pista para preguntar sí puede tolerar más que una
+ * para ejecutar, y la tolerancia debe ser la misma en los dos caminos.
  */
-function nearestName(target: string, destinations: DestinationMap): string | undefined {
+export function nearestName(target: string, destinations: DestinationMap): string | undefined {
   const scored = Object.keys(destinations).map((name) => ({
     name,
     distance: editDistance(target, name, 3),

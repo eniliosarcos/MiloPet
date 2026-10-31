@@ -15,6 +15,7 @@ import {
   type SttStatus,
   type TranscribeResult,
 } from '../src/shared/ipc';
+import { discoverInstalledApps } from './app-index';
 import { readConfig, writeConfig } from './config';
 import { executeAction } from './executor';
 import { disposeHotkeys, registerHotkey } from './hotkey';
@@ -99,6 +100,10 @@ function registerIpc(): void {
   // La ventana pregunta cómo quedó el atajo de arranque. Por push no servía:
   // el registro ocurre antes de que exista ventana y el aviso se perdía.
   ipcMain.handle(CHANNELS.hotkeyStatus, () => startupHotkey);
+
+  // Lo instalado se lee en cada llamada, sin caché: un índice guardado miente en
+  // cuanto el usuario instala o desinstala algo (D20 de la fase 4).
+  ipcMain.handle(CHANNELS.installedApps, () => discoverInstalledApps());
 
   ipcMain.on(CHANNELS.setInteractive, (_event, interactive: boolean) => {
     const win = getMascotWindow();

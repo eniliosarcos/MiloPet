@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 
 import type { MiloAction } from '../shared/actions';
 import type { HotkeyRegistration, MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
+import type { InstalledApp } from '../shared/installed';
 import { App } from './app';
 import {
   VOICE,
@@ -30,6 +31,10 @@ function createFakeBridge() {
   let answer: ((result: TranscribeResult) => void) | null = null;
   /** Cómo quedó el atajo de arranque; `null` es "se registró bien". */
   let startupHotkey: HotkeyRegistration | null = null;
+  /** Lo que el equipo tiene instalado según el menú Inicio. */
+  let installed: InstalledApp[] = [];
+  /** Lo que se guardó en el léxico, en orden. */
+  const learned: { alias: string; path?: string; url?: string }[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -52,6 +57,9 @@ function createFakeBridge() {
     },
     async getStartupHotkey() {
       return startupHotkey;
+    },
+    async getInstalledApps() {
+      return installed;
     },
     startDrag() {
       drag.push('start');
@@ -87,6 +95,7 @@ function createFakeBridge() {
       return [];
     },
     async addLexiconEntry(draft) {
+      learned.push(draft);
       return {
         ok: true,
         entries: [{ alias: draft.alias, target: { kind: 'url', url: 'https://a.dev/' } }],
@@ -126,6 +135,10 @@ function createFakeBridge() {
     setStartupHotkey(failure: HotkeyRegistration | null) {
       startupHotkey = failure;
     },
+    setInstalledApps(apps: InstalledApp[]) {
+      installed = apps;
+    },
+    learned,
     get settingsOpened() {
       return settingsOpened;
     },
@@ -497,6 +510,8 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://google.com' }]);
+    // Y el sí enseña: la próxima vez «goooogle» no pregunta (D25).
+    expect(fake.learned).toEqual([{ alias: 'goooogle', url: 'https://google.com' }]);
     expect(stateOf(fixture)).toBe('idle');
     expect(findBubble(fixture)?.textContent).toContain('Abriendo google.com.');
   });
@@ -713,6 +728,43 @@ describe('App', () => {
     expect(stateOf(fixture)).toBe('error');
     expect(findBubble(fixture)?.getAttribute('data-tone')).toBe('error');
     expect(findBubble(fixture)?.textContent).toContain('No puedo registrar');
+  });
+
+  it('encuentra lo instalado y solo lo aprende si contestas que sí', async () => {
+    const steam = { name: 'Steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' };
+    fake.setInstalledApps([steam]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    // «stiim» es lo que devuelve un dictado real de «steam»: dos letras de
+    // distancia. Se encuentra en lo instalado aunque no esté en el léxico.
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre stiim');
+    await flush();
+    fixture.detectChanges();
+
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('Tengo Steam instalado');
+    // Preguntar no es hacer: no se abrió ni se guardó nada todavía.
+    expect(fake.executed).toHaveLength(0);
+    expect(fake.learned).toHaveLength(0);
+
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('sí');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: steam.path }]);
+    // El dictado y el nombre real: la próxima vez acierta aunque el proveedor
+    // vuelva a escribir «stiim» (D25 de la fase 4).
+    expect(fake.learned.map((draft) => draft.alias)).toEqual(['stiim', 'steam']);
   });
 
   it('el clic derecho sobre Milo abre los ajustes', () => {

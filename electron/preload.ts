@@ -14,6 +14,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 import type { MiloAction } from '../src/shared/actions';
+import type { InstalledApp } from '../src/shared/installed';
 import type { LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import type {
   ActionResult,
@@ -38,6 +39,7 @@ const CH = {
   getConfig: 'milo:get-config',
   setHotkey: 'milo:set-hotkey',
   hotkeyStatus: 'milo:hotkey-status',
+  installedApps: 'milo:installed-apps',
   dragStart: 'milo:drag-start',
   dragMove: 'milo:drag-move',
   dragEnd: 'milo:drag-end',
@@ -84,6 +86,8 @@ const bridge: MiloBridge = {
     ipcRenderer.invoke(CH.setHotkey, accelerator) as Promise<HotkeyRegistration>,
 
   getStartupHotkey: () => ipcRenderer.invoke(CH.hotkeyStatus) as Promise<HotkeyRegistration | null>,
+
+  getInstalledApps: () => ipcRenderer.invoke(CH.installedApps) as Promise<InstalledApp[]>,
 
   startDrag: () => ipcRenderer.send(CH.dragStart),
   moveDrag: () => ipcRenderer.send(CH.dragMove),

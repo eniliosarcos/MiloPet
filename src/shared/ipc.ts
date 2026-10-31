@@ -7,6 +7,7 @@
  */
 
 import type { MiloAction } from './actions';
+import type { InstalledApp } from './installed';
 import type { LexiconDraft, LexiconEntry, LexiconFailure } from './lexicon';
 
 /** Nombres de los canales IPC. Fuente única de verdad: un error de tipeo no compila. */
@@ -23,6 +24,8 @@ export const CHANNELS = {
   setHotkey: 'milo:set-hotkey',
   /** renderer -> main: cómo quedó el atajo que se registró al arrancar. */
   hotkeyStatus: 'milo:hotkey-status',
+  /** renderer -> main: los programas instalados que hay en el equipo. */
+  installedApps: 'milo:installed-apps',
   /** renderer -> main: empieza un arrastre; el main fija el punto de origen. */
   dragStart: 'milo:drag-start',
   /** renderer -> main: ha habido movimiento; el main relee el cursor y mueve. */
@@ -210,6 +213,16 @@ export interface MiloBridge {
 
   getConfig(): Promise<MiloConfig>;
   setHotkey(accelerator: string): Promise<HotkeyRegistration>;
+
+  /**
+   * Los programas instalados en este equipo, leídos del menú Inicio.
+   *
+   * No es el léxico (D17): esto es «lo que hay» y se pide cuando hace falta; el
+   * léxico es «cómo lo llama el usuario» y vive en disco. Se vuelve a pedir
+   * cuando una búsqueda no encuentra nada, para que instalar algo con Milo
+   * abierto no obligue a reiniciar.
+   */
+  getInstalledApps(): Promise<InstalledApp[]>;
 
   /**
    * Cómo quedó el atajo de arranque. `null` significa "registrado bien".

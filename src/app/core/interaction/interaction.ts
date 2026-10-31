@@ -1,11 +1,10 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 import type { HotkeyRegistration, MascotState } from '../../../shared/ipc';
-import type { MiloAction } from '../../../shared/actions';
 import { parseAnswer } from '../../../shared/grammar';
 import { VOICE, type CaptureResult } from '../audio/capture';
 import { MILO } from '../milo/milo-bridge';
-import type { OrderReport } from '../orders/orders';
+import type { OrderReport, Question } from '../orders/orders';
 import { Orders } from '../orders/orders';
 import { bubbleMessage } from '../stt/failure';
 
@@ -216,7 +215,7 @@ export class Interaction {
    * consecuencia de una pregunta que Milo acaba de hacer, con tope duro y con un
    * conjunto cerrado de respuestas. Cualquier otra cosa no confirma nada.
    */
-  private async ask(question: string, action: MiloAction, round: number): Promise<void> {
+  private async ask(question: string, confirm: Question, round: number): Promise<void> {
     this.busy = true;
     this.awaiting.set(true);
     this.tone.set('neutral');
@@ -268,7 +267,7 @@ export class Interaction {
         // El cerrojo del atajo sigue echado hasta que la acción termina: entre
         // el sí y el resultado no hay nada que una pulsación nueva mejore.
         this.awaiting.set(false);
-        const report = await this.orders.confirm(action);
+        const report = await this.orders.confirm(confirm);
         if (!this.alive || round !== this.round) return;
         this.busy = false;
         this.show(report);

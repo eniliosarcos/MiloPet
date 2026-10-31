@@ -89,8 +89,10 @@ Spotify instalado, contesta con lo probable en el mundo, no con lo que hay en tu
 frases que la gramática no entiende (`D1`), y eso es otra fase.
 
 **D20. El índice no se persiste.**
-Se construye al arrancar, en memoria. Un índice guardado miente en cuanto
-desinstalas algo, y un archivo que miente es peor que uno que no existe.
+Se pide al proceso main cuando hace falta —al arrancar y otra vez cuando una
+búsqueda no encuentra nada— y vive en memoria. Un índice guardado miente en
+cuanto desinstalas algo, y un archivo que miente es peor que uno que no existe.
+Leer el menú Inicio entero tarda milisegundos, así que no hay nada que ahorrar.
 
 **D21. El filtro por nombre se declara y se deja corregir.**
 Fuera los accesos cuyo nombre contenga `uninstall`, `desinstalar`, `readme`,
@@ -151,8 +153,8 @@ una palabra y evita un fallo confuso.
 | 4   | `ANSWER_MS = 4000` no da para leer tres nombres                      | `src/app/core/interaction/interaction.ts:50` | pendiente   |
 | 5   | La burbuja es texto y una (x): no hay filas numeradas                | `src/app/features/bubble/bubble.html`        | pendiente   |
 | 6   | `MiloAction` tiene tres formas y ninguna abre un juego               | `src/shared/actions.ts`                      | pendiente   |
-| 7   | No existe ningún índice del equipo                                   | — (verificado: cero coincidencias)           | pendiente   |
-| 8   | Un «sí» confirmado no escribe en el léxico                           | `src/app/core/orders/orders.ts:104`          | pendiente   |
+| 7   | No existe ningún índice del equipo                                   | `electron/app-index.ts` (nuevo)              | hecho       |
+| 8   | Un «sí» confirmado no escribe en el léxico                           | `src/app/core/orders/orders.ts:104`          | hecho       |
 | 9   | `nearestName` solo sugiere si el parecido es único; con varios calla | `src/shared/grammar.ts`                      | pendiente   |
 | 10  | La ventana mide 340 × 340: la lista tiene techo                      | `electron/window.ts:7`                       | restricción |
 | 11  | Toda capacidad nueva cruza `ipc.ts` → `preload.ts` (regla del repo)  | `electron/preload.ts`                        | restricción |
@@ -168,10 +170,10 @@ Tres cortes; cada uno se prueba solo y se puede parar entre medias.
 
 ### Corte 1 — descubrir (sin interacción nueva)
 
-| #   | Commit                                                         | Se verifica con                                                        | Estado    |
-| --- | -------------------------------------------------------------- | ---------------------------------------------------------------------- | --------- |
-| 1   | `feat(main)`: índice del menú Inicio (lectura, filtro, dedupe) | tests puros del filtro; la ventana real: cuántos encuentra             | pendiente |
-| 2   | `feat(orders)`: sugerencia con confirmación y guardado del sí  | la ventana real: «abre steam» → pregunta → sí → abre y queda aprendido | pendiente |
+| #   | Commit                                                         | Se verifica con                                                        | Estado |
+| --- | -------------------------------------------------------------- | ---------------------------------------------------------------------- | ------ |
+| 1   | `feat(main)`: índice del menú Inicio (lectura, filtro, dedupe) | tests puros del filtro; la ventana real: 93 programas de 106 accesos   | hecho  |
+| 2   | `feat(orders)`: sugerencia con confirmación y guardado del sí  | la ventana real: «abre steam» → pregunta → sí → abre y queda aprendido | hecho  |
 
 ### Corte 2 — elegir entre varios
 
