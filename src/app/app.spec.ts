@@ -93,6 +93,9 @@ function createFakeBridge() {
     onLexiconChanged() {
       return () => undefined;
     },
+    async pickApp() {
+      return null;
+    },
     openSettings() {
       settingsOpened += 1;
     },

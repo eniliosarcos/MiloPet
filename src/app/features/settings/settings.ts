@@ -1,8 +1,21 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 
-import type { SttStatus } from '../../../shared/ipc';
+import type { Destination } from '../../../shared/destinations';
+import { SEED_DESTINATIONS } from '../../../shared/destinations';
+import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
+import { normalizeAlias } from '../../../shared/grammar';
+import type { LexiconEditFailure, SttStatus } from '../../../shared/ipc';
 import { MILO } from '../../core/milo/milo-bridge';
 import { settingsMessage } from '../../core/stt/failure';
+
+/** Un aviso para el usuario: el tono decide el color, el texto qué pasó. */
+interface Note {
+  readonly tone: 'ok' | 'error';
+  readonly text: string;
+}
+
+/** Cómo se da de alta un destino. La web se escribe; el programa se elige. */
+type DraftKind = 'url' | 'app';
 
 /**
  * La pantalla de ajustes.
@@ -13,6 +26,10 @@ import { settingsMessage } from '../../core/stt/failure';
  *
  * Aquí se escribe, se valida y se borra la clave. Nunca se lee: el proceso main
  * no la devuelve, solo dice si está puesta.
+ *
+ * Y aquí vive el léxico (decisión D8 del backlog): la velocidad de un `sí`/`no`
+ * no sirve para dictar una URL ni una ruta, así que el alta de destinos es lo
+ * único que se hace con teclado.
  */
 @Component({
   selector: 'app-settings',
@@ -22,14 +39,35 @@ import { settingsMessage } from '../../core/stt/failure';
 })
 export class Settings {
   private readonly milo = inject(MILO);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly status = signal<SttStatus | null>(null);
   protected readonly draft = signal('');
   protected readonly saving = signal(false);
-  protected readonly feedback = signal<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  protected readonly feedback = signal<Note | null>(null);
+
+  /** Lo aprendido en este equipo, tal como lo tiene el proceso main. */
+  protected readonly entries = signal<readonly LexiconEntry[]>([]);
+  /** Los nombres de fábrica, para que se vea qué funciona sin aprender nada. */
+  protected readonly seeds = Object.entries(SEED_DESTINATIONS).map(([alias, target]) => ({
+    alias,
+    target,
+  }));
+
+  protected readonly alias = signal('');
+  protected readonly destination = signal('');
+  protected readonly kind = signal<DraftKind>('url');
+  /** Una sola operación a la vez: el doble clic no puede añadir dos veces. */
+  protected readonly editing = signal(false);
+  protected readonly lexiconNote = signal<Note | null>(null);
 
   constructor() {
     void this.milo.getSttStatus().then((status) => this.status.set(status));
+    void this.milo.getLexicon().then((entries) => this.entries.set(entries));
+
+    // Sin esta baja, cada ventana que se destruya deja un listener vivo en el
+    // main. Y el aviso no sobra: el léxico lo puede tocar la otra ventana (D12).
+    this.destroyRef.onDestroy(this.milo.onLexiconChanged((entries) => this.entries.set(entries)));
   }
 
   protected get configured(): boolean {
@@ -77,5 +115,131 @@ export class Settings {
       tone: 'ok',
       text: 'Clave borrada. Milo pedirá una nueva para transcribir.',
     });
+  }
+
+  /** Cambiar de web a programa vacía el destino: no son la misma cosa. */
+  protected selectKind(kind: DraftKind): void {
+    if (this.kind() === kind) return;
+
+    this.kind.set(kind);
+    this.destination.set('');
+    this.lexiconNote.set(null);
+  }
+
+  protected onAliasInput(event: Event): void {
+    this.alias.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onDestinationInput(event: Event): void {
+    this.destination.set((event.target as HTMLInputElement).value);
+  }
+
+  /**
+   * El selector del sistema.
+   *
+   * Si se cancela devuelve `null` y no se toca el campo: lo que hubiera escrito
+   * sigue ahí en vez de quedar vacío por haber abierto el diálogo.
+   */
+  protected async chooseApp(): Promise<void> {
+    const path = await this.milo.pickApp();
+    if (path === null) return;
+
+    this.destination.set(path);
+    this.lexiconNote.set(null);
+  }
+
+  protected async addDestination(): Promise<void> {
+    if (this.editing()) return;
+
+    const alias = this.alias().trim();
+    const destination = this.destination().trim();
+    if (alias.length === 0 || destination.length === 0) return;
+
+    const draft: LexiconDraft =
+      this.kind() === 'url' ? { alias, url: destination } : { alias, path: destination };
+
+    this.editing.set(true);
+    this.lexiconNote.set(null);
+
+    const result = await this.milo.addLexiconEntry(draft);
+
+    this.editing.set(false);
+
+    if (!result.ok) {
+      this.lexiconNote.set({ tone: 'error', text: lexiconMessage(result.failure) });
+      return;
+    }
+
+    this.entries.set(result.entries);
+    this.alias.set('');
+    this.destination.set('');
+
+    // Se enseña el alias normalizado, no el escrito: es el que la gramática va a
+    // buscar cuando se lo dictes, y verlo aquí evita sorpresas con tildes.
+    this.lexiconNote.set({
+      tone: 'ok',
+      text: `Guardado como «${normalizeAlias(alias)}». Milo ya lo entiende.`,
+    });
+  }
+
+  protected async remove(alias: string): Promise<void> {
+    if (this.editing()) return;
+
+    this.editing.set(true);
+    this.lexiconNote.set(null);
+
+    const result = await this.milo.removeLexiconEntry(alias);
+
+    this.editing.set(false);
+
+    if (!result.ok) {
+      this.lexiconNote.set({ tone: 'error', text: 'No pude borrarlo. Inténtalo otra vez.' });
+      return;
+    }
+
+    this.entries.set(result.entries);
+    this.lexiconNote.set({ tone: 'ok', text: `«${alias}» ya no está en la lista.` });
+  }
+
+  /** Cómo se lee un destino en la lista: el dominio, o el nombre del programa. */
+  protected describe(target: Destination): string {
+    if (target.kind === 'url') {
+      try {
+        return new URL(target.url).hostname.replace(/^www\./, '');
+      } catch {
+        return target.url;
+      }
+    }
+
+    const name = target.path.slice(
+      Math.max(target.path.lastIndexOf('\\'), target.path.lastIndexOf('/')) + 1,
+    );
+    return name.replace(/\.(exe|lnk)$/i, '');
+  }
+}
+
+/**
+ * Traduce el fallo del main a algo que se pueda accionar.
+ *
+ * Los cinco casos no son cosmética: `missing` significa "ese archivo no está en
+ * este equipo", y `path` significa "eso que escribiste ni siquiera es una ruta".
+ * El usuario puede arreglar los dos, pero no del mismo modo.
+ */
+function lexiconMessage(failure: LexiconEditFailure): string {
+  switch (failure) {
+    case 'alias':
+      return 'El nombre no puede quedar vacío.';
+
+    case 'url':
+      return 'Esa dirección no es una web http o https.';
+
+    case 'path':
+      return 'Esa ruta no es un .exe o un .lnk con ruta absoluta.';
+
+    case 'missing':
+      return 'No encuentro ese archivo en este equipo.';
+
+    case 'unknown':
+      return 'No pude guardarlo. Revisa los permisos de la carpeta de datos.';
   }
 }

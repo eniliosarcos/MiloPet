@@ -204,7 +204,7 @@ Tres PRs encadenados; ninguno pasa de lo revisable de una sentada.
 | 4   | `feat(lexicon)`: léxico persistido + `lexicon:changed`                | la ventana real: "abre spotify" abrió Spotify tres veces   | hecho · `2223956` |
 | 5   | `feat(orders)`: difuso del destino, recorte y aviso de "no te oí"     | tests del umbral; la ventana real: "no te oí bien"         | hecho · `8989ac4` |
 | 6   | `feat(bubble)`: confirmación hablada sí/no con tope de 4 s            | la ventana real: el «sí» abre lo sugerido                  | hecho · `06ede64` |
-| 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | añadir "mi banco" y abrirlo                                | pendiente         |
+| 7   | `feat(settings)`: léxico visible, borrable y alta de destinos         | la ventana real: añadir "mi banco" y abrirlo               | pendiente         |
 | 8   | `docs`: fase 3 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                 | pendiente         |
 
 ---

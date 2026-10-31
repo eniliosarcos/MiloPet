@@ -1,7 +1,8 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import type { MiloBridge, SttStatus } from '../../../shared/ipc';
+import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
+import type { LexiconEditFailure, MiloBridge, SttStatus } from '../../../shared/ipc';
 import { MILO } from '../../core/milo/milo-bridge';
 import { Settings } from './settings';
 
@@ -9,10 +10,15 @@ import { Settings } from './settings';
  * Puente mínimo para la pantalla de ajustes.
  *
  * `getSttStatus` y `clearSttKey` devuelven el estado que diga el test; `setSttKey`
- * se puede hacer fallar sin tocar la red.
+ * se puede hacer fallar sin tocar la red. El léxico vive en memoria y se comporta
+ * como el del main: guarda, borra y avisa del cambio.
  */
 function createBridge(initial: SttStatus) {
   let status = initial;
+  let entries: LexiconEntry[] = [];
+  let onChange: ((entries: LexiconEntry[]) => void) | null = null;
+  let picked: string | null = null;
+  let reject: LexiconEditFailure | null = null;
 
   const bridge = {
     getSttStatus: vi.fn(async () => status),
@@ -25,12 +31,57 @@ function createBridge(initial: SttStatus) {
       status = { configured: false, provider: null };
       return status;
     }),
+    getLexicon: vi.fn(async () => entries),
+    addLexiconEntry: vi.fn(async (draft: LexiconDraft) => {
+      if (reject) return { ok: false as const, failure: reject };
+
+      const target =
+        'url' in draft
+          ? { kind: 'url' as const, url: draft.url }
+          : { kind: 'app' as const, path: draft.path };
+
+      entries = [
+        ...entries.filter((entry) => entry.alias !== draft.alias),
+        { alias: draft.alias, target },
+      ];
+      onChange?.(entries);
+      return { ok: true as const, entries };
+    }),
+    removeLexiconEntry: vi.fn(async (alias: string) => {
+      entries = entries.filter((entry) => entry.alias !== alias);
+      onChange?.(entries);
+      return { ok: true as const, entries };
+    }),
+    onLexiconChanged: (handler: (entries: LexiconEntry[]) => void) => {
+      onChange = handler;
+      return () => {
+        onChange = null;
+      };
+    },
+    pickApp: vi.fn(async () => picked),
   } as unknown as MiloBridge;
 
   return {
     bridge,
     get status() {
       return status;
+    },
+    get entries() {
+      return entries;
+    },
+    set entries(value: LexiconEntry[]) {
+      entries = value;
+    },
+    set picked(value: string | null) {
+      picked = value;
+    },
+    set reject(value: LexiconEditFailure | null) {
+      reject = value;
+    },
+    /** Simula un cambio hecho en la otra ventana. */
+    broadcast(value: LexiconEntry[]) {
+      entries = value;
+      onChange?.(value);
     },
   };
 }
@@ -134,4 +185,186 @@ describe('Settings', () => {
     expect(fake.status.configured).toBe(false);
     expect(fixture.nativeElement.querySelector('.settings__quiet')).toBeNull();
   });
+
+  it('enseña los destinos de fábrica aunque no haya aprendido nada', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    // Sin la lista de fábrica, no hay forma de saber que «youtube» ya funciona y
+    // se acaba añadiendo un alias redundante.
+    const seeds = fixture.nativeElement.querySelectorAll('.settings__list--seeds .settings__item');
+    expect(seeds.length).toBeGreaterThan(0);
+    expect((seeds[0] as HTMLElement).textContent).toContain('youtube');
+
+    expect(
+      fixture.nativeElement.querySelector('.settings__list--learned .settings__item'),
+    ).toBeNull();
+  });
+
+  it('añade una web y la lista se repinta', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    type('Mi Banco', '#lexicon-alias', fixture);
+    type('https://bancolombia.com', '#lexicon-destination', fixture);
+    (fixture.nativeElement.querySelector('.settings__button--wide') as HTMLButtonElement).click();
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.bridge.addLexiconEntry).toHaveBeenCalledWith({
+      alias: 'Mi Banco',
+      url: 'https://bancolombia.com',
+    });
+
+    const items = fixture.nativeElement.querySelectorAll(
+      '.settings__list--learned .settings__item',
+    );
+    expect(items.length).toBe(1);
+    expect((items[0] as HTMLElement).textContent).toContain('bancolombia.com');
+
+    // Se enseña el alias normalizado: es el que la gramática buscará al dictarlo.
+    const note = fixture.nativeElement.querySelector('.settings__form .settings__note');
+    expect(note.getAttribute('data-tone')).toBe('ok');
+    expect(note.textContent).toContain('«mi banco»');
+
+    // Los campos se vacían: el alta siguiente no arrastra lo anterior.
+    expect((fixture.nativeElement.querySelector('#lexicon-alias') as HTMLInputElement).value).toBe(
+      '',
+    );
+  });
+
+  it('añade un programa con el selector en vez de escribiendo la ruta', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    fake.picked = 'C:\\Apps\\Spotify.exe';
+
+    const program = Array.from(
+      fixture.nativeElement.querySelectorAll('.settings__mode') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Programa') as HTMLButtonElement;
+    program.click();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '.settings__form .settings__row button',
+      ) as HTMLButtonElement
+    ).click();
+    await flush();
+    fixture.detectChanges();
+
+    // El campo se rellena con lo elegido, y el usuario lo ve antes de añadir.
+    expect(
+      (fixture.nativeElement.querySelector('#lexicon-destination') as HTMLInputElement).value,
+    ).toBe('C:\\Apps\\Spotify.exe');
+
+    type('spotify', '#lexicon-alias', fixture);
+    (fixture.nativeElement.querySelector('.settings__button--wide') as HTMLButtonElement).click();
+    await flush();
+
+    expect(fake.bridge.addLexiconEntry).toHaveBeenCalledWith({
+      alias: 'spotify',
+      path: 'C:\\Apps\\Spotify.exe',
+    });
+  });
+
+  it('dice por qué no se guardó el destino', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    fake.reject = 'url';
+
+    type('mi banco', '#lexicon-alias', fixture);
+    type('file:///c:/secreto', '#lexicon-destination', fixture);
+    (fixture.nativeElement.querySelector('.settings__button--wide') as HTMLButtonElement).click();
+    await flush();
+    fixture.detectChanges();
+
+    const note = fixture.nativeElement.querySelector('.settings__form .settings__note');
+    expect(note.getAttribute('data-tone')).toBe('error');
+    expect(note.textContent).toContain('http');
+    expect(fixture.nativeElement.querySelector('.settings__list--learned')).toBeNull();
+  });
+
+  it('quita un nombre de la lista', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    fake.entries = [
+      { alias: 'spotify', target: { kind: 'url', url: 'https://open.spotify.com/' } },
+    ];
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.settings__remove') as HTMLButtonElement).click();
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.bridge.removeLexiconEntry).toHaveBeenCalledWith('spotify');
+    expect(fake.entries).toEqual([]);
+    expect(fixture.nativeElement.querySelector('.settings__list--learned')).toBeNull();
+  });
+
+  it('se entera de un cambio hecho en la otra ventana', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    // Dos renderers y un solo archivo (D12): sin el aviso, esta ventana seguiría
+    // enseñando la lista vieja hasta reiniciar.
+    fake.broadcast([
+      { alias: 'mi banco', target: { kind: 'url', url: 'https://bancolombia.com' } },
+    ]);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.settings__list--learned .settings__item').textContent,
+    ).toContain('mi banco');
+  });
 });
+
+/** Escribe en un campo como lo haría una persona: valor y evento `input`. */
+function type(value: string, selector: string, fixture: ComponentFixture<Settings>): void {
+  const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+}

@@ -45,6 +45,8 @@ export const CHANNELS = {
   addLexiconEntry: 'milo:add-lexicon-entry',
   /** renderer -> main: borra un nombre del léxico. */
   removeLexiconEntry: 'milo:remove-lexicon-entry',
+  /** renderer -> main: abre el selector de archivos para elegir un programa. */
+  pickApp: 'milo:pick-app',
   /** main -> renderer: el léxico cambió; se manda a todas las ventanas. */
   lexiconChanged: 'milo:lexicon-changed',
   /** renderer -> main: abre la ventana de ajustes. */
@@ -243,6 +245,17 @@ export interface MiloBridge {
 
   /** Avisa cuando el léxico cambia, venga el cambio de la ventana que venga. */
   onLexiconChanged(handler: (entries: LexiconEntry[]) => void): () => void;
+
+  /**
+   * Abre el selector de archivos del sistema y devuelve la ruta elegida.
+   *
+   * Existe porque una ruta de Windows no se escribe a mano: `C:\Program
+   * Files\...` es largo, cambia entre equipos y un carácter mal tecleado da un
+   * "no encuentro ese programa" que no enseña nada. Devuelve `null` si se
+   * cancela, y no valida: quien guarda (`addLexiconEntry`) vuelve a comprobar
+   * extensión y existencia, que es la única puerta.
+   */
+  pickApp(): Promise<string | null>;
 
   quit(): void;
 }

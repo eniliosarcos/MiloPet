@@ -15,7 +15,9 @@ import { DEV_SERVER_URL, RENDERER_INDEX } from './window';
  * se va a escribir en ella, al contrario que la mascota.
  */
 
-const SETTINGS_SIZE = { width: 480, height: 580 };
+// La altura la manda el léxico: con la clave y los destinos, 580 dejaban el
+// botón de añadir por debajo del pliegue en una ventana que no se redimensiona.
+const SETTINGS_SIZE = { width: 480, height: 720 };
 
 let settingsWindow: BrowserWindow | null = null;
 

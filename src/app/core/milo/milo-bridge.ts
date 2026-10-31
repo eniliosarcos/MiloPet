@@ -126,6 +126,11 @@ function createBrowserBridge(): MiloBridge {
         lexiconHandlers.delete(handler);
       };
     },
+    async pickApp() {
+      // En el navegador no hay diálogo del sistema. Se devuelve null, que es lo
+      // mismo que cancelar, y la pantalla de ajustes sigue siendo maquetable.
+      return null;
+    },
     openSettings() {
       // En el navegador la pantalla de ajustes es la misma página con otra
       // query, así que basta con recargar: útil para maquetarla.

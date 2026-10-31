@@ -1,4 +1,4 @@
-import { app, ipcMain, Menu } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, type OpenDialogOptions } from 'electron';
 
 import { parseAction } from '../src/shared/actions';
 import type { LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
@@ -232,6 +232,25 @@ function registerLexiconIpc(): void {
       }
     },
   );
+
+  // El selector de archivos: una ruta de Windows no se escribe a mano. El
+  // diálogo lo maneja el usuario y aquí no se ejecuta nada; la ruta elegida
+  // vuelve por `addLexiconEntry`, que es donde se valida de verdad.
+  ipcMain.handle(CHANNELS.pickApp, async (event): Promise<string | null> => {
+    const options: OpenDialogOptions = {
+      title: 'Elige el programa que abre Milo',
+      buttonLabel: 'Elegir',
+      properties: ['openFile'],
+      filters: [{ name: 'Programas', extensions: ['exe', 'lnk'] }],
+    };
+
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const result = owner
+      ? await dialog.showOpenDialog(owner, options)
+      : await dialog.showOpenDialog(options);
+
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
 }
 
 function notifyHotkeyPress(): void {

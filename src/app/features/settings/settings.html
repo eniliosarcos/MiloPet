@@ -52,6 +52,130 @@
     }
   </section>
 
+  <section class="settings__block">
+    <h2 class="settings__subtitle">Lo que Milo entiende</h2>
+
+    <p class="settings__hint">
+      Cuando le dices «abre …», Milo busca el nombre en esta lista. Lo que añadas aquí manda sobre
+      lo de fábrica: si pones «youtube» apuntando a otra dirección, gana la tuya.
+    </p>
+
+    @if (entries().length > 0) {
+      <ul class="settings__list settings__list--learned">
+        @for (entry of entries(); track entry.alias) {
+          <li class="settings__item">
+            <span class="settings__item-alias">{{ entry.alias }}</span>
+            <span class="settings__item-target">{{ describe(entry.target) }}</span>
+            <button
+              class="settings__remove"
+              type="button"
+              [disabled]="editing()"
+              [attr.aria-label]="'Quitar ' + entry.alias"
+              (click)="remove(entry.alias)"
+            >
+              Quitar
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="settings__hint">
+        Todavía no has añadido ninguno. Los de fábrica siguen funcionando.
+      </p>
+    }
+
+    <div class="settings__form">
+      <label class="settings__label" for="lexicon-alias">Nombre</label>
+      <input
+        id="lexicon-alias"
+        class="settings__input"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="mi banco"
+        [value]="alias()"
+        (input)="onAliasInput($event)"
+      />
+
+      <div class="settings__modes" role="group" aria-label="Tipo de destino">
+        <button
+          class="settings__mode"
+          type="button"
+          [class.settings__mode--active]="kind() === 'url'"
+          [attr.aria-pressed]="kind() === 'url'"
+          (click)="selectKind('url')"
+        >
+          Web
+        </button>
+        <button
+          class="settings__mode"
+          type="button"
+          [class.settings__mode--active]="kind() === 'app'"
+          [attr.aria-pressed]="kind() === 'app'"
+          (click)="selectKind('app')"
+        >
+          Programa
+        </button>
+      </div>
+
+      <label class="settings__label" for="lexicon-destination">
+        {{ kind() === 'url' ? 'Dirección' : 'Programa' }}
+      </label>
+
+      @if (kind() === 'url') {
+        <input
+          id="lexicon-destination"
+          class="settings__input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="https://bancolombia.com"
+          [value]="destination()"
+          (input)="onDestinationInput($event)"
+        />
+      } @else {
+        <div class="settings__row">
+          <input
+            id="lexicon-destination"
+            class="settings__input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="C:\Program Files\…\algo.exe"
+            [value]="destination()"
+            (input)="onDestinationInput($event)"
+          />
+          <button class="settings__button" type="button" (click)="chooseApp()">Elegir…</button>
+        </div>
+      }
+
+      <button
+        class="settings__button settings__button--wide"
+        type="button"
+        [disabled]="editing() || alias().trim().length === 0 || destination().trim().length === 0"
+        (click)="addDestination()"
+      >
+        Añadir
+      </button>
+
+      @if (lexiconNote(); as note) {
+        <p class="settings__note" [attr.data-tone]="note.tone" role="status">{{ note.text }}</p>
+      }
+    </div>
+
+    <details class="settings__seeds">
+      <summary>Ver los {{ seeds.length }} de fábrica</summary>
+      <ul class="settings__list settings__list--seeds">
+        @for (seed of seeds; track seed.alias) {
+          <li class="settings__item">
+            <span class="settings__item-alias">{{ seed.alias }}</span>
+            <span class="settings__item-target">{{ describe(seed.target) }}</span>
+          </li>
+        }
+      </ul>
+    </details>
+  </section>
+
   <footer class="settings__footer">
     El audio de cada frase se manda a Deepgram para transcribirlo. Nada más sale de este equipo.
   </footer>

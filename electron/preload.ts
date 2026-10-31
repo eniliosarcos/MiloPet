@@ -47,6 +47,7 @@ const CH = {
   getLexicon: 'milo:get-lexicon',
   addLexiconEntry: 'milo:add-lexicon-entry',
   removeLexiconEntry: 'milo:remove-lexicon-entry',
+  pickApp: 'milo:pick-app',
   lexiconChanged: 'milo:lexicon-changed',
   openSettings: 'milo:open-settings',
   quit: 'milo:quit',
@@ -102,6 +103,8 @@ const bridge: MiloBridge = {
     ipcRenderer.invoke(CH.removeLexiconEntry, alias) as Promise<LexiconResult>,
 
   onLexiconChanged: (handler) => subscribe<LexiconEntry[]>(CH.lexiconChanged, handler),
+
+  pickApp: () => ipcRenderer.invoke(CH.pickApp) as Promise<string | null>,
 
   openSettings: () => ipcRenderer.send(CH.openSettings),
 
