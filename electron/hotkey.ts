@@ -14,6 +14,11 @@ let current: string | null = null;
  * combinación está mal escrita como si otro proceso ya la tiene. No podemos
  * distinguirlas, así que mostramos el mensaje accionable en ambos casos:
  * "esa combinación no está disponible, elige otra".
+ *
+ * Además, con una combinación que el sistema no sabe interpretar, `register()`
+ * **lanza** en vez de devolver false. Un `config.json` editado a mano o roto
+ * llegaría hasta aquí, así que la excepción se trata como registro inválido:
+ * que un atajo mal escrito no pueda impedir que Milo abra.
  */
 export function registerHotkey(accelerator: string, onPress: HotkeyHandler): HotkeyRegistration {
   // Primero liberamos el anterior: si no, registrar el nuevo lo dejaría vivo y
@@ -24,14 +29,20 @@ export function registerHotkey(accelerator: string, onPress: HotkeyHandler): Hot
     return { ok: false, accelerator, reason: 'invalid' };
   }
 
-  const registered = globalShortcut.register(accelerator, onPress);
+  let result: HotkeyRegistration;
 
-  if (!registered) {
-    return { ok: false, accelerator, reason: 'already-taken' };
+  try {
+    result = globalShortcut.register(accelerator, onPress)
+      ? { ok: true, accelerator }
+      : { ok: false, accelerator, reason: 'already-taken' };
+  } catch {
+    // La combinación no se puede ni interpretar: mismo final que un false.
+    result = { ok: false, accelerator, reason: 'invalid' };
   }
 
-  current = accelerator;
-  return { ok: true, accelerator };
+  if (result.ok) current = accelerator;
+
+  return result;
 }
 
 export function unregisterHotkey(): void {

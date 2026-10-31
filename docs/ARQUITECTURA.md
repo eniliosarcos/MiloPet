@@ -150,6 +150,12 @@ la ventana lo pide con `getStartupHotkey()`. El push de `milo:hotkey-failed` sig
 existiendo solo para los cambios hechos desde Ajustes, que sí ocurren con la
 ventana abierta.
 
+Con eso, un `config.json` roto pasó a ser visible: `globalShortcut.register`
+**lanza** cuando el sistema no sabe interpretar la combinación, en vez de devolver
+`false`. Ese throw se convierte en `reason: 'invalid'`, porque un atajo mal escrito
+no puede impedir que la ventana abra; y la burbuja distingue "no entiendo esta
+combinación" de "otra aplicación la está usando".
+
 **6. Arrastrar por IPC y guardar solo al soltar.**
 `app-region: drag` ya no existe en el proyecto. El renderer avisa de que el gesto
 empieza, avanza y termina (`dragStart`, `dragMove`, `dragEnd`) y **no manda

@@ -318,10 +318,19 @@ export class Interaction {
     this.scheduleDismiss();
   }
 
-  /** Un fallo del atajo global, contado con el nombre de la combinación. */
+  /**
+   * Un fallo del atajo global, contado con el nombre de la combinación.
+   *
+   * Hay dos causas y no se pueden confundir: "otra aplicación ya la usa" pide
+   * elegir otra; "no es una combinación válida" (un `config.json` roto) no
+   * acusa a nadie y decir lo contrario manda al usuario a buscar un culpable
+   * que no existe.
+   */
   failHotkey(failure: HotkeyRegistration): void {
     this.fail(
-      `No puedo registrar ${failure.accelerator}. Otra aplicación ya lo está usando; elige otra combinación.`,
+      failure.reason === 'invalid'
+        ? `No entiendo la combinación ${failure.accelerator}. Elige otra en Ajustes.`
+        : `No puedo registrar ${failure.accelerator}. Otra aplicación ya lo está usando; elige otra combinación.`,
     );
   }
 
