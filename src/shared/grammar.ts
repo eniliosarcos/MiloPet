@@ -145,6 +145,37 @@ export function parseAnswer(heard: string): Answer | null {
 }
 
 /**
+ * Separa un verbo pegado al objeto: «abrestim» → «abre» + «stim».
+ *
+ * El proveedor une palabras cuando no hay pausa («milo, abre steam» llegó como
+ * «vilo, avrestin»), y sin esto la frase entera cae en «no te entendí» aunque el
+ * verbo esté ahí. Se prueba el prefijo más largo que reconozca un verbo —exacto o
+ * a una edición, el mismo margen que el resto— y se deja al menos dos letras de
+ * objeto, porque un verbo con una letra detrás no es nada.
+ *
+ * No parte palabras que ya son un verbo entero: «abre» se queda «abre».
+ */
+function splitGluedVerb(token: string): { verb: CommandVerb; rest: string } | null {
+  // Primero el verbo escrito bien: si existe, no debe comerse la letra siguiente
+  // («abrestim» es «abre» + «stim», no «abres» + «tim»).
+  for (let length = token.length - 3; length >= 4; length -= 1) {
+    const head = token.slice(0, length);
+    const exact = VERBS[head];
+    if (exact) return { verb: exact, rest: token.slice(length) };
+  }
+
+  // Después, con el mismo margen de una edición que usa el resto de la gramática:
+  // «avrestin» trae «avre», que está a una letra de «abre».
+  for (let length = token.length - 3; length >= 4; length -= 1) {
+    const head = token.slice(0, length);
+    const verb = matchVerb(head);
+    if (verb) return { verb, rest: token.slice(length) };
+  }
+
+  return null;
+}
+
+/**
  * Interpreta una frase contra un mapa de destinos.
  *
  * No valida las URLs ni las rutas: eso es trabajo del catálogo, que es una sola
@@ -152,7 +183,18 @@ export function parseAnswer(heard: string): Answer | null {
  */
 export function parseCommand(heard: string, destinations: DestinationMap): ParsedCommand {
   const tokens = stripCalls(normalizePhrase(heard).split(' ').filter(Boolean));
-  const verb = tokens.length > 0 ? matchVerb(tokens[0]) : undefined;
+
+  let verb = tokens.length > 0 ? matchVerb(tokens[0]) : undefined;
+  let rest: readonly string[] = tokens.slice(1);
+
+  // Sin verbo al principio, puede que venga pegado al objeto.
+  if (!verb && tokens.length > 0) {
+    const glued = splitGluedVerb(tokens[0]);
+    if (glued) {
+      verb = glued.verb;
+      rest = [glued.rest, ...tokens.slice(1)];
+    }
+  }
 
   if (!verb) return { kind: 'unknown-verb' };
 
@@ -160,8 +202,6 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
   // Es mejor que un "no te entendí", que mandaría a repetir una frase que estaba
   // perfectamente clara.
   if (verb === 'close' || verb === 'shutdown') return { kind: 'unsupported-verb', verb };
-
-  const rest = tokens.slice(1);
 
   if (verb === 'move') {
     const screen = screenFrom(rest);
@@ -370,6 +410,13 @@ function stripCalls(tokens: readonly string[]): readonly string[] {
     }
 
     if (LEADING_CALLS.has(tokens[start])) {
+      start += 1;
+      continue;
+    }
+
+    // «Milo» mal transcrito: «vilo», «mimo». Se come el nombre igual, porque una
+    // frase que empieza por una errata del nombre no es una orden de nadie.
+    if (editDistance(tokens[start], 'milo', 1) <= 1) {
       start += 1;
       continue;
     }

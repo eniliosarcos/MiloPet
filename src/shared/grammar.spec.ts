@@ -82,6 +82,55 @@ describe('parseCommand', () => {
     }
   });
 
+  it('se come el nombre de llamada mal transcrito', () => {
+    // Medido en la ventana real: «milo, abre steam» llegó como «vilo, avrestin».
+    for (const phrase of ['vilo, abre spotify', 'mimo, abre spotify', 'milo abre spotify']) {
+      expect(parse(phrase)).toEqual({
+        kind: 'action',
+        action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+      });
+    }
+  });
+
+  it('separa un verbo pegado al objeto', () => {
+    // El proveedor une palabras cuando no hay pausa: «abresteam», «cierraspotify».
+    expect(parse('abrespotify')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+    expect(parse('abreyoutube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+
+    // Cuando el resto no es un nombre exacto, la separación sigue valiendo: lo
+    // que sale es el objeto, no la palabra entera.
+    const pegado = parse('abrestim');
+    expect(pegado.kind).toBe('unknown-target');
+    expect(pegado).toMatchObject({ verb: 'open', target: 'stim' });
+  });
+
+  it('separa el verbo aunque venga a una edición, como el resto de la gramática', () => {
+    // «avrestin» es lo que llegó al decir «abre steam»: «avre» está a una edición
+    // de «abre», y el resto es el objeto.
+    const conSteam: DestinationMap = {
+      ...destinations,
+      steam: { kind: 'app', path: 'C:\\Steam\\Steam.exe' },
+    };
+
+    expect(parseCommand('avresteam', conSteam)).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Steam\\Steam.exe' },
+    });
+  });
+
+  it('no parte una palabra que solo se parece a un verbo', () => {
+    // «abraza» no lleva ningún verbo delante con un objeto detrás: adivinar ahí
+    // abriría cosas que nadie pidió.
+    expect(parse('abraza el arbol')).toEqual({ kind: 'unknown-verb' });
+    expect(parse('abre')).toEqual({ kind: 'missing-target', verb: 'open' });
+  });
+
   it('no se come una palabra que forma parte del nombre', () => {
     const conNombreLargo: DestinationMap = {
       ...destinations,
