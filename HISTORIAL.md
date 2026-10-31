@@ -10,11 +10,11 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ### 2026-10-31 — El aviso de atajo ocupado llega al arrancar · fix
 
-**Qué:** si el atajo configurado ya lo tiene otro programa, Milo lo dice nada más abrir. El main guarda el resultado del registro y la ventana lo pregunta con `getStartupHotkey()`; el push de `milo:hotkey-failed` queda solo para los cambios hechos desde Ajustes.
-**Por qué:** el atajo se registra antes de crear la ventana, así que el aviso se enviaba al vacío; el usuario solo notaba que pulsar no hacía nada.
-**Tocó:** `src/shared/ipc.ts`, `electron/{main,preload}.ts`, `src/app/{app.ts,app.spec.ts}`, `src/app/core/milo/milo-bridge.ts`, `docs/{ARQUITECTURA,BACKLOG-FASE-3}.md`.
-**Aprendido:** un aviso que necesita a la ventana no puede depender del orden de arranque: o se encola, o se pregunta. Preguntar gana, porque una ventana recreada vuelve a saberlo sin que nadie lo recuerde.
-**Commits:** `d273b45`
+**Qué:** si el atajo configurado ya lo tiene otro programa, Milo lo dice nada más abrir. El main guarda el resultado del registro y la ventana lo pregunta con `getStartupHotkey()`; el push de `milo:hotkey-failed` queda solo para los cambios hechos desde Ajustes. De paso, una combinación que el sistema no entiende se trata como registro inválido en vez de tumbar el arranque.
+**Por qué:** el atajo se registra antes de crear la ventana, así que el aviso se enviaba al vacío; el usuario solo notaba que pulsar no hacía nada. Y `globalShortcut.register` lanza con un acelerador ilegible: con el nuevo orden, un `config.json` roto dejaba a Milo sin ventana.
+**Tocó:** `src/shared/ipc.ts`, `electron/{main,preload,hotkey}.ts`, `src/app/{app.ts,app.spec.ts}`, `src/app/core/{milo/milo-bridge.ts,interaction/interaction.ts}`, `docs/{ARQUITECTURA,BACKLOG-FASE-3}.md`.
+**Aprendido:** un aviso que necesita a la ventana no puede depender del orden de arranque: o se encola, o se pregunta. Preguntar gana, porque una ventana recreada vuelve a saberlo sin que nadie lo recuerde. La sonda de la ventana real encontró lo que el build no: `register()` lanza, no devuelve `false`.
+**Commits:** `d273b45`, `f746143`
 
 ### 2026-10-31 — La fase 3 entra en los documentos · docs
 
