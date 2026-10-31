@@ -54,7 +54,7 @@ export const CHANNELS = {
 } as const;
 
 /** Qué está haciendo Milo en este momento. Mueve la animación y la burbuja. */
-export type MascotState = 'idle' | 'listening' | 'thinking' | 'acting' | 'error';
+export type MascotState = 'idle' | 'listening' | 'thinking' | 'acting' | 'asking' | 'error';
 
 /** Ajustes que se guardan en `app.getPath('userData')/config.json`. */
 export interface MiloConfig {

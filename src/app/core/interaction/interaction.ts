@@ -144,10 +144,12 @@ export class Interaction {
 
     this.busy = false;
 
-    if (report.ok) {
+    // `done` y `asking` comparten la misma pinta neutra; lo que cambia es el
+    // personaje, que inclina el cuerpo cuando espera una respuesta.
+    if (report.state !== 'failed') {
       this.tone.set('neutral');
       this.message.set(report.message);
-      this.state.set('idle');
+      this.state.set(report.state === 'asking' ? 'asking' : 'idle');
       this.scheduleDismiss();
       return;
     }
@@ -203,6 +205,11 @@ export class Interaction {
 
   private startFade(): void {
     if (!this.message() || this.leaving()) return;
+
+    // La postura de duda dura lo que dura la pregunta: al empezar a desvanecerse
+    // el texto, el cuerpo vuelve a su sitio. Si no, Milo se queda inclinado
+    // mirando a la nada.
+    this.state.set('idle');
 
     this.leaving.set(true);
     this.fadeTimer = this.after(BUBBLE_FADE_MS, () => {

@@ -398,6 +398,28 @@ describe('App', () => {
     expect(stateOf(fixture)).toBe('listening');
   });
 
+  it('pregunta en vez de enfadarse cuando solo tiene una pista', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    // "goooogle" está a dos letras de "google": no se atreve a abrirlo, pero
+    // sabe qué preguntar.
+    fake.respond('abre goooogle');
+    await flush();
+    fixture.detectChanges();
+
+    const bubble = findBubble(fixture);
+    expect(stateOf(fixture)).toBe('asking');
+    expect(bubble?.getAttribute('data-tone')).toBe('neutral');
+    expect(bubble?.textContent).toContain('¿Era google?');
+    expect(fake.executed).toEqual([]);
+  });
+
   it('avisa cuando hablaste y no se transcribió nada', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

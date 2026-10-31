@@ -21,10 +21,15 @@ import { MILO } from '../milo/milo-bridge';
  * puente de mentira.
  */
 
-/** Lo que el bucle necesita para hablar: el texto y si salió bien. */
+/** Lo que el bucle necesita para hablar: el texto y cómo se pintó. */
 export interface OrderReport {
   readonly message: string;
-  readonly ok: boolean;
+  /**
+   * `asking` no es un fallo ni un éxito: es Milo esperando una respuesta. El
+   * estado existe para que el personaje no pinte la cara de error mientras hace
+   * una pregunta.
+   */
+  readonly state: 'done' | 'asking' | 'failed';
 }
 
 /** Lo que no llegó a ser una acción. */
@@ -63,13 +68,20 @@ export class Orders {
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
     // queda al usuario para saber qué transcribió el proveedor.
-    if (parsed.kind !== 'action') return { message: describeMiss(parsed, heard), ok: false };
+    if (parsed.kind !== 'action') {
+      return {
+        message: describeMiss(parsed, heard),
+        // Con una pista clara es una pregunta, no un fallo: cambia el estado del
+        // personaje, no solo el texto.
+        state: parsed.kind === 'unknown-target' && parsed.suggestion ? 'asking' : 'failed',
+      };
+    }
 
     const result = await this.milo.execute(parsed.action);
 
     return result.ok
-      ? { message: describeDone(parsed.action, result), ok: true }
-      : { message: describeFailure(result), ok: false };
+      ? { message: describeDone(parsed.action, result), state: 'done' }
+      : { message: describeFailure(result), state: 'failed' };
   }
 }
 
