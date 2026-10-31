@@ -14,7 +14,7 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 **Por qué:** una URL o una ruta dictadas se transcriben fatal (D8), así que el alta va con teclado; y sin ver la lista, un alias equivocado no se puede quitar, que era la mitad del argumento de D2.
 **Tocó:** `src/app/features/settings/`, `src/shared/ipc.ts`, `electron/{main,preload,settings}.ts`, `src/app/core/milo/milo-bridge.ts`, `docs/BACKLOG-FASE-3.md`.
 **Aprendido:** los 580 px de la ventana dejaban el botón de añadir bajo el pliegue: el léxico pedía 720. Y el script de verificación pulsó el primer «Quitar» de la lista, que era un `spotify` real del usuario: un script que toca datos del equipo no puede elegir «el primero» sin comprobar cuál es.
-**Commits:** `PENDIENTE`
+**Commits:** `2f82659`
 **Falta:** llevar la fase 3 a `ARQUITECTURA`/`RECORRIDO`/`README` (commit 8).
 
 ### 2026-10-31 — La pregunta se contesta hablando · feat
