@@ -17,7 +17,7 @@ import type { InstalledApp } from '../../../shared/installed';
 import { rankInstalled } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
 import type { LearnReceipt, LexiconEntry } from '../../../shared/lexicon';
-import { canonicalOf, toDestinationMap } from '../../../shared/lexicon';
+import { canonicalOf, namesOf, toDestinationMap } from '../../../shared/lexicon';
 import { MILO } from '../milo/milo-bridge';
 
 /**
@@ -110,6 +110,27 @@ interface LearnOutcome {
  * Se aplica antes de paginar: el «y N más» cuenta lo que de verdad hay.
  */
 const MAX_CANDIDATES = 12;
+
+/** El mejor parecido de lo dictado contra cualquiera de los nombres de una entrada. */
+function bestScore(target: string, names: readonly string[]): number | undefined {
+  let best: number | undefined;
+
+  for (const name of names) {
+    const score = nameScore(target, name);
+    if (score !== undefined && (best === undefined || score < best)) best = score;
+  }
+
+  return best;
+}
+
+/** Los destinos de fábrica, con la misma forma que una entrada aprendida. */
+function seedEntries(): readonly LexiconEntry[] {
+  return Object.entries(SEED_DESTINATIONS).map(([canonical, target]) => ({
+    canonical,
+    target,
+    aliases: [],
+  }));
+}
 
 /** La identidad de un destino, para no ofrecer dos veces lo mismo. */
 function destinationKey(action: MiloAction): string {
@@ -266,29 +287,32 @@ export class Orders {
   private lexiconCandidates(target: string): readonly Candidate[] {
     const scored: { readonly candidate: Candidate; readonly score: number }[] = [];
 
-    for (const [name, destination] of Object.entries(this.destinations())) {
-      const score = nameScore(target, name);
-      if (score === undefined) continue;
+    // Se recorre lo aprendido y no el mapa: un nombre que dos entradas se
+    // disputan se queda fuera del mapa (para no resolver en silencio) y aun así
+    // tiene que aparecer aquí, que es donde se pregunta.
+    const owned = new Set(this.learned().flatMap((entry) => namesOf(entry)));
+    const sources = [
+      ...this.learned(),
+      ...seedEntries().filter((entry) => !owned.has(entry.canonical)),
+    ];
 
-      // Se ofrece el canónico, nunca el alias: es el nombre que el usuario
-      // reconoce como «el programa».
-      const canonical = canonicalOf(name, this.learned()) ?? name;
+    for (const entry of sources) {
+      const score = bestScore(target, namesOf(entry));
+      if (score === undefined) continue;
 
       scored.push({
         score,
         candidate: {
           from: 'lexicon',
           option: {
-            label: canonical,
-            action: actionForDestination(destination),
-            learn: { alias: target, canonical },
+            label: entry.canonical,
+            action: actionForDestination(entry.target),
+            learn: { alias: target, canonical: entry.canonical },
           },
         },
       });
     }
 
-    // El orden de `Object.entries` es el alfabético del archivo, así que el
-    // desempate entre iguales ya sale solo.
     scored.sort((left, right) => left.score - right.score);
     return scored.slice(0, MAX_CANDIDATES).map((entry) => entry.candidate);
   }

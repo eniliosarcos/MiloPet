@@ -223,18 +223,54 @@ export function entryOf(name: string, entries: readonly LexiconEntry[]): Lexicon
  * Lo aprendido gana: si alguien decide que "youtube" es otra cosa, su decisión
  * manda sobre la tabla de fábrica. Es la única forma de corregir una semilla sin
  * publicar una versión nueva.
+ *
+ * Lo que **no** hace es elegir entre dos entradas que reclaman el mismo nombre:
+ * el archivo es editable a mano, así que pueden existir dos, y quedarse con la
+ * última convierte la duda en una decisión silenciosa. Esos nombres se dejan
+ * fuera del mapa a propósito; quien busca los ofrece en la lista (`Orders`).
  */
 export function toDestinationMap(
   learned: readonly LexiconEntry[],
   seed: DestinationMap,
 ): DestinationMap {
   const map: Record<string, Destination> = { ...seed };
+  const ambiguous = ambiguousNames(learned);
 
   for (const entry of learned) {
-    for (const name of namesOf(entry)) map[name] = entry.target;
+    for (const name of namesOf(entry)) {
+      if (ambiguous.has(name)) continue;
+      map[name] = entry.target;
+    }
   }
 
   return map;
+}
+
+/**
+ * Los nombres que dos entradas se disputan, con destinos distintos.
+ *
+ * El léxico se escribe con `applyEntry`, que ya rechaza el duplicado, pero el
+ * archivo vive en `Documentos\Milo` y está pensado para poder tocarlo a mano.
+ * Una edición puede dejar «warcraft» en dos programas, y eso no es un dato: es
+ * una pregunta. Dos entradas que apuntan al mismo destino no se disputan nada.
+ */
+export function ambiguousNames(entries: readonly LexiconEntry[]): ReadonlySet<string> {
+  const owners = new Map<string, Destination>();
+  const disputed = new Set<string>();
+
+  for (const entry of entries) {
+    for (const name of namesOf(entry)) {
+      const owner = owners.get(name);
+
+      if (owner === undefined) {
+        owners.set(name, entry.target);
+      } else if (!sameTarget(owner, entry.target)) {
+        disputed.add(name);
+      }
+    }
+  }
+
+  return disputed;
 }
 
 /**

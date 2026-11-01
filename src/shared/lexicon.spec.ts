@@ -1,4 +1,5 @@
 import {
+  ambiguousNames,
   applyEntry,
   canonicalOf,
   checkEntry,
@@ -240,6 +241,47 @@ describe('toDestinationMap', () => {
   it('no muta la semilla', () => {
     toDestinationMap(learned, seed);
     expect(Object.keys(seed)).toEqual(['youtube', 'github']);
+  });
+
+  it('no resuelve un nombre que dos entradas se disputan', () => {
+    // El archivo se edita a mano: «warcraft» puede acabar en dos programas. Elegir
+    // la última entrada sería decidir por el usuario, y eso es una pregunta.
+    const disputed: LexiconEntry[] = [
+      { canonical: 'world of warcraft', target: { kind: 'app', path: 'A' }, aliases: ['warcraft'] },
+      {
+        canonical: 'world of warcraft classic',
+        target: { kind: 'app', path: 'B' },
+        aliases: ['warcraft'],
+      },
+    ];
+
+    const map = toDestinationMap(disputed, seed);
+
+    expect(map['warcraft']).toBeUndefined();
+    // Lo que no se disputa sigue resolviendo.
+    expect(map['world of warcraft']).toEqual({ kind: 'app', path: 'A' });
+  });
+
+  it('dos entradas que apuntan al mismo destino no se disputan nada', () => {
+    const sameTargetEntries: LexiconEntry[] = [
+      { canonical: 'steam', target: { kind: 'app', path: 'A' }, aliases: ['stin'] },
+      { canonical: 'valve', target: { kind: 'app', path: 'A' }, aliases: ['stin'] },
+    ];
+
+    expect(toDestinationMap(sameTargetEntries, seed)['stin']).toEqual({ kind: 'app', path: 'A' });
+  });
+});
+
+describe('ambiguousNames', () => {
+  it('señala solo los nombres con dueños distintos', () => {
+    const entries: LexiconEntry[] = [
+      { canonical: 'steam', target: { kind: 'app', path: 'A' }, aliases: ['stin'] },
+      { canonical: 'valve', target: { kind: 'app', path: 'A' }, aliases: ['stin'] },
+      { canonical: 'discord', target: { kind: 'app', path: 'B' }, aliases: ['warcraft'] },
+      { canonical: 'wow', target: { kind: 'app', path: 'C' }, aliases: ['warcraft'] },
+    ];
+
+    expect([...ambiguousNames(entries)]).toEqual(['warcraft']);
   });
 });
 

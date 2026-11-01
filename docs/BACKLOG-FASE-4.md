@@ -189,6 +189,18 @@ parecido. La contrapartida: cuando el léxico tiene una entrada y lo instalado
 tiene otras dos, la lista crece a tres filas por página; se acepta porque el
 usuario pidió exactamente eso: que decida él, no la heurística.
 
+**D31. Un nombre que dos entradas se disputan no resuelve: se pregunta.**
+El léxico vive en `Documentos\Milo` y está pensado para poder editarlo a mano, así
+que el archivo puede traer «warcraft» en dos programas aunque `applyEntry` nunca lo
+escriba. `toDestinationMap` metía los nombres en un `Record` y ganaba la última
+entrada: una decisión silenciosa tomada por el orden del archivo. Ahora
+`ambiguousNames` señala esos nombres y se quedan fuera del mapa; al no resolver,
+caen en la lista, que ya sabe juntar fuentes (D30). Dos entradas que apuntan al
+mismo destino no se disputan nada y siguen resolviendo. La contrapartida: un
+duplicado deja de funcionar «por accidente» y pasa a preguntar cada vez hasta que
+se arregle en Ajustes; se acepta porque el silencio era peor: abría el programa que
+el usuario no había elegido.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)

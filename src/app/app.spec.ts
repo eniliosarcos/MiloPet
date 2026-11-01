@@ -980,6 +980,36 @@ describe('App', () => {
     });
   });
 
+  it('un alias repetido a mano en dos programas pide la lista', async () => {
+    // El archivo es editable: alguien puede dejar «warcraft» en dos entradas.
+    // Antes ganaba la última en silencio; ahora se pregunta y se abre lo elegido.
+    fake.setLexiconSeed([
+      {
+        canonical: 'world of warcraft',
+        target: { kind: 'app', path: 'A' },
+        aliases: ['warcraft'],
+      },
+      {
+        canonical: 'world of warcraft classic',
+        target: { kind: 'app', path: 'B' },
+        aliases: ['warcraft'],
+      },
+    ]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture, 'abre warcraft');
+
+    expect(stateOf(fixture)).toBe('asking');
+    expect(rowsOf(fixture)).toEqual(['world of warcraft', 'world of warcraft classic']);
+    expect(fake.executed).toHaveLength(0);
+
+    await answerList(fixture, 'el uno');
+
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: 'A' }]);
+  });
+
   it('el clic derecho sobre Milo abre los ajustes', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

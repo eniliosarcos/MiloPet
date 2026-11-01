@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-11-01 — Un alias repetido a mano ya no lo decide el archivo · fix
+
+**Qué:** si dos entradas del léxico reclaman el mismo nombre con destinos distintos, ese nombre deja de resolver y cae en la lista de candidatos; antes `toDestinationMap` se quedaba con la última y abría la que el orden del archivo dijera.
+**Por qué:** el léxico vive en `Documentos\Milo` para poder editarlo a mano, así que un duplicado existe aunque `applyEntry` nunca lo escriba. Tú lo viste al borrar entradas: el archivo manda más de lo que parece.
+**Tocó:** `src/shared/{lexicon.ts,lexicon.spec.ts}`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D31).
+**Aprendido:** la lista de `Orders` tuvo que pasar a recorrer las **entradas** y no el mapa: si el nombre se cae del mapa para no resolver, del mapa tampoco se puede ofrecer. Y dos entradas que apuntan al mismo destino no se disputan nada: tratarlas como conflicto habría preguntado por nada.
+**Commits:** _pendiente_
+
 ### 2026-11-01 — La lista junta léxico e instalado, y un alias no se pisa · fix
 
 **Qué:** cuando el nombre dictado encaja con dos o más programas, la lista los enseña todos aunque unos vengan del léxico y otros del índice; antes, un empate en el léxico se quedaba en «no conozco». Y si el guardado choca con un nombre que ya es de otro programa, Milo abre lo elegido y lo dice: «No lo guardé: «w» ya es de otro programa.»
