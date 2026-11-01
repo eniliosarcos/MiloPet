@@ -108,6 +108,16 @@ describe('toInstalledIndex', () => {
 
     expect(apps).toHaveLength(1);
   });
+
+  it('encuentra un juego cuyo nombre lleva número romano', () => {
+    // Steam escribe «Age of Empires II» y nadie dicta «dos» como «ii»: sin la
+    // equivalencia de números, media biblioteca no se puede pedir por voz.
+    const apps = toInstalledIndex([], [game(813780, 'Age of Empires II: Definitive Edition')]);
+
+    expect(rankInstalled('age of empires 2', apps).map((app) => app.name)).toEqual([
+      'Age of Empires II: Definitive Edition',
+    ]);
+  });
 });
 
 describe('rankInstalled', () => {

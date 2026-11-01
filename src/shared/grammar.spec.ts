@@ -1,5 +1,5 @@
 import type { DestinationMap } from './destinations';
-import { nearestName, normalizePhrase, parseAnswer, parseCommand } from './grammar';
+import { nameScore, nearestName, normalizePhrase, parseAnswer, parseCommand } from './grammar';
 
 /**
  * La gramática se prueba con frases escritas a mano, que es exactamente lo que
@@ -319,5 +319,25 @@ describe('nearestName', () => {
       target: 'warcraft',
       suggestion: 'world of warcraft',
     });
+  });
+});
+
+describe('nameScore y los números', () => {
+  it('trata la cifra, la palabra y el romano como el mismo número', () => {
+    // Steam escribe el romano, el dictado dice la palabra y el STT devuelve la
+    // cifra: las tres son el mismo número y no pueden ser tres nombres distintos.
+    expect(nameScore('aion dos', 'aion 2')).toBe(0);
+    expect(nameScore('aion 2', 'aion dos')).toBe(0);
+    expect(nameScore('age of empires dos', 'age of empires ii')).toBe(0);
+  });
+
+  it('encuentra el nombre completo cuando el dictado dice el número con palabra', () => {
+    expect(nameScore('age of empires dos', 'age of empires ii definitive edition')).toBe(1);
+  });
+
+  it('no toca los nombres que no llevan número', () => {
+    expect(nameScore('counter', 'counter-strike')).toBe(1);
+    expect(nameScore('warcraft', 'world of warcraft')).toBe(2);
+    expect(nameScore('spotify', 'steam')).toBeUndefined();
   });
 });

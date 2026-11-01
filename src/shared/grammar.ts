@@ -75,6 +75,10 @@ const NUMBER_WORDS: Readonly<Record<string, number>> = {
   cuatro: 4,
   cinco: 5,
   seis: 6,
+  siete: 7,
+  ocho: 8,
+  nueve: 9,
+  diez: 10,
 };
 
 /** Artículos que se comen antes del objeto: "abre **la** wikipedia". */
@@ -378,12 +382,63 @@ const CONTAINED_MIN_LENGTH = 3;
  * normalizar dos veces por nombre sería trabajo tirado.
  */
 export function nameScore(target: string, name: string): number | undefined {
-  if (name === target) return 0;
-  if (name.startsWith(target)) return 1;
-  if (containsWords(name, target)) return 2;
+  // Los números se comparan por valor y no por letra: Steam escribe «Age of
+  // Empires II», el dictado dice «age of empires dos» y el STT puede devolver
+  // «age of empires 2». Sin esto, media biblioteca es invisible por voz.
+  const a = canonicalNumbers(target);
+  const b = canonicalNumbers(name);
 
-  const distance = editDistance(target, name, NEAREST_LIMIT);
+  if (b === a) return 0;
+  if (b.startsWith(a)) return 1;
+  if (containsWords(b, a)) return 2;
+
+  const distance = editDistance(a, b, NEAREST_LIMIT);
   return distance > NEAREST_LIMIT ? undefined : 3 + distance;
+}
+
+/** Los números que alguien dice en voz alta y acaban siendo una cifra. */
+/**
+ * Los numerales romanos que aparecen en nombres de juegos.
+ *
+ * Van hasta doce porque es donde llegan las secuelas que la gente dice en voz
+ * alta. Incluye `i`, `v` y `x` sueltos a sabiendas: pueden ser letras en otro
+ * nombre, pero el peor caso es una pregunta de más, que es el criterio de D29.
+ */
+const ROMAN_NUMERALS: Readonly<Record<string, string>> = {
+  i: '1',
+  ii: '2',
+  iii: '3',
+  iv: '4',
+  v: '5',
+  vi: '6',
+  vii: '7',
+  viii: '8',
+  ix: '9',
+  x: '10',
+  xi: '11',
+  xii: '12',
+};
+
+/** El valor numérico de una palabra, si es que es un número. */
+function numberOf(token: string): string | undefined {
+  if (/^\d+$/.test(token)) return String(Number(token));
+
+  const word = NUMBER_WORDS[token] ?? ROMAN_NUMERALS[token];
+  return word === undefined ? undefined : String(word);
+}
+
+/**
+ * Deja los números en cifra para poder comparar textos ya normalizados.
+ *
+ * Solo se usa al calcular parecido: `matchTarget`, que es el camino que ejecuta,
+ * sigue viendo el texto tal cual llegó. Comparar por valor aquí no puede abrir
+ * nada por sí solo, como mucho convierte un «no conozco» en una pregunta.
+ */
+function canonicalNumbers(text: string): string {
+  return text
+    .split(' ')
+    .map((token) => numberOf(token) ?? token)
+    .join(' ');
 }
 
 /**
