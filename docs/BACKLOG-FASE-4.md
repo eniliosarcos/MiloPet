@@ -214,6 +214,23 @@ una entrada de Steam editada a mano con un `appid` inválido se descarta en
 silencio; se acepta porque el silencio aquí es no ofrecer un juego roto, no
 abrir el equivocado.
 
+**D33. El diagnóstico se escribe al lado del léxico, y en desarrollo se guarda todo.**
+Un fallo de Milo hoy deja una sola huella: lo que el usuario recuerde haber dicho.
+Por eso el registro vive en `log-errors.log`, en la misma carpeta que
+`lexicon.json`: es la que el usuario ya eligió y ya sabe abrir, y si mueve el
+léxico a un disco externo el registro lo acompaña —que es justo lo que se quiere
+en una sesión de pruebas—. Una línea JSON por evento: `order` (lo oído, lo que
+decidió el parser, los candidatos, la acción y el resultado), `answer` (qué se
+confirmó y en qué quedó) y `speech` (fallos del proveedor de voz). En desarrollo
+(`MILOPET_DEV=1`) se guarda **todo**, también los aciertos, porque ahí el
+recorrido completo es la evidencia; en la app instalada solo los fallos, porque un
+archivo que crece con cada orden acertada es un archivo que nadie lee. Se rota a
+512 KB dejando un solo `log-errors.old.log`. La contrapartida, y hay que decirla:
+el archivo contiene lo que el usuario dijo en voz alta; es local, no sale de la
+máquina y se anuncia donde se explica el proyecto. El renderer construye la línea
+—es quien sabe qué pasó— y el main la escribe, que es el único con permiso de
+disco.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
@@ -272,6 +289,18 @@ Tres cortes; cada uno se prueba solo y se puede parar entre medias.
 | 6   | `feat(shared)`: `openSteamGame` validado y ejecutado                  | tests de rechazo (appid no entero, cero, negativo); la ventana real: abre un juego     | hecho · `4e02efe`         |
 | 7   | `docs`: fase 4 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                                             | pendiente (falta ventana) |
 
+### Corte 4 — el registro de diagnóstico
+
+| #   | Commit                                                  | Se verifica con                                                                      |
+| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 8   | `feat(diagnostics)`: `log-errors.log` junto al léxico   | tests de formato y de qué se guarda en cada modo; `npm run dev` y `tail` del archivo |
+| 9   | `docs`: D33 en este backlog y el archivo en `RECORRIDO` | `npm run verify` y `npm run history:check`                                           |
+
+**Por qué va antes que seguir probando:** hoy el diagnóstico de una prueba fallida
+lo hicimos a mano —un spec temporal que medía doce formas de decir «AION 2»—. Eso
+no escala: cada prueba nueva vuelve a empezar de cero. Sin registro, la única
+fuente de verdad es lo que el usuario recuerde haber dicho.
+
 ---
 
 ## Cómo se verifica cada corte en la ventana real
@@ -320,6 +349,11 @@ pudo automatizar (un script no pulsa un diálogo nativo).
 está medido contra los archivos de este equipo (3 bibliotecas, 18 manifiestos,
 16 juegos) y los tests cubren el resto, pero **nadie ha dictado el nombre de un
 juego todavía**. Sin esa prueba, el corte 3 está hecho en código, no verificado.
+
+**4. Leer `log-errors.log` después de cada prueba.** Con `npm run dev` el archivo
+está junto al léxico (`Documentos\Milo\log-errors.log`) y guarda también los
+aciertos. Cuando algo «no funcione», la respuesta está ahí antes que en la
+memoria de nadie.
 
 ---
 

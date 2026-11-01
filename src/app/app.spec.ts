@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import type { MiloAction } from '../shared/actions';
+import type { DiagnosticRecord } from '../shared/diagnostics';
 import type { HotkeyRegistration, MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
 import type { InstalledApp } from '../shared/installed';
 import type { LexiconEntry } from '../shared/lexicon';
@@ -50,6 +51,8 @@ function createFakeBridge() {
   let lexicon: LexiconEntry[] = [];
   /** Lo que el léxico tiene al arrancar, para probar dudas entre dos programas. */
   let lexiconSeed: LexiconEntry[] = [];
+  /** Lo que el renderer mandó al archivo de diagnóstico, en orden. */
+  const diagnosed: DiagnosticRecord[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -75,6 +78,10 @@ function createFakeBridge() {
     },
     async getInstalledApps() {
       return installed;
+    },
+    async diagnose(record) {
+      diagnosed.push(record);
+      return true;
     },
     startDrag() {
       drag.push('start');
@@ -155,6 +162,7 @@ function createFakeBridge() {
     bridge,
     drag,
     executed,
+    diagnosed,
     pressHotkey: () => press?.(),
     setStartupHotkey(failure: HotkeyRegistration | null) {
       startupHotkey = failure;
@@ -837,6 +845,32 @@ describe('App', () => {
     expect(fake.executed).toEqual([{ kind: 'openSteamGame', appid: 10 }]);
     // Y se aprende con el appid, así que la próxima vez no pregunta.
     expect(fake.learned).toEqual([{ alias: 'counter', canonical: 'counter strike', appid: 10 }]);
+  });
+
+  it('deja constancia de lo que oyó y de lo que buscó cuando no entiende', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre ayon dos');
+    await flush();
+    fixture.detectChanges();
+
+    // Sin esta línea, el diagnóstico de «no funcionó» depende de que el usuario
+    // recuerde qué dijo a las once de la noche.
+    expect(fake.diagnosed).toHaveLength(1);
+    expect(fake.diagnosed[0]).toMatchObject({
+      event: 'order',
+      outcome: 'failed',
+      heard: 'abre ayon dos',
+      parsed: 'unknown-target',
+      target: 'ayon dos',
+    });
   });
 
   it('deshacer el aprendizaje quita el alias en el mismo momento', async () => {

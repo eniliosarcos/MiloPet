@@ -68,6 +68,11 @@ function createBrowserBridge(): MiloBridge {
       // Milo se comporta como antes, solo con el léxico.
       return [];
     },
+    async diagnose() {
+      // Sin proceso main no hay archivo al que escribir. Se contesta `false`
+      // (no se guardó) en vez de fingir que sí.
+      return false;
+    },
     startDrag() {
       // En un navegador no hay ventana de Electron que mover. El gesto sigue
       // funcionando en la página (captura de puntero incluida), solo que sin

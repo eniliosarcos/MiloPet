@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, type OpenDialogOptions } from 'electron';
 
 import { parseAction } from '../src/shared/actions';
+import type { DiagnosticRecord } from '../src/shared/diagnostics';
 import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import { checkEntry } from '../src/shared/lexicon';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../src/shared/ipc';
 import { discoverInstalledApps } from './app-index';
 import { readConfig, writeConfig } from './config';
+import { recordDiagnostic } from './diagnostics';
 import { executeAction } from './executor';
 import { disposeHotkeys, registerHotkey } from './hotkey';
 import {
@@ -105,6 +107,16 @@ function registerIpc(): void {
   // Lo instalado se lee en cada llamada, sin caché: un índice guardado miente en
   // cuanto el usuario instala o desinstala algo (D20 de la fase 4).
   ipcMain.handle(CHANNELS.installedApps, () => discoverInstalledApps());
+
+  // El diagnóstico se escribe al lado del léxico. Un fallo aquí no puede romper
+  // una orden: se contesta `false` y la vida sigue.
+  ipcMain.handle(CHANNELS.diagnose, async (_event, record: unknown): Promise<boolean> => {
+    try {
+      return await recordDiagnostic(record as DiagnosticRecord);
+    } catch {
+      return false;
+    }
+  });
 
   ipcMain.on(CHANNELS.setInteractive, (_event, interactive: boolean) => {
     const win = getMascotWindow();

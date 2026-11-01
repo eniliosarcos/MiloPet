@@ -1,0 +1,100 @@
+import type { MiloAction } from './actions';
+
+/**
+ * El registro de lo que Milo hizo, para poder diagnosticar sin adivinar.
+ *
+ * Cada orden deja una línea: lo que se transcribió, qué decidió el parser, qué
+ * se ofreció, qué se dijo en la burbuja y qué se ejecutó. Es la fuente de verdad
+ * cuando algo «no funciona» en la ventana real: sin esto, la única evidencia es
+ * lo que el usuario recuerde haber dicho.
+ *
+ * Vive en `shared/` porque lo construye el renderer —que es quien sabe qué pasó—
+ * y lo escribe el main, que es el único con permiso de disco.
+ */
+
+/** De qué tipo es la línea: una orden completa, una respuesta o un fallo de voz. */
+export type DiagnosticEvent = 'order' | 'answer' | 'speech';
+
+/** En qué quedó. `answered` y `spoken` no son fallos: son piezas de la conversación. */
+export type DiagnosticOutcome = 'done' | 'asking' | 'failed' | 'answered' | 'spoken' | 'error';
+
+export interface DiagnosticRecord {
+  /** Cuándo, en ISO, para ordenar el archivo tal como pasó. */
+  readonly at: string;
+  readonly event: DiagnosticEvent;
+  readonly outcome: DiagnosticOutcome;
+  /** La transcripción, tal cual llegó del proveedor. */
+  readonly heard: string;
+  /** Lo que devolvió `parseCommand`: `action`, `unknown-target`… */
+  readonly parsed?: string;
+  /** El objeto que se buscó, si hubo uno. */
+  readonly target?: string;
+  /** La pista que dio la gramática, si la hubo. */
+  readonly suggestion?: string;
+  /** Los nombres de la lista, en el orden en que se ofrecieron. */
+  readonly candidates?: readonly string[];
+  /** Lo que contestó el usuario, ya transcrito. */
+  readonly said?: string;
+  /** Lo que se leyó en la burbuja. */
+  readonly message?: string;
+  /** La acción que se ejecutó, si se ejecutó alguna. */
+  readonly action?: string;
+  /** El código del fallo, tal cual. */
+  readonly failure?: string;
+}
+
+/**
+ * Tope de una línea.
+ *
+ * Un dictado no produce kilómetros de texto; si aparece, no es evidencia, es
+ * basura que hace ilegible el archivo. Se recorta en vez de perder la línea.
+ */
+const MAX_TEXT = 400;
+
+/** La acción como texto corto: lo que hace falta para saber qué se abrió. */
+export function describeAction(action: MiloAction): string {
+  switch (action.kind) {
+    case 'openUrl':
+      return `openUrl ${action.url}`;
+    case 'openApp':
+      return `openApp ${action.path}`;
+    case 'openSteamGame':
+      return `openSteamGame ${action.appid}`;
+    case 'moveMilo':
+      return `moveMilo ${action.screen}`;
+  }
+}
+
+/** Recorta un texto largo dejando ver que se recortó. */
+function clip(text: string): string {
+  return text.length <= MAX_TEXT ? text : `${text.slice(0, MAX_TEXT)}…`;
+}
+
+/**
+ * Una línea del archivo: JSON de un objeto, sin saltos dentro.
+ *
+ * JSON y no texto libre porque el que lee esto puede ser Milo o una persona: el
+ * formato sobrevive a los dos, y un mensaje con comillas no rompe nada.
+ */
+export function diagnosticLine(record: DiagnosticRecord): string {
+  return JSON.stringify({
+    ...record,
+    heard: clip(record.heard),
+    message: record.message === undefined ? undefined : clip(record.message),
+    said: record.said === undefined ? undefined : clip(record.said),
+  });
+}
+
+/**
+ * ¿Esta línea se guarda, con el modo en que corre Milo?
+ *
+ * En desarrollo se guarda todo: es una sesión de pruebas y lo que interesa es el
+ * recorrido completo, también cuando acertó. En la app instalada solo se guardan
+ * los fallos, porque un archivo que crece con cada orden acertada se vuelve un
+ * registro que nadie lee.
+ */
+export function shouldPersist(record: DiagnosticRecord, dev: boolean): boolean {
+  if (dev) return true;
+
+  return record.outcome === 'failed' || record.outcome === 'error';
+}

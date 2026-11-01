@@ -224,6 +224,7 @@ export class Interaction {
 
     if (!result.ok) {
       this.busy = false;
+      this.diagnoseSpeech(result.failure, bubbleMessage(result.failure));
       this.fail(bubbleMessage(result.failure));
       return;
     }
@@ -311,6 +312,7 @@ export class Interaction {
         // El fallo del proveedor no es una respuesta: se cuenta, porque callarse
         // con el micro abierto parece que Milo se rompió (D15).
         this.endQuestion();
+        this.diagnoseSpeech(result.failure, bubbleMessage(result.failure));
         this.fail(bubbleMessage(result.failure));
         return;
       }
@@ -397,6 +399,7 @@ export class Interaction {
 
       if (!result.ok) {
         this.endQuestion();
+        this.diagnoseSpeech(result.failure, bubbleMessage(result.failure));
         this.fail(bubbleMessage(result.failure));
         return;
       }
@@ -561,6 +564,25 @@ export class Interaction {
 
     this.cancelFade();
     this.startFade();
+  }
+
+  /**
+   * Deja constancia de un fallo de voz.
+   *
+   * Una burbuja que se apaga en silencio no deja rastro: sin esta línea, «no me
+   * oyó» y «se rompió» son indistinguibles cuando lo revisas al día siguiente.
+   */
+  private diagnoseSpeech(failure: string, message: string): void {
+    void this.milo
+      .diagnose({
+        at: new Date().toISOString(),
+        event: 'speech',
+        outcome: 'error',
+        heard: '',
+        failure,
+        message,
+      })
+      .catch(() => undefined);
   }
 
   /** Muestra un error y vuelve a `idle` solo. */

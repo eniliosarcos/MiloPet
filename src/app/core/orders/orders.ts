@@ -1,6 +1,8 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import type { MiloAction } from '../../../shared/actions';
+import type { DiagnosticRecord } from '../../../shared/diagnostics';
+import { describeAction } from '../../../shared/diagnostics';
 import {
   SEED_DESTINATIONS,
   type Destination,
@@ -160,6 +162,16 @@ function destinationKey(action: MiloAction): string {
 /** Lo que no llegó a ser una acción. */
 type Miss = Exclude<ParsedCommand, { kind: 'action' }>;
 
+/** Lo que se va anotando por el camino, para poder reconstruir la orden. */
+interface Detail {
+  parsed?: string;
+  target?: string;
+  suggestion?: string;
+  candidates?: readonly string[];
+  action?: string;
+  failure?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class Orders {
   private readonly milo = inject(MILO);
@@ -200,8 +212,25 @@ export class Orders {
 
   /** Interpreta la frase, ejecuta lo que entendió y devuelve qué decir. */
   async run(heard: string): Promise<OrderReport> {
+    const detail: Detail = {};
+    const report = await this.decide(heard, detail);
+
+    await this.diagnose({
+      event: 'order',
+      heard,
+      outcome: report.state,
+      ...detail,
+      message: report.message,
+    });
+
+    return report;
+  }
+
+  /** El camino de siempre, anotando por dónde pasó para el diagnóstico. */
+  private async decide(heard: string, detail: Detail): Promise<OrderReport> {
     const destinations = this.destinations();
     const parsed = parseCommand(heard, destinations);
+    detail.parsed = parsed.kind;
 
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
@@ -210,6 +239,8 @@ export class Orders {
       const target = parsed.kind === 'unknown-target' ? parsed.target : undefined;
       const suggestion = parsed.kind === 'unknown-target' ? parsed.suggestion : undefined;
       const destination = suggestion === undefined ? undefined : destinations[suggestion];
+      detail.target = target;
+      detail.suggestion = suggestion;
 
       if (destination && target !== undefined) {
         // Se pregunta con el nombre canónico, nunca con el alias: si ya existe
@@ -234,6 +265,7 @@ export class Orders {
       // respuesta: se juntan las dos fuentes y se pregunta con la lista (D25c).
       if (target !== undefined) {
         const candidates = await this.candidatesFor(target);
+        detail.candidates = candidates.map((candidate) => candidate.option.label);
 
         // Una sola pista es una pregunta; varias son una lista (D22). Elegir por
         // el usuario cuando hay tres «World of Warcraft» sería adivinar.
@@ -254,7 +286,7 @@ export class Orders {
       return { message: describeMiss(parsed, heard), state: 'failed' };
     }
 
-    return this.act(parsed.action);
+    return this.act(parsed.action, detail);
   }
 
   /**
@@ -396,13 +428,22 @@ export class Orders {
    */
   async confirm(decision: Option): Promise<OrderReport> {
     const { action } = decision;
+    const detail: Detail = { action: describeAction(action) };
 
     const outcome =
       decision.learn && action.kind !== 'moveMilo'
         ? await this.learn(decision.learn, decision.learn.target)
         : {};
 
-    const report = await this.act(action);
+    const report = await this.act(action, detail);
+
+    await this.diagnose({
+      event: 'answer',
+      heard: decision.learn?.alias ?? decision.label,
+      outcome: report.state,
+      ...detail,
+      message: report.message,
+    });
 
     if (outcome.conflict && decision.learn) {
       return {
@@ -445,12 +486,30 @@ export class Orders {
     return result.failure === 'conflict' ? { conflict: true } : {};
   }
 
-  private async act(action: MiloAction): Promise<OrderReport> {
+  private async act(action: MiloAction, detail: Detail = {}): Promise<OrderReport> {
+    detail.action = describeAction(action);
+
     const result = await this.milo.execute(action);
+    if (!result.ok) detail.failure = result.failure;
 
     return result.ok
       ? { message: describeDone(action, result), state: 'done' }
       : { message: describeFailure(result), state: 'failed' };
+  }
+
+  /**
+   * Deja constancia de una orden en el archivo de diagnóstico.
+   *
+   * Nunca lanza y nunca espera de más: el diagnóstico es una ayuda, y una orden
+   * no puede fallar porque el registro falle.
+   */
+  private async diagnose(record: Omit<DiagnosticRecord, 'at'>): Promise<void> {
+    try {
+      await this.milo.diagnose({ ...record, at: new Date().toISOString() });
+    } catch {
+      // Silencio a propósito: si no se puede escribir el log, el usuario no
+      // tiene por qué enterarse a mitad de una orden.
+    }
   }
 }
 

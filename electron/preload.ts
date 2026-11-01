@@ -45,6 +45,7 @@ const CH = {
   dragEnd: 'milo:drag-end',
   state: 'milo:state',
   execute: 'milo:execute',
+  diagnose: 'milo:diagnose',
   transcribe: 'milo:transcribe',
   getSttStatus: 'milo:stt-status',
   setSttKey: 'milo:set-stt-key',
@@ -89,6 +90,8 @@ const bridge: MiloBridge = {
   getStartupHotkey: () => ipcRenderer.invoke(CH.hotkeyStatus) as Promise<HotkeyRegistration | null>,
 
   getInstalledApps: () => ipcRenderer.invoke(CH.installedApps) as Promise<InstalledApp[]>,
+
+  diagnose: (record) => ipcRenderer.invoke(CH.diagnose, record) as Promise<boolean>,
 
   startDrag: () => ipcRenderer.send(CH.dragStart),
   moveDrag: () => ipcRenderer.send(CH.dragMove),

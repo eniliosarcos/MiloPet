@@ -7,6 +7,7 @@
  */
 
 import type { MiloAction } from './actions';
+import type { DiagnosticRecord } from './diagnostics';
 import type { InstalledApp } from './installed';
 import type {
   LearnReceipt,
@@ -42,6 +43,8 @@ export const CHANNELS = {
   state: 'milo:state',
   /** renderer -> main: ejecuta una acción del catálogo (respuesta asíncrona). */
   execute: 'milo:execute',
+  /** renderer -> main: deja constancia de lo que pasó, para el archivo de diagnóstico. */
+  diagnose: 'milo:diagnose',
   /** renderer -> main: transcribe el audio de una frase (respuesta asíncrona). */
   transcribe: 'milo:transcribe',
   /** renderer -> main: ¿hay clave de voz guardada? */
@@ -274,6 +277,16 @@ export interface MiloBridge {
    * pueda decir por qué.
    */
   execute(action: MiloAction): Promise<ActionResult>;
+
+  /**
+   * Deja constancia de una orden en el archivo de diagnóstico.
+   *
+   * El renderer es quien sabe qué se oyó, qué se entendió y qué se contestó; el
+   * main es el único que puede escribir al lado del léxico. Devuelve `false` si
+   * el registro se ignoró a propósito (un acierto en la app instalada), no si
+   * falló el disco: el diagnóstico nunca debe romper una orden.
+   */
+  diagnose(record: DiagnosticRecord): Promise<boolean>;
 
   /**
    * Transcribe el audio de una frase.
