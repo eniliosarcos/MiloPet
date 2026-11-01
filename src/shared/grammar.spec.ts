@@ -67,6 +67,14 @@ describe('parseAnswer', () => {
     // Un número fuera de las filas visibles lo descarta quien pregunta, no esto.
     expect(parseAnswer('doce')).toBeNull();
   });
+
+  it('entiende la respuesta aunque la puntuación vaya pegada', () => {
+    // Medido: «No. Cierra, no.» llegaba como `no. cierra no`, y `no.` no es `no`,
+    // así que Milo seguía preguntando después de que le dijeran que no.
+    expect(parseAnswer('No. Cierra, no.')).toEqual({ kind: 'no' });
+    expect(parseAnswer('Sí, ábrelo.')).toEqual({ kind: 'yes' });
+    expect(parseAnswer('¡Cancela!')).toEqual({ kind: 'cancel' });
+  });
 });
 
 describe('parseCommand', () => {

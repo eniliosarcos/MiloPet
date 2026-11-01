@@ -182,7 +182,14 @@ const PICK_WORDS: Readonly<Record<string, number>> = {
  * no haber respondido, y quien llama decide si repite la pregunta o se calla.
  */
 export function parseAnswer(heard: string): Answer | null {
-  const tokens = normalizePhrase(heard).split(' ').filter(Boolean);
+  // La puntuación puede quedar pegada a la palabra: «No. Cierra, no.» normaliza a
+  // `no. cierra no`, y `no.` no es `no`. Se limpia por token, porque
+  // `normalizePhrase` solo quita la puntuación del final de la frase.
+  const tokens = normalizePhrase(heard)
+    .split(' ')
+    .map((token) => token.replace(/[^a-z0-9]/g, ''))
+    .filter(Boolean);
+
   const [first] = tokens;
 
   if (first === undefined) return null;
