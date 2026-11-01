@@ -23,6 +23,15 @@ interface Note {
 type DraftKind = 'url' | 'app';
 
 /**
+ * Las categorías de ajustes.
+ *
+ * Son tres porque el contenido son tres: la clave, el léxico y dónde vive. La
+ * ubicación estaba dentro del léxico y se comía la mitad de la pantalla antes de
+ * llegar a la lista.
+ */
+type Tab = 'voz' | 'lexico' | 'lugar';
+
+/**
  * La pantalla de ajustes.
  *
  * Es la primera superficie de configuración del proyecto y existe por una razón
@@ -50,6 +59,21 @@ export class Settings {
   protected readonly draft = signal('');
   protected readonly saving = signal(false);
   protected readonly feedback = signal<Note | null>(null);
+
+  /**
+   * La categoría visible.
+   *
+   * Antes todo iba en una columna y, con el léxico crecido, el alta quedaba por
+   * debajo del pliegue. Cada categoría es corta y se llega sin scroll.
+   */
+  protected readonly tab = signal<Tab>('voz');
+  /**
+   * Qué programa espera la segunda pulsación de «Quitar».
+   *
+   * Borrar un programa se lleva sus alias, y ahora conviven en la misma fila: un
+   * clic de más no puede costar el nombre bueno y las variantes a la vez.
+   */
+  protected readonly confirming = signal<string | null>(null);
 
   /** Lo aprendido en este equipo, tal como lo tiene el proceso main. */
   protected readonly entries = signal<readonly LexiconEntry[]>([]);
@@ -222,6 +246,30 @@ export class Settings {
       tone: 'ok',
       text: `Guardado como «${normalizeAlias(alias)}». Milo ya lo entiende.`,
     });
+  }
+
+  /** Cambia de categoría. Cerrar la confirmación es parte del cambio. */
+  protected selectTab(tab: Tab): void {
+    this.tab.set(tab);
+    this.confirming.set(null);
+  }
+
+  /**
+   * Borra un programa entero, y por eso pide dos pulsaciones.
+   *
+   * La fila ahora tiene el «Quitar» del programa y las «×» de cada alias: un
+   * clic de más no puede llevarse el nombre bueno y sus variantes juntos.
+   */
+  protected askRemoveProgram(canonical: string): void {
+    if (this.editing()) return;
+
+    if (this.confirming() !== canonical) {
+      this.confirming.set(canonical);
+      return;
+    }
+
+    this.confirming.set(null);
+    void this.remove(canonical);
   }
 
   protected async remove(alias: string): Promise<void> {

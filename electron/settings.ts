@@ -1,4 +1,4 @@
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow, screen, shell } from 'electron';
 import * as path from 'node:path';
 
 import { DEV_SERVER_URL, RENDERER_INDEX } from './window';
@@ -15,9 +15,22 @@ import { DEV_SERVER_URL, RENDERER_INDEX } from './window';
  * se va a escribir en ella, al contrario que la mascota.
  */
 
-// La altura la manda el léxico: con la clave y los destinos, 580 dejaban el
-// botón de añadir por debajo del pliegue en una ventana que no se redimensiona.
-const SETTINGS_SIZE = { width: 480, height: 720 };
+/**
+ * Tamaño proporcional a la pantalla.
+ *
+ * Antes era 480 × 720 fijo, y con el léxico crecido el contenido quedaba debajo
+ * del pliegue en una ventana que ni se podía estirar. Se toma una fracción del
+ * área útil, con mínimos para que quepa una fila cómoda y un máximo para que no
+ * se coma la pantalla en un monitor grande.
+ */
+function settingsSize(): { width: number; height: number } {
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+
+  return {
+    width: Math.min(Math.max(Math.round(width * 0.55), 520), 760),
+    height: Math.min(Math.max(Math.round(height * 0.85), 620), 980),
+  };
+}
 
 let settingsWindow: BrowserWindow | null = null;
 
@@ -34,12 +47,14 @@ export function openSettingsWindow(): void {
   }
 
   const win = new BrowserWindow({
-    ...SETTINGS_SIZE,
+    ...settingsSize(),
     title: 'Milo · Ajustes',
     // Fondo opaco: aquí no hay personaje ni transparencia, hay texto.
     backgroundColor: '#0b0f14',
-    resizable: false,
-    maximizable: false,
+    resizable: true,
+    minWidth: 480,
+    minHeight: 560,
+    maximizable: true,
     fullscreenable: false,
     autoHideMenuBar: true,
     show: false,

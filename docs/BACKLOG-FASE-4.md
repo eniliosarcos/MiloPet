@@ -203,6 +203,7 @@ Tres cortes; cada uno se prueba solo y se puede parar entre medias.
 | 1b.1 | `feat(lexicon)`: formato v2 (`canonical` + `aliases`) y migración de v1     | tests puros: `parseStored`, `applyEntry`, `undoLearn`, `removeName` | hecho  |
 | 1b.2 | `feat(lexicon)`: aprendizaje con alias, pregunta por el canónico y deshacer | la ventana real: alta con canónico y deshacer (3 → 2 entradas)      | hecho  |
 | 1b.3 | `feat(settings)`: una fila por programa, alias borrables uno a uno          | tests de ajustes: lista agrupada y borrado de un alias              | hecho  |
+| 1b.4 | `feat(settings)`: categorías, ventana proporcional y fila rediseñada        | captura real de las tres pestañas; test de la pestaña activa        | hecho  |
 
 ### Corte 2 — elegir entre varios
 

@@ -249,6 +249,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lexico');
 
     // Sin la lista de fábrica, no hay forma de saber que «youtube» ya funciona y
     // se acaba añadiendo un alias redundante.
@@ -271,6 +272,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lexico');
 
     type('Mi Banco', '#lexicon-alias', fixture);
     type('https://bancolombia.com', '#lexicon-destination', fixture);
@@ -310,6 +312,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lexico');
 
     fake.picked = 'C:\\Apps\\Spotify.exe';
 
@@ -352,6 +355,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lexico');
 
     fake.reject = 'url';
 
@@ -384,8 +388,16 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lexico');
 
-    (fixture.nativeElement.querySelector('.settings__remove') as HTMLButtonElement).click();
+    // Borrar un programa se lleva sus alias, así que pide dos pulsaciones.
+    const remove = fixture.nativeElement.querySelector('.settings__remove') as HTMLButtonElement;
+    remove.click();
+    fixture.detectChanges();
+    expect(remove.textContent?.trim()).toBe('¿Seguro?');
+    expect(fake.bridge.removeLexiconEntry).not.toHaveBeenCalled();
+
+    remove.click();
     await flush();
     fixture.detectChanges();
 
@@ -404,6 +416,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lexico');
 
     type('mi banco', '#lexicon-alias', fixture);
     type('https://bancolombia.com', '#lexicon-destination', fixture);
@@ -432,6 +445,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lugar');
 
     // La ruta entera, no solo la carpeta: es lo que el usuario tiene que poder
     // reconocer si la cambió, y lo que abre si quiere mirar el archivo.
@@ -451,6 +465,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lugar');
 
     const warning = fixture.nativeElement.querySelector(
       '.settings__location .settings__note[data-tone="error"]',
@@ -470,6 +485,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lugar');
 
     const change = fixture.nativeElement.querySelector(
       '.settings__location .settings__quiet',
@@ -500,6 +516,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lugar');
 
     (
       fixture.nativeElement.querySelector(
@@ -529,6 +546,7 @@ describe('Settings', () => {
     const fixture = TestBed.createComponent(Settings);
     await flush();
     fixture.detectChanges();
+    openTab(fixture, 'lexico');
 
     // Dos renderers y un solo archivo (D12): sin el aviso, esta ventana seguiría
     // enseñando la lista vieja hasta reiniciar.
@@ -545,7 +563,41 @@ describe('Settings', () => {
       fixture.nativeElement.querySelector('.settings__list--learned .settings__item').textContent,
     ).toContain('mi banco');
   });
+
+  it('cada categoría enseña lo suyo y nada más', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    // La clave es lo primero que se pide, así que es la categoría inicial.
+    expect(fixture.nativeElement.querySelector('#stt-key')).not.toBeNull();
+
+    openTab(fixture, 'lexico');
+    expect(fixture.nativeElement.querySelector('#lexicon-alias')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#stt-key')).toBeNull();
+
+    openTab(fixture, 'lugar');
+    expect(fixture.nativeElement.textContent).toContain('Dónde guarda lo que aprende');
+    expect(fixture.nativeElement.querySelector('#lexicon-alias')).toBeNull();
+  });
 });
+
+/** Abre una categoría de ajustes como lo haría una persona. */
+function openTab(fixture: ComponentFixture<Settings>, tab: 'voz' | 'lexico' | 'lugar'): void {
+  const order = { voz: 0, lexico: 1, lugar: 2 };
+  const buttons = fixture.nativeElement.querySelectorAll(
+    '.settings__tab',
+  ) as NodeListOf<HTMLButtonElement>;
+
+  buttons[order[tab]].click();
+  fixture.detectChanges();
+}
 
 /** Escribe en un campo como lo haría una persona: valor y evento `input`. */
 function type(value: string, selector: string, fixture: ComponentFixture<Settings>): void {

@@ -149,9 +149,10 @@
 }
 
 .settings__item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px 10px;
   padding: 7px 10px;
   border: 1px solid #1e293b;
   border-radius: 8px;
@@ -159,14 +160,49 @@
   font-size: 13px;
 }
 
+// Nombre y destino comparten la primera línea; las etiquetas de alias, la
+// segunda. Sin eso, el «Quitar» del programa quedaba entre las variantes y no se
+// sabía qué borraba.
+.settings__item-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
 .settings__item-alias {
   font-weight: 600;
+  color: #e2e8f0;
+}
+
+// Las categorías: cortas, siempre visibles y sin scroll para llegar a ellas.
+.settings__tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 18px 14px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.settings__tab {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.settings__tab--on {
+  border-bottom-color: #38bdf8;
   color: #e2e8f0;
 }
 
 // Los alias de una entrada, en fila y discretos: son variantes, no programas.
 .settings__aliases {
   display: flex;
+  grid-column: 1 / -1;
   flex-wrap: wrap;
   gap: 4px;
   margin: 0;
