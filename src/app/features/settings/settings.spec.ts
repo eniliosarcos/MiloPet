@@ -419,6 +419,11 @@ describe('Settings', () => {
         target: { kind: 'app', path: 'C:\\Steam\\Steam.exe' },
         aliases: [],
       },
+      {
+        canonical: 'mi banco',
+        target: { kind: 'url', url: 'https://bancolombia.com' },
+        aliases: [],
+      },
     ];
     TestBed.configureTestingModule({
       imports: [Settings],
@@ -430,11 +435,18 @@ describe('Settings', () => {
     fixture.detectChanges();
     openTab(fixture, 'lexico');
 
-    const [battle, steam] = fixture.nativeElement.querySelectorAll('.settings__item');
+    const [battle, steam, bank] = fixture.nativeElement.querySelectorAll('.settings__item');
 
     // Contraída: el conteo es la única pista de que hay variantes guardadas.
     expect(battle.querySelector('.settings__item-count').textContent.trim()).toBe('2 alias');
     expect(steam.querySelector('.settings__item-count').textContent.trim()).toBe('sin alias');
+
+    // El destino no se repite cuando dice lo mismo que el nombre: «battle.net» y
+    // «Battle.net» son la misma palabra, y repetirla era ruido. Cuando sí añade
+    // algo —un alias y su dominio— se sigue viendo.
+    expect(battle.querySelector('.settings__item-target')).toBeNull();
+    expect(steam.querySelector('.settings__item-target')).toBeNull();
+    expect(bank.querySelector('.settings__item-target').textContent.trim()).toBe('bancolombia.com');
     expect(fixture.nativeElement.querySelector('.settings__aliases')).toBeNull();
 
     // Sin alias no hay nada que desplegar, así que la fila no es un botón vivo.

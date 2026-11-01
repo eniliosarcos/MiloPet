@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import type { Destination } from '../../../shared/destinations';
 import { SEED_DESTINATIONS } from '../../../shared/destinations';
 import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
-import { normalizeAlias } from '../../../shared/grammar';
+import { normalizeAlias, normalizePhrase } from '../../../shared/grammar';
 import type {
   LexiconEditFailure,
   LexiconLocation,
@@ -320,6 +320,19 @@ export class Settings {
 
     this.entries.set(result.entries);
     this.lexiconNote.set({ tone: 'ok', text: `«${alias}» ya no está en la lista.` });
+  }
+
+  /**
+   * El destino, solo si dice algo distinto del nombre.
+   *
+   * «spotify» con «Spotify» al lado es la misma palabra dos veces; en cambio
+   * «mi banco» con «bancolombia.com» sí informa. Cuando no aporta, el destino
+   * queda en el `title` de la fila.
+   */
+  protected targetLabel(entry: LexiconEntry): string | null {
+    const description = this.describe(entry.target);
+
+    return normalizePhrase(description) === entry.canonical ? null : description;
   }
 
   /** Cómo se lee un destino en la lista: el dominio, o el nombre del programa. */

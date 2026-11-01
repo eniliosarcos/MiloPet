@@ -150,10 +150,13 @@
                   type="button"
                   [disabled]="entry.aliases.length === 0"
                   [attr.aria-expanded]="isExpanded(entry.canonical)"
+                  [attr.title]="describe(entry.target)"
                   (click)="toggleEntry(entry.canonical)"
                 >
                   <span class="settings__item-alias">{{ entry.canonical }}</span>
-                  <span class="settings__item-target">{{ describe(entry.target) }}</span>
+                  @if (targetLabel(entry); as label) {
+                    <span class="settings__item-target">{{ label }}</span>
+                  }
                   <span class="settings__item-count">{{ aliasesLabel(entry) }}</span>
                   @if (entry.aliases.length > 0) {
                     <span class="settings__item-chevron" aria-hidden="true">
