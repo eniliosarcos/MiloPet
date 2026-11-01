@@ -49,8 +49,12 @@ archivos. Las entradas anteriores a 2026-10-29 se conservan como están.
 El detalle va en el commit. Si no cabe en 18 líneas, no es historial: es
 documentación, y va a `docs/`.
 
-Al pasar 350 líneas, mueve las entradas más antiguas a `docs/historial/<año>.md`
+Al pasar 350 líneas, mueve las entradas más antiguas a `docs/archivo/<año>.md`
 y deja el enlace en la cabecera. `npm run history:check` lo verifica en CI.
+
+Una fase cerrada no se borra: su backlog se mueve a `docs/archivo/`. En `docs/`
+solo vive el backlog de la fase actual, y `HISTORIAL.md` (raíz) es lo vivo
+mientras `docs/archivo/` es lo congelado.
 
 ## Antes de decir "listo"
 
@@ -71,10 +75,11 @@ ventana se vea: `baseHref` y CSP solo fallan bajo `file://`.
 
 ## Dónde va cada cosa
 
-| Necesito                      | Documento                                                                |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| Entender el código en orden   | `docs/RECORRIDO-DEL-CODIGO.md`                                           |
-| Mapa de archivos y decisiones | `docs/ARQUITECTURA.md`                                                   |
-| Qué cambió y por qué          | `HISTORIAL.md`                                                           |
-| Qué falta y qué se decidió    | `docs/BACKLOG-FASE-3.md` (cerrada) y `docs/BACKLOG-FASE-4.md` (en curso) |
-| Cómo se trabaja en este repo  | este archivo                                                             |
+| Necesito                      | Documento                           |
+| ----------------------------- | ----------------------------------- |
+| Entender el código en orden   | `docs/RECORRIDO-DEL-CODIGO.md`      |
+| Mapa de archivos y decisiones | `docs/ARQUITECTURA.md`              |
+| Qué cambió y por qué          | `HISTORIAL.md`                      |
+| Qué falta y qué se decidió    | `docs/BACKLOG-FASE-4.md` (en curso) |
+| Lo congelado: fases cerradas  | `docs/archivo/`                     |
+| Cómo se trabaja en este repo  | este archivo                        |

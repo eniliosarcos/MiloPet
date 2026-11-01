@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 const FILE = 'HISTORIAL.md';
 const MAX_ENTRY_LINES = 18;
 const MAX_TOTAL_LINES = 350;
-const ARCHIVE_DIR = 'docs/historial';
+const ARCHIVE_DIR = 'docs/archivo';
 
 const lines = readFileSync(FILE, 'utf8').split(/\r?\n/);
 const entries = lines.flatMap((line, index) => (line.startsWith('### ') ? [index] : []));

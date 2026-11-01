@@ -148,7 +148,7 @@ src/app/core/      bucle de interacción, órdenes, audio (VAD + captura), token
 src/app/features/  mascota (SVG), burbuja de texto y pantalla de ajustes
 .opencode/skills/  skills del repo: milo-ipc y milo-verify
 scripts/           comprobaciones de CI (historial)
-docs/              arquitectura, recorrido del código y backlogs de fase
+docs/              arquitectura, recorrido del código, backlog de la fase actual y archivo
 ```
 
 ## Convenciones

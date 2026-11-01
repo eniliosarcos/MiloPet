@@ -1,5 +1,9 @@
 # Backlog de la fase 3 — órdenes, léxico y confirmación
 
+> **Archivado.** La fase 3 se cerró y este documento ya no se actualiza: se
+> conserva porque las decisiones D1–D16 no viven en ningún otro sitio. El backlog
+> vivo es `docs/BACKLOG-FASE-4.md`.
+
 Documento de trabajo, no de historia. Recoge lo que se decidió, lo que se
 descubrió y lo que falta, para que el plan no viva solo en una conversación.
 
