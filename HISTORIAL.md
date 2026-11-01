@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-01 — La documentación se separa por ciclo de vida · docs
+
+**Qué:** `docs/historial/` pasa a `docs/archivo/`, `BACKLOG-FASE-3.md` se archiva con su fase cerrada y `HISTORIAL.md` baja de 345 a 150 líneas moviendo 19 entradas a `docs/archivo/2026.md`.
+**Por qué:** la misma palabra nombraba lo vivo y lo congelado, y `docs/` mezclaba documentos que se reescriben con documentos que no se tocan: abrir la carpeta obligaba a preguntar «¿esto sigue vivo?».
+**Tocó:** `HISTORIAL.md`, `docs/archivo/{2026.md,BACKLOG-FASE-3.md}`, `scripts/check-history.mjs`, `AGENTS.md`, `README.md`.
+**Aprendido:** el backlog cerrado no se borra: D1–D16 solo viven ahí, y `ARQUITECTURA` guarda las once decisiones técnicas, no las de producto. Y la memoria de ayer daba por roto el encoding de `2026.md`; medido en bytes era UTF-8 limpio — lo que se veía roto era PowerShell leyendo UTF-8 como ANSI.
+**Commits:** `0b03f84`
+
 ### 2026-11-01 — El flujo de Milo, dibujado y con la precedencia escrita · docs
 
 **Qué:** `docs/ARQUITECTURA.md` cambia el diagrama ASCII por un Mermaid del recorrido completo —atajo, micrófono, gramática, léxico, índice, lista, confirmación y ejecución— y añade la tabla de precedencia que antes solo existía en la cabeza: exacto, recorte, una edición, prefijo, contención, distancia, y el nombre disputado que no resuelve.
