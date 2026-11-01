@@ -138,21 +138,40 @@
       @if (entries().length > 0) {
         <ul class="settings__list settings__list--learned">
           @for (entry of entries(); track entry.canonical) {
-            <li class="settings__item">
+            <li class="settings__item" [class.settings__item--open]="isExpanded(entry.canonical)">
               <div class="settings__item-main">
-                <span class="settings__item-alias">{{ entry.canonical }}</span>
-                <span class="settings__item-target">{{ describe(entry.target) }}</span>
+                <!--
+                  La fila entera despliega: es lo que se espera al pulsar una
+                  lista. Con los alias dentro, el «Quitar» del programa y el de
+                  cada variante se confundían en la misma línea.
+                -->
+                <button
+                  class="settings__item-toggle"
+                  type="button"
+                  [disabled]="entry.aliases.length === 0"
+                  [attr.aria-expanded]="isExpanded(entry.canonical)"
+                  (click)="toggleEntry(entry.canonical)"
+                >
+                  <span class="settings__item-alias">{{ entry.canonical }}</span>
+                  <span class="settings__item-target">{{ describe(entry.target) }}</span>
+                  <span class="settings__item-count">{{ aliasesLabel(entry) }}</span>
+                  @if (entry.aliases.length > 0) {
+                    <span class="settings__item-chevron" aria-hidden="true">
+                      {{ isExpanded(entry.canonical) ? '▾' : '▸' }}
+                    </span>
+                  }
+                </button>
+                <button
+                  class="settings__remove"
+                  type="button"
+                  [disabled]="editing()"
+                  [attr.aria-label]="'Quitar ' + entry.canonical"
+                  (click)="askRemoveProgram(entry.canonical)"
+                >
+                  {{ confirming() === entry.canonical ? '¿Seguro?' : 'Quitar' }}
+                </button>
               </div>
-              <button
-                class="settings__remove"
-                type="button"
-                [disabled]="editing()"
-                [attr.aria-label]="'Quitar ' + entry.canonical"
-                (click)="askRemoveProgram(entry.canonical)"
-              >
-                {{ confirming() === entry.canonical ? '¿Seguro?' : 'Quitar' }}
-              </button>
-              @if (entry.aliases.length > 0) {
+              @if (entry.aliases.length > 0 && isExpanded(entry.canonical)) {
                 <!--
                 Los alias son las formas en que lo dices tú (o el STT). Cada uno
                 se puede quitar solo: borrar la variante no borra el programa.

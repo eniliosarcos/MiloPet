@@ -406,6 +406,48 @@ describe('Settings', () => {
     expect(fixture.nativeElement.querySelector('.settings__list--learned')).toBeNull();
   });
 
+  it('cuenta los alias en la fila y los despliega al pulsarla', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    fake.entries = [
+      {
+        canonical: 'battle.net',
+        target: { kind: 'app', path: 'C:\\Battle.net\\Battle.net.exe' },
+        aliases: ['batlenet', 'battleunet'],
+      },
+      {
+        canonical: 'steam',
+        target: { kind: 'app', path: 'C:\\Steam\\Steam.exe' },
+        aliases: [],
+      },
+    ];
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+    openTab(fixture, 'lexico');
+
+    const [battle, steam] = fixture.nativeElement.querySelectorAll('.settings__item');
+
+    // Contraída: el conteo es la única pista de que hay variantes guardadas.
+    expect(battle.querySelector('.settings__item-count').textContent.trim()).toBe('2 alias');
+    expect(steam.querySelector('.settings__item-count').textContent.trim()).toBe('sin alias');
+    expect(fixture.nativeElement.querySelector('.settings__aliases')).toBeNull();
+
+    // Sin alias no hay nada que desplegar, así que la fila no es un botón vivo.
+    expect((steam.querySelector('.settings__item-toggle') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+
+    (battle.querySelector('.settings__item-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.settings__alias')).toHaveLength(2);
+  });
+
   it('guarda con Enter, que es lo que hace una persona al acabar de escribir', async () => {
     const fake = createBridge({ configured: false, provider: null });
     TestBed.configureTestingModule({

@@ -68,6 +68,11 @@ export class Settings {
    */
   protected readonly tab = signal<Tab>('voz');
   /**
+   * Qué programas están desplegados. Puede haber varios: no es un acordeón que
+   * cierra el anterior, porque comparar dos programas con alias es legítimo.
+   */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  /**
    * Qué programa espera la segunda pulsación de «Quitar».
    *
    * Borrar un programa se lleva sus alias, y ahora conviven en la misma fila: un
@@ -252,6 +257,32 @@ export class Settings {
   protected selectTab(tab: Tab): void {
     this.tab.set(tab);
     this.confirming.set(null);
+  }
+
+  /** Despliega o contrae un programa para ver sus alias. */
+  protected toggleEntry(canonical: string): void {
+    const next = new Set(this.expanded());
+
+    if (next.has(canonical)) next.delete(canonical);
+    else next.add(canonical);
+
+    this.expanded.set(next);
+  }
+
+  protected isExpanded(canonical: string): boolean {
+    return this.expanded().has(canonical);
+  }
+
+  /**
+   * Cuántos alias tiene, sin abrirlo.
+   *
+   * Es la única pista de que una variante está guardada: con la fila contraída,
+   * sin este número los alias serían invisibles y el «por qué abre esto» también.
+   */
+  protected aliasesLabel(entry: LexiconEntry): string {
+    const count = entry.aliases.length;
+
+    return count === 0 ? 'sin alias' : `${count} alias`;
   }
 
   /**

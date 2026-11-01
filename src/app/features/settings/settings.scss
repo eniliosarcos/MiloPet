@@ -170,6 +170,43 @@
   min-width: 0;
 }
 
+// La fila entera es el disparador de la lista: un botón sin caja para que se
+// lea como texto y se pueda pulsar como una fila.
+.settings__item-toggle {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings__item-toggle:disabled {
+  cursor: default;
+}
+
+.settings__item-count {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.settings__item-chevron {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.settings__item--open .settings__item-chevron {
+  color: #38bdf8;
+}
+
 .settings__item-alias {
   font-weight: 600;
   color: #e2e8f0;

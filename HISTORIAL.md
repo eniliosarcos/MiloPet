@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-11-01 — El léxico se lee contraído, con el número de alias a la vista · feat
+
+**Qué:** cada programa ocupa una fila contraída con su destino y «1 alias» / «2 alias» / «sin alias»; al pulsarla se despliegan sus variantes, cada una borrable por separado. Las filas sin alias no son pulsables porque no hay nada que abrir. Se pueden tener varios programas desplegados a la vez.
+**Por qué:** con las variantes siempre visibles, la lista crecía y el «Quitar» del programa quedaba pegado a las etiquetas; y había datos guardados que no se veían sin abrir la fila.
+**Tocó:** `src/app/features/settings/{settings.html,settings.scss,settings.ts,settings.spec.ts}`.
+**Aprendido:** el conteo no es decoración: con la fila cerrada es la única señal de que hay un alias guardado, así que sin él la contracción esconde justo lo que el usuario quiere auditar. Verificado con capturas reales de la ventana en los dos estados.
+**Commits:** `...`
+
 ### 2026-11-01 — Ajustes por categorías, ventana a la medida y filas legibles · feat
 
 **Qué:** Ajustes pasa a tres categorías —Voz · Lo que entiende · Dónde guarda—, la ventana se dimensiona sobre el área útil de la pantalla (55 % × 85 %, mínimo 520 × 620) y ya se puede redimensionar, y cada programa ocupa una fila con su destino y sus alias debajo. Borrar un programa pide dos pulsaciones porque se lleva sus alias.
