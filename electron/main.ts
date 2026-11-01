@@ -4,6 +4,7 @@ import { parseAction } from '../src/shared/actions';
 import type { DiagnosticRecord } from '../src/shared/diagnostics';
 import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import { checkEntry } from '../src/shared/lexicon';
+import { sttKeywords } from '../src/shared/stt-hints';
 import {
   CHANNELS,
   type ActionResult,
@@ -187,7 +188,15 @@ function registerIpc(): void {
       }
 
       try {
-        return { ok: true, text: await transcriber.transcribe(clip, apiKey) };
+        // El vocabulario sale del léxico: son los nombres que el usuario usa, y
+        // son los que el modelo destroza cuando están en inglés. Se relee en cada
+        // transcripción porque el léxico cambia con cada aprendizaje.
+        const names = (await readLexicon()).map((entry) => entry.canonical);
+
+        return {
+          ok: true,
+          text: await transcriber.transcribe(clip, apiKey, sttKeywords(names)),
+        };
       } catch (error) {
         return {
           ok: false,

@@ -258,6 +258,17 @@ ejecuta en vez de preguntar. La contrapartida: una lectura de disco por orden
 fallida. Se acepta porque es el mismo criterio que el índice del equipo (D20) —no
 cachear lo que cambia— y porque una orden fallida ya iba a costar una búsqueda.
 
+**D37. El proveedor de voz recibe el vocabulario del léxico como refuerzo.**
+Medido: «need for speed most wanted» llegó como «y for espimos guantes», porque el
+modelo transcribe en español y aplica fonética española a un título inglés. La
+variante cambia en cada intento («guante», «guantes», «moogwante»), así que los
+alias no lo arreglan. Ahora cada transcripción manda `keywords` con las palabras
+del léxico, según la documentación del proveedor: términos sueltos, sin números,
+sin palabras corrientes, sin repetir, y con un intensificador decimal bajo (1.5),
+porque el refuerzo es exponencial y de más haría que Milo «oiga» un nombre que
+nadie dijo. La contrapartida: solo cubre lo que ya está en el léxico; un juego que
+nunca se ha abierto no tiene refuerzo en el primer intento.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)

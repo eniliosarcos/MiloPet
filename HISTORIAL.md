@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-01 — El proveedor de voz recibe el vocabulario del léxico · feat
+
+**Qué:** cada transcripción manda al proveedor `keywords` con las palabras de los nombres aprendidos, en términos sueltos y con intensificador decimal 1.5; además `parseAnswer` limpia la puntuación pegada a cada palabra, así que «No. Cierra, no.» ya es un no.
+**Por qué:** «need for speed most wanted» llegaba como «y for espimos guantes» —fonética española sobre un título inglés— y la variante cambiaba en cada intento, así que ningún alias lo arreglaba. Y un punto en medio de la respuesta la convertía en `unrecognized`.
+**Tocó:** `src/shared/{stt-hints.ts,stt-hints.spec.ts,grammar.ts}`, `electron/{main.ts,stt/transcriber.ts}`, `docs/BACKLOG-FASE-4.md` (D37).
+**Aprendido:** la documentación del proveedor marca el intensificador como exponencial y pide términos sueltos, sin números y sin palabras corrientes: mandar «most wanted» entero no refuerza nada. La contrapartida es que solo cubre lo que ya está en el léxico; un juego nunca abierto no tiene refuerzo la primera vez.
+**Commits:** `pendiente`
+
 ### 2026-11-01 — La orden espera al léxico · fix
 
 **Qué:** `run()` y `confirm()` esperan la primera lectura del léxico. Antes, una orden dictada en ese hueco se decidía con el mapa vacío: caía al índice del equipo y preguntaba por algo que ya estaba guardado.

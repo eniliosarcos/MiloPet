@@ -10,8 +10,15 @@ import { downsample, pcmToWav, STT_SAMPLE_RATE } from '../../src/shared/audio';
  */
 export interface Transcriber {
   readonly provider: SttProvider;
-  /** Devuelve el texto ya recortado. Lanza `TranscriberError` si falla. */
-  transcribe(clip: SpeechClip, apiKey: string): Promise<string>;
+  /**
+   * Devuelve el texto ya recortado. Lanza `TranscriberError` si falla.
+   *
+   * `keywords` son los nombres que Milo ya conoce. Sin ellos, un título inglés se
+   * transcribe con fonética española («need for speed most wanted» llegó como «y
+   * for espimos guantes») y no hay alias que lo salve, porque la variante cambia
+   * en cada intento.
+   */
+  transcribe(clip: SpeechClip, apiKey: string, keywords?: readonly string[]): Promise<string>;
   /** Comprueba una clave sin gastar transcripciones. */
   verifyKey(apiKey: string): Promise<void>;
 }
@@ -77,10 +84,23 @@ interface DeepgramResponse {
   };
 }
 
+/**
+ * Cuánto se refuerza cada término.
+ *
+ * Decimal y bajo a propósito: la documentación avisa de que el intensificador es
+ * exponencial y que subirlo hace que el modelo «oiga» el término cuando no se
+ * dijo. Un nombre inventado en la boca de Milo abre lo que nadie pidió.
+ */
+const KEYWORD_INTENSIFIER = '1.5';
+
 export class DeepgramTranscriber implements Transcriber {
   readonly provider = 'deepgram' as const;
 
-  async transcribe(clip: SpeechClip, apiKey: string): Promise<string> {
+  async transcribe(
+    clip: SpeechClip,
+    apiKey: string,
+    keywords: readonly string[] = [],
+  ): Promise<string> {
     // 16 kHz es lo que esperan los modelos de Whisper y de sobra para voz:
     // mandar 48 kHz solo engorda el archivo. El WAV se arma aquí, en el main.
     const samples = downsample(clip.pcm, clip.sampleRate, STT_SAMPLE_RATE);
@@ -94,6 +114,11 @@ export class DeepgramTranscriber implements Transcriber {
       smart_format: 'true',
       punctuate: 'true',
     });
+
+    // Un `keywords` por término: es la forma que documenta el proveedor
+    // (`keywords=TERM:INTENSIFIER`, repetible). Sin esto, un nombre inglés llega
+    // con fonética española y se pierde entero.
+    for (const term of keywords) query.append('keywords', `${term}:${KEYWORD_INTENSIFIER}`);
 
     const response = await request(`${ENDPOINT}?${query.toString()}`, apiKey, {
       method: 'POST',
