@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-11-01 — Ajustes por categorías, ventana a la medida y filas legibles · feat
+
+**Qué:** Ajustes pasa a tres categorías —Voz · Lo que entiende · Dónde guarda—, la ventana se dimensiona sobre el área útil de la pantalla (55 % × 85 %, mínimo 520 × 620) y ya se puede redimensionar, y cada programa ocupa una fila con su destino y sus alias debajo. Borrar un programa pide dos pulsaciones porque se lleva sus alias.
+**Por qué:** con el léxico crecido, la columna única dejaba el alta bajo el pliegue en una ventana fija de 480 × 720, y el «Quitar» del programa quedaba entre las etiquetas de alias sin decir qué borraba.
+**Tocó:** `electron/settings.ts`, `src/app/features/settings/*`, `angular.json` (aviso de estilos por componente: 4 → 6 kB), `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** se verificó con capturas reales por CDP de las pestañas Voz y Lo que entiende, no solo con tests: el DOM decía «cabe» y la captura lo confirmó. La pestaña inicial es siempre Voz; saltar automáticamente al léxico desorienta a quien entra a cambiar la clave.
+**Commits:** `431dc25`, `221c51a`
+
 ### 2026-10-31 — El léxico aprende alias y se puede deshacer · feat
 
 **Qué:** cada programa pasa a ser una fila con **nombre canónico y alias** (formato v2, migración de v1 al vuelo): «stiim» → `steam`. La pregunta usa el canónico, el alias se guarda al confirmar y la burbuja enseña «Aprendí «stiim» como steam · Deshacer»; Ajustes lista los alias uno a uno, borrables por separado.
