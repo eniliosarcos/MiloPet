@@ -435,8 +435,11 @@ function matchVerb(token: string): CommandVerb | undefined {
  * cada fila con el límite, y la columna del string vacío (que vale justo el número
  * de fila) disparaba el corte antes de tiempo. Palabras cortas, DP barata: no
  * compensa el riesgo.
+ *
+ * Se exporta porque la lista de candidatos (`rankInstalled`) ordena con la misma
+ * medida: dos ideas distintas de «parecido» acabarían ofreciendo listas distintas.
  */
-function editDistance(a: string, b: string, limit: number): number {
+export function editDistance(a: string, b: string, limit: number): number {
   const ceiling = limit + 1;
   if (Math.abs(a.length - b.length) > limit) return ceiling;
 

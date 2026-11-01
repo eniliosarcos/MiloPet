@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isNoiseShortcut, toInstalledApps, type Shortcut } from './installed';
+import { isNoiseShortcut, rankInstalled, toInstalledApps, type Shortcut } from './installed';
 
 /** Un acceso directo con una ruta inventada: aquí solo importa el nombre. */
 const link = (name: string, path = `C:\\Milo\\${name}.lnk`): Shortcut => ({ name, path });
@@ -66,5 +66,50 @@ describe('toInstalledApps', () => {
 
   it('ignora accesos con nombre vacío', () => {
     expect(toInstalledApps([link('   '), link('Steam')])).toHaveLength(1);
+  });
+});
+
+describe('rankInstalled', () => {
+  /**
+   * Los tres «World of Warcraft» de este equipo: es el caso que el usuario
+   * describió para el corte 2, y el que decide el orden de la lista.
+   */
+  const apps = toInstalledApps([
+    link('World of Warcraft'),
+    link('World of Warcraft Classic'),
+    link('World of Warcraft Public Test'),
+    link('Discord'),
+  ]);
+
+  it('pone primero el exacto y luego los que empiezan por lo dictado, alfabético', () => {
+    const ranked = rankInstalled('world of warcraft', apps);
+
+    expect(ranked.map((app) => app.name)).toEqual([
+      'World of Warcraft',
+      'World of Warcraft Classic',
+      'World of Warcraft Public Test',
+    ]);
+  });
+
+  it('prefiere el nombre que empieza por lo dictado sobre el que se le parece', () => {
+    // «counter» no está a tres ediciones de «Counter-Strike»: sin la regla del
+    // prefijo, dictar el nombre corto no ofrecería el juego.
+    const ranked = rankInstalled('counter', toInstalledApps([link('Counter-Strike')]));
+
+    expect(ranked.map((app) => app.name)).toEqual(['Counter-Strike']);
+  });
+
+  it('no ofrece nada cuando nada se parece', () => {
+    expect(rankInstalled('spotify', toInstalledApps([link('Steam'), link('Discord')]))).toEqual([]);
+  });
+
+  it('ordena por parecido antes que por alfabeto', () => {
+    const ranked = rankInstalled(
+      'steam',
+      toInstalledApps([link('Stian'), link('Steem'), link('Stean'), link('Steam')]),
+    );
+
+    // El exacto manda; los que están a una letra quedan alfabéticos entre sí.
+    expect(ranked.map((app) => app.name)).toEqual(['Steam', 'Stean', 'Steem', 'Stian']);
   });
 });
