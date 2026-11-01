@@ -14,7 +14,7 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** tres veces en el log la respuesta llegó vacía (`heard: ""`) porque la palabra caía entera en los 450 ms sordos del arranque; y con la mediana, hablar durante la calibración subía el umbral por encima de la propia voz.
 **Tocó:** `src/app/core/audio/{vad.ts,vad.spec.ts,capture.ts}`, `docs/BACKLOG-FASE-4.md` (D38).
 **Aprendido:** el audio nunca se perdió —`chunks` se llena desde el primer frame—, lo que se perdía era el veredicto. Y el mismo fallo explicaba dos síntomas: la respuesta vacía y la burbuja que se desvanecía sola, porque ese camino hace `startFade()`.
-**Commits:** `pendiente`
+**Commits:** `038b87d`
 
 ### 2026-11-01 — El proveedor de voz recibe el vocabulario del léxico · feat
 
