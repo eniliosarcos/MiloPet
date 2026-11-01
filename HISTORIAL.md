@@ -14,7 +14,7 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 **Por qué:** el léxico vive en `Documentos\Milo` para poder editarlo a mano, así que un duplicado existe aunque `applyEntry` nunca lo escriba. Tú lo viste al borrar entradas: el archivo manda más de lo que parece.
 **Tocó:** `src/shared/{lexicon.ts,lexicon.spec.ts}`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D31).
 **Aprendido:** la lista de `Orders` tuvo que pasar a recorrer las **entradas** y no el mapa: si el nombre se cae del mapa para no resolver, del mapa tampoco se puede ofrecer. Y dos entradas que apuntan al mismo destino no se disputan nada: tratarlas como conflicto habría preguntado por nada.
-**Commits:** _pendiente_
+**Commits:** `e5da320`
 
 ### 2026-11-01 — La lista junta léxico e instalado, y un alias no se pisa · fix
 
