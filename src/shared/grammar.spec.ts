@@ -341,3 +341,21 @@ describe('nameScore y los números', () => {
     expect(nameScore('spotify', 'steam')).toBeUndefined();
   });
 });
+
+describe('nameScore y las palabras que casi son', () => {
+  it('encuentra el nombre cuando una palabra va en singular', () => {
+    // Medido: «abre age of empire 2» no encontraba «Age of Empires II» y
+    // respondía que no lo conoce. Una letra costaba el juego entero.
+    expect(nameScore('age of empire 2', 'age of empires ii definitive edition')).toBe(2);
+  });
+
+  it('deja que el nombre corto siga siendo un prefijo', () => {
+    // No es tolerancia, es el escalón 1 de siempre: quien dice el nombre a medias
+    // ya tenía su pista.
+    expect(nameScore('vampire survivor', 'vampire survivors')).toBe(1);
+  });
+
+  it('no ofrece media palabra suelta', () => {
+    expect(nameScore('craft', 'world of warcraft')).toBeUndefined();
+  });
+});

@@ -361,6 +361,15 @@ const NEAREST_LIMIT = 3;
 const CONTAINED_MIN_LENGTH = 3;
 
 /**
+ * Longitud mínima de una palabra para tolerarle una letra de diferencia.
+ *
+ * Debajo de cinco, una errata convierte una palabra en otra que también existe
+ * («arte»/«arte»… «casa»/«cama»), y una pista que ofrece de más es peor que no
+ * ofrecer.
+ */
+const WORD_TOLERANCE_MIN = 5;
+
+/**
  * Parecido de un nombre con lo dictado: 0 es idéntico y sube al alejarse.
  *
  * `undefined` es «no se parece lo suficiente». Los cuatro escalones, en orden:
@@ -458,10 +467,35 @@ function containsWords(name: string, target: string): boolean {
   const last = haystack.length - needle.length;
 
   for (let start = 0; start <= last; start += 1) {
-    if (needle.every((word, offset) => haystack[start + offset] === word)) return true;
+    if (needle.every((word, offset) => sameWord(haystack[start + offset], word))) return true;
   }
 
   return false;
+}
+
+/**
+ * ¿Dos palabras del nombre son la misma para quien habla?
+ *
+ * Medido: «abre age of empire 2» no encontraba «Age of Empires II», porque
+ * `empire` y `empires` no son iguales y la distancia de edición se mide contra el
+ * nombre entero, donde una letra se pierde entre seis palabras. La tolerancia es
+ * corta a propósito: plurales y derivaciones («empire»/«empires»,
+ * «vampire»/«vampires»), y una errata como mucho.
+ *
+ * El mínimo de letras evita que una palabra corta se coma media biblioteca
+ * («art» dentro de «artist», «the» dentro de «them»). Y como esto solo alimenta
+ * pistas y listas, el peor caso sigue siendo una pregunta de más (D29).
+ */
+function sameWord(one: string, other: string): boolean {
+  if (one === other) return true;
+
+  const shorter = one.length <= other.length ? one : other;
+  const longer = one.length <= other.length ? other : one;
+
+  if (shorter.length < WORD_TOLERANCE_MIN) return false;
+  if (longer.startsWith(shorter)) return true;
+
+  return editDistance(shorter, longer, 1) <= 1;
 }
 
 /**
