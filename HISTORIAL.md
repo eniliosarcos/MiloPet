@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-01 — El parecido compara cómo suena · fix
+
+**Qué:** antes de calcular parecido, el texto pasa a su forma sonora (`ph`→`f`, `h` muda fuera, `y`→`i`, `ck`/`qu`→`k`, `d` final a `t`, dobles colapsadas). «age of mitology retalt» ya encuentra «Age of Mythology: Retold».
+**Por qué:** el dictado escribe los nombres ingleses como los pronuncia un hispanohablante, y la distancia de letras castigaba esas dos palabras a la vez; contención exige que coincidan todas.
+**Tocó:** `src/shared/grammar.ts` y su spec.
+**Aprendido:** la regla no toca vocales ni iguala consonantes que suenan distinto, y solo afecta al parecido: `matchTarget` sigue estricto, así que el peor caso es una pregunta de más (D29). El caso global del spanglish no se resuelve aquí, solo se hace menos frecuente.
+**Commits:** `f421713`
+
 ### 2026-11-01 — Lo que se oye al pulsar también cuenta · fix
 
 **Qué:** los frames de calibración se pasan por el VAD en cuanto existe el umbral, y el suelo de ruido sale del percentil 25 en vez de la mediana. Un «sí» dicho al pulsar el atajo ya se transcribe.
