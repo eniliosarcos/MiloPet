@@ -112,4 +112,19 @@ describe('rankInstalled', () => {
     // El exacto manda; los que están a una letra quedan alfabéticos entre sí.
     expect(ranked.map((app) => app.name)).toEqual(['Steam', 'Stean', 'Steem', 'Stian']);
   });
+
+  it('encuentra una palabra que está dentro del nombre', () => {
+    // Lo dictado puede ser solo una parte: «warcraft» está dentro de los tres.
+    const ranked = rankInstalled('warcraft', apps);
+
+    expect(ranked.map((app) => app.name)).toEqual([
+      'World of Warcraft',
+      'World of Warcraft Classic',
+      'World of Warcraft Public Test',
+    ]);
+  });
+
+  it('no ofrece medio menú por una palabra de dos letras', () => {
+    expect(rankInstalled('of', apps)).toEqual([]);
+  });
 });

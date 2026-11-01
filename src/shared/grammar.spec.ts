@@ -1,5 +1,5 @@
 import type { DestinationMap } from './destinations';
-import { normalizePhrase, parseAnswer, parseCommand } from './grammar';
+import { nearestName, normalizePhrase, parseAnswer, parseCommand } from './grammar';
 
 /**
  * La gramática se prueba con frases escritas a mano, que es exactamente lo que
@@ -272,5 +272,52 @@ describe('parseCommand', () => {
   it('no abre nada por una palabra suelta que suena a verbo', () => {
     // "a" y "abrir" son cosas distintas: el verbo tiene que ser la primera palabra.
     expect(parse('youtube abre')).toEqual({ kind: 'unknown-verb' });
+  });
+});
+
+describe('nearestName', () => {
+  /**
+   * El caso medido en la ventana real: «abre warcraft» decía «no conozco
+   * warcraft» aunque la palabra está dentro de «world of warcraft».
+   */
+  const wide: DestinationMap = {
+    'world of warcraft': { kind: 'app', path: 'C:\\Juegos\\World of Warcraft.lnk' },
+  };
+
+  it('reconoce una palabra entera que está dentro del nombre', () => {
+    expect(nearestName('warcraft', wide)).toBe('world of warcraft');
+  });
+
+  it('reconoce un trozo de nombre que son varias palabras seguidas', () => {
+    expect(nearestName('world of', wide)).toBe('world of warcraft');
+  });
+
+  it('no acepta media palabra: «craft» no es una palabra del nombre', () => {
+    expect(nearestName('craft', wide)).toBeUndefined();
+  });
+
+  it('no acepta palabras de menos de tres letras, que están en medio menú', () => {
+    expect(nearestName('of', wide)).toBeUndefined();
+  });
+
+  it('calla cuando la palabra encaja con dos nombres distintos', () => {
+    // Dos respuestas posibles no son una pista: quien decide es la lista.
+    expect(
+      nearestName('warcraft', {
+        ...wide,
+        'world of warcraft public test': { kind: 'app', path: 'C:\\Juegos\\Ptr.lnk' },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('no convierte la contención en una orden: el ejecutor sigue siendo estricto', () => {
+    // «warcraft» se ofrece como pregunta, no se abre. El día que esto devuelva
+    // una acción, un nombre parcial abrirá el programa equivocado sin preguntar.
+    expect(parseCommand('abre warcraft', wide)).toEqual({
+      kind: 'unknown-target',
+      verb: 'open',
+      target: 'warcraft',
+      suggestion: 'world of warcraft',
+    });
   });
 });

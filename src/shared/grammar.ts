@@ -336,18 +336,77 @@ function namesWithin(target: string, destinations: DestinationMap, limit: number
  * para ejecutar, y la tolerancia debe ser la misma en los dos caminos.
  */
 export function nearestName(target: string, destinations: DestinationMap): string | undefined {
-  const scored = Object.keys(destinations).map((name) => ({
-    name,
-    distance: editDistance(target, name, 3),
-  }));
+  const scored: { readonly name: string; readonly score: number }[] = [];
+
+  for (const name of Object.keys(destinations)) {
+    const score = nameScore(target, name);
+    if (score !== undefined) scored.push({ name, score });
+  }
 
   if (scored.length === 0) return undefined;
 
-  const closest = Math.min(...scored.map((entry) => entry.distance));
-  if (closest > 3) return undefined;
-
-  const winners = scored.filter((entry) => entry.distance === closest);
+  const closest = Math.min(...scored.map((entry) => entry.score));
+  const winners = scored.filter((entry) => entry.score === closest);
   return winners.length === 1 ? winners[0].name : undefined;
+}
+
+/** Ediciones de distancia que todavía valen como «se parece». */
+const NEAREST_LIMIT = 3;
+
+/** Longitud mínima de lo dictado para buscar dentro de un nombre. */
+const CONTAINED_MIN_LENGTH = 3;
+
+/**
+ * Parecido de un nombre con lo dictado: 0 es idéntico y sube al alejarse.
+ *
+ * `undefined` es «no se parece lo suficiente». Los cuatro escalones, en orden:
+ *
+ * 1. **Idéntico** (0). No hay duda que resolver.
+ * 2. **Prefijo** (1). «counter» para «Counter-Strike» no es un error: es el
+ *    nombre corto. La distancia de edición nunca lo alcanzaría.
+ * 3. **Contenido** (2). «warcraft» dentro de «world of warcraft». Se exige que
+ *    sean palabras completas y seguidas, y al menos tres letras: media palabra
+ *    («craft») no es un nombre, y «of» está en medio menú Inicio.
+ * 4. **Distancia** (3 + ediciones, hasta 3 ediciones). Dos erratas del dictado
+ *    pesan menos que una palabra entera del nombre, y por eso van después.
+ *
+ * Contenido y distancia solo alimentan preguntas y listas; el camino que
+ * ejecuta (`matchTarget`) sigue exigiendo exacto, recorte o una edición.
+ * Un nombre parcial que abre algo sin preguntar es abrir el programa equivocado.
+ *
+ * Espera los dos textos ya normalizados: quien llama suele tenerlos así y
+ * normalizar dos veces por nombre sería trabajo tirado.
+ */
+export function nameScore(target: string, name: string): number | undefined {
+  if (name === target) return 0;
+  if (name.startsWith(target)) return 1;
+  if (containsWords(name, target)) return 2;
+
+  const distance = editDistance(target, name, NEAREST_LIMIT);
+  return distance > NEAREST_LIMIT ? undefined : 3 + distance;
+}
+
+/**
+ * ¿Las palabras de `target` aparecen completas y seguidas dentro de `name`?
+ *
+ * Se compara por palabras y no por texto para no aceptar media palabra:
+ * «craft» está dentro de «warcraft» como letras, pero no es cómo nadie llama a
+ * ese programa, y aceptarlo convertiría cualquier sílaba en una pista.
+ */
+function containsWords(name: string, target: string): boolean {
+  if (target.length < CONTAINED_MIN_LENGTH) return false;
+
+  const haystack = name.split(' ').filter(Boolean);
+  const needle = target.split(' ').filter(Boolean);
+  if (needle.length === 0 || needle.length > haystack.length) return false;
+
+  const last = haystack.length - needle.length;
+
+  for (let start = 0; start <= last; start += 1) {
+    if (needle.every((word, offset) => haystack[start + offset] === word)) return true;
+  }
+
+  return false;
 }
 
 /**

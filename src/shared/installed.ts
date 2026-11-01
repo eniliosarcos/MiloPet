@@ -1,4 +1,4 @@
-import { editDistance, normalizePhrase } from './grammar';
+import { nameScore, normalizePhrase } from './grammar';
 
 /**
  * Lo que hay instalado en el equipo, según el menú Inicio.
@@ -75,15 +75,6 @@ export function toInstalledApps(shortcuts: readonly Shortcut[]): InstalledApp[] 
 }
 
 /**
- * Ediciones que se toleran antes de dejar de llamar «parecido» a un nombre.
- *
- * Es la misma tolerancia que usa la pista de `nearestName`: una para ejecutar,
- * dos o tres para ofrecer. Más allá, la lista enseña programas que no tienen
- * nada que ver y la pregunta deja de ser útil.
- */
-const SIMILAR_LIMIT = 3;
-
-/**
  * Los programas que se parecen a lo dictado, del más al menos parecido (D22).
  *
  * La lista es lo que Milo enseña cuando una frase encaja con varios: en este
@@ -91,6 +82,9 @@ const SIMILAR_LIMIT = 3;
  * adivinar. Se ordena por parecido y, entre iguales, alfabético —el orden de
  * `toInstalledApps` ya es alfabético y el `sort` de JS es estable, así que el
  * desempate sale solo— para que «abre counter» deje `Counter-Strike` arriba.
+ *
+ * El parecido lo decide `nameScore` en la gramática, el mismo que usa la pista
+ * del léxico: dos ideas de «se parece» darían listas y preguntas distintas.
  *
  * Devuelve vacío cuando nada se parece: una lista de postres no es una respuesta.
  */
@@ -101,25 +95,9 @@ export function rankInstalled(target: string, apps: readonly InstalledApp[]): In
   const scored: { readonly app: InstalledApp; readonly score: number }[] = [];
 
   for (const app of apps) {
-    const score = similarity(wanted, normalizePhrase(app.name));
+    const score = nameScore(wanted, normalizePhrase(app.name));
     if (score !== undefined) scored.push({ app, score });
   }
 
   return scored.sort((left, right) => left.score - right.score).map((entry) => entry.app);
-}
-
-/**
- * Parecido de un nombre con lo dictado: 0 es idéntico y sube con la distancia.
- *
- * `undefined` es «no se parece lo suficiente». El prefijo cuenta como casi
- * idéntico porque dictar «counter» para «Counter-Strike» no es un error: es el
- * nombre corto del programa. Sin esa regla, la distancia de edición nunca lo
- * alcanzaría y el juego no aparecería en la lista.
- */
-function similarity(target: string, name: string): number | undefined {
-  if (name === target) return 0;
-  if (name.startsWith(target)) return 1;
-
-  const distance = editDistance(target, name, SIMILAR_LIMIT);
-  return distance > SIMILAR_LIMIT ? undefined : distance + 1;
 }
