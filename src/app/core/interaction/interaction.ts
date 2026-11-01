@@ -261,7 +261,18 @@ export class Interaction {
 
       const retried = second.ok ? second.text.trim() : '';
 
-      if (retried.length > 0 && retried !== text) report = await this.orders.run(retried);
+      if (!second.ok) {
+        this.diagnoseRetry('', 'provider');
+      } else if (retried.length === 0) {
+        this.diagnoseRetry('', 'empty');
+      } else if (retried === text) {
+        // El mismo audio da el mismo texto: no hay nada nuevo que juzgar, y
+        // reevaluarlo sería pagar dos veces por la misma respuesta.
+        this.diagnoseRetry(retried, 'same');
+      } else {
+        this.diagnoseRetry(retried);
+        report = await this.orders.run(retried);
+      }
 
       if (!this.alive || round !== this.round) return;
     }
@@ -654,6 +665,25 @@ export class Interaction {
     clearTimeout(this.fadeTimer);
     this.timers.delete(this.fadeTimer);
     this.fadeTimer = undefined;
+  }
+
+  /**
+   * Deja constancia de la segunda pasada del STT (D39).
+   *
+   * Sin esta línea, un dictado que falla deja una sola huella y no se sabe si el
+   * reintento devolvió lo mismo, vino vacío o se cayó. Es exactamente el agujero
+   * que tuvimos con las respuestas.
+   */
+  private diagnoseRetry(heard: string, failure?: string): void {
+    void this.milo
+      .diagnose({
+        at: new Date().toISOString(),
+        event: 'retry',
+        outcome: failure === undefined ? 'done' : 'unrecognized',
+        heard,
+        failure,
+      })
+      .catch(() => undefined);
   }
 
   /**

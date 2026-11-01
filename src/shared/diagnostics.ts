@@ -12,8 +12,8 @@ import type { MiloAction } from './actions';
  * y lo escribe el main, que es el único con permiso de disco.
  */
 
-/** De qué tipo es la línea: una orden completa, una respuesta o un fallo de voz. */
-export type DiagnosticEvent = 'order' | 'answer' | 'speech';
+/** De qué tipo es la línea: una orden, una respuesta, un fallo de voz o el reintento. */
+export type DiagnosticEvent = 'order' | 'answer' | 'speech' | 'retry';
 
 /** En qué quedó. `unrecognized` es «hubo voz y no era una respuesta». */
 export type DiagnosticOutcome =

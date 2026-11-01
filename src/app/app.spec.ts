@@ -900,6 +900,34 @@ describe('App', () => {
     expect(findBubble(fixture)?.textContent).toContain('Age of Mythology');
   });
 
+  it('no reevalúa la segunda pasada cuando devuelve el mismo texto', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+
+    // Los dos intentos oyen lo mismo: se deja constancia y no se juzga otra vez.
+    fake.respondOnce('y for espimos guantes');
+    await flush();
+    fixture.detectChanges();
+
+    fake.respondOnce('y for espimos guantes');
+    await flush();
+    fixture.detectChanges();
+
+    const orders = fake.diagnosed.filter((record) => record.event === 'order');
+    const retries = fake.diagnosed.filter((record) => record.event === 'retry');
+
+    expect(orders).toHaveLength(1);
+    expect(retries.at(-1)).toMatchObject({ event: 'retry', failure: 'same' });
+    expect(stateOf(fixture)).toBe('error');
+  });
+
   it('deja constancia de lo que oyó y de lo que buscó cuando no entiende', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -916,8 +944,10 @@ describe('App', () => {
 
     // Sin esta línea, el diagnóstico de «no funcionó» depende de que el usuario
     // recuerde qué dijo a las once de la noche.
-    expect(fake.diagnosed).toHaveLength(1);
-    expect(fake.diagnosed[0]).toMatchObject({
+    const orders = fake.diagnosed.filter((record) => record.event === 'order');
+
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({
       event: 'order',
       outcome: 'failed',
       heard: 'abre ayon dos',
