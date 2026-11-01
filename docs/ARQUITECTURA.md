@@ -12,7 +12,7 @@ que necesitas leer antes de tocar código.
 Angular dibuja al personaje; Electron es dueño de la ventana, del atajo global y
 de todo lo que requiere permisos. **El renderer nunca toca Node.**
 
-## Estado actual: fase 3 cerrada, fase 4 a medias (corte 2 cerrado)
+## Estado actual: fase 3 cerrada, fase 4 a medias (corte 3 hecho, sin probar en ventana)
 
 | Fase | Qué añade                                                         | Estado    |
 | ---- | ----------------------------------------------------------------- | --------- |
@@ -24,9 +24,11 @@ de todo lo que requiere permisos. **El renderer nunca toca Node.**
 | 6    | Contexto (ventana activa, resumen de pantalla)                    | pendiente |
 
 La fase 4 está planificada en `docs/BACKLOG-FASE-4.md`. Hechos los cortes 1
-(descubrir en el menú Inicio), 1b (canónico + alias) y 2 (lista de candidatos,
-elegir por voz y nombres disputados). Queda el corte 3: los juegos de Steam. Nada
-se aprende sin que el usuario lo confirme.
+(descubrir en el menú Inicio), 1b (canónico + alias), 2 (lista de candidatos,
+elegir por voz y nombres disputados) y 3 (juegos de Steam: se leen
+`libraryfolders.vdf` y los `appmanifest_*.acf`, y se abren por `appid`). Falta
+probar el corte 3 en la ventana real y cerrar los documentos. Nada se aprende sin
+que el usuario lo confirme.
 
 La fase 3 **no lleva LLM**, y eso es una decisión, no un aplazamiento. El
 producto no es un compañero que conversa: es un ejecutor de órdenes al que se le

@@ -201,6 +201,19 @@ duplicado deja de funcionar «por accidente» y pasa a preguntar cada vez hasta 
 se arregle en Ajustes; se acepta porque el silencio era peor: abría el programa que
 el usuario no había elegido.
 
+**D32. Un juego de Steam es un destino más, y se aprende con su `appid`.**
+Un juego no tiene ruta que abrir ni web que visitar: tiene un número. Por eso
+`Destination` gana un tercer caso, `{ kind: 'steam', appid }`, y el índice del
+equipo deja de entregar `path` para entregar un destino. Sin eso, aprender un
+juego (D25) no tenía dónde guardarse: la confirmación del «sí» deducía el destino
+de la acción y solo sabía escribir una ruta o una URL. La consecuencia buena es
+que el archivo del léxico **no cambia de formato**: gana un `kind` más, y una
+versión anterior de Milo ignora esas entradas en vez de confundirlas con otra
+cosa. La contrapartida: dos versiones del léxico conviven en el mismo archivo y
+una entrada de Steam editada a mano con un `appid` inválido se descarta en
+silencio; se acepta porque el silencio aquí es no ofrecer un juego roto, no
+abrir el equivocado.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
@@ -253,11 +266,11 @@ Tres cortes; cada uno se prueba solo y se puede parar entre medias.
 
 ### Corte 3 — juegos de Steam
 
-| #   | Commit                                                                | Se verifica con                                                                        | Estado    |
-| --- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------- |
-| 5   | `feat(main)`: bibliotecas y manifiestos de Steam                      | test puro del parseo de `.vdf` y `.acf`; la ventana real: los 15 juegos de este equipo | pendiente |
-| 6   | `feat(shared)`: `openSteamGame` validado y ejecutado                  | tests de rechazo (appid no entero, cero, negativo); la ventana real: abre un juego     | pendiente |
-| 7   | `docs`: fase 4 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                                             | pendiente |
+| #   | Commit                                                                | Se verifica con                                                                        | Estado                    |
+| --- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- |
+| 5   | `feat(main)`: bibliotecas y manifiestos de Steam                      | test puro del parseo de `.vdf` y `.acf`; la ventana real: los 16 juegos de este equipo | hecho · `bc9ac87`         |
+| 6   | `feat(shared)`: `openSteamGame` validado y ejecutado                  | tests de rechazo (appid no entero, cero, negativo); la ventana real: abre un juego     | hecho · `4e02efe`         |
+| 7   | `docs`: fase 4 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                                             | pendiente (falta ventana) |
 
 ---
 
@@ -302,6 +315,11 @@ Antes de tocar la fase 4, siguen pendientes dos pruebas humanas de la fase 3:
 
 **2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
+
+**3. Corte 3 en la ventana real:** «abre counter» con Steam abierto. El parser
+está medido contra los archivos de este equipo (3 bibliotecas, 18 manifiestos,
+16 juegos) y los tests cubren el resto, pero **nadie ha dictado el nombre de un
+juego todavía**. Sin esa prueba, el corte 3 está hecho en código, no verificado.
 
 ---
 

@@ -535,6 +535,31 @@ Mover a Milo es `moveWindowToScreen(screen)`: si la pantalla no existe, la
 respuesta es `no-screen` con el total, para poder decir "solo tengo dos" en vez de
 no hacer nada en silencio.
 
+Abrir un juego de Steam es `shell.openExternal('steam://rungameid/<appid>')`. La
+URI se compone **aquí**, con un número que `parseAction` ya validó; el renderer
+nunca manda un esquema. Si Steam no está instalado, `openExternal` rechaza y eso
+se cuenta como fallo.
+
+### `vdf.ts` y `steam.ts` — leer lo que Steam escribe
+
+Steam no guarda los juegos en el registro: los guarda en dos textos (D27).
+`libraryfolders.vdf` dice qué bibliotecas hay y cada `appmanifest_<appid>.acf`
+dice el nombre del juego. `vdf.ts` es un lector mínimo de KeyValues —comillas,
+llaves, comentarios y escapes de Windows— que devuelve `null` en vez de lanzar:
+un manifiesto a medio escribir no puede dejar sin lista al usuario.
+
+`steam.ts` convierte esos textos en juegos. Filtra lo que no es un juego
+(Steamworks, Proton, la runtime de Linux, SteamVR) y descarta el manifiesto que
+sobrevivió a una desinstalación pidiendo el bit de "instalado" en `StateFlags` y
+no el número exacto: en este equipo dos juegos traen 6 y 68 y abren bien.
+
+### `app-index.ts` — el índice del equipo
+
+Junta las dos fuentes: los `.lnk` del menú Inicio y los juegos de Steam. Se lee en
+cada llamada y no se guarda (D20): un índice cacheado miente en cuanto instalas o
+desinstalas algo. Cuando un juego y su acceso directo se llaman igual gana el
+acceso, que abre sin depender de Steam.
+
 ### `lexicon-store.ts` — el archivo de lo aprendido
 
 El proceso main es el único dueño de `lexicon.json`. El renderer lo lee por IPC y
@@ -590,7 +615,7 @@ renderers, un alias añadido en una ventana no lo vería la otra hasta reiniciar
 9. core/orders/orders.ts     gramática (verbo + objeto) → catálogo → acción
         │                    si duda: state = 'asking' y pregunta con la acción dentro
         ▼
-10. milo.execute(action)     IPC → electron/executor.ts → web, programa o pantalla
+10. milo.execute(action)     IPC → electron/executor.ts → web, programa, juego o pantalla
         │
         ▼
 11. state = 'idle'           la burbuja dice qué pasó ("Abriendo youtube.com")

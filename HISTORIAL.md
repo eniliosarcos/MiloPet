@@ -8,6 +8,15 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-01 — Milo abre los juegos de Steam · feat
+
+**Qué:** los juegos instalados de Steam entran al índice —leídos de `libraryfolders.vdf` y de los `appmanifest_*.acf`— y se abren por `appid` con `steam://rungameid/<n>`; la pregunta dice «juego de Steam» y el sí lo aprende con su número.
+**Por qué:** abrir un juego es lo único que Steam deja hacer sin registro, sin shell y sin módulo nativo (D27), y sin la etiqueta «¿Abro Counter-Strike?» no distinguía un juego de una carpeta (D28).
+**Tocó:** `src/shared/{vdf,steam}.ts` y sus specs, `{actions,destinations,grammar,lexicon,installed}.ts`, `app/core/orders`, `electron/{app-index,executor}.ts`, `features/settings`, `docs/{BACKLOG-FASE-4,ARQUITECTURA,RECORRIDO-DEL-CODIGO}.md`.
+**Aprendido:** aprender un juego obligó a que `Destination` supiera expresar un `appid` (D32): la confirmación deducía el destino de la acción y solo sabía escribir la ruta o la URL. El formato del léxico no cambia de versión por eso, solo gana un `kind`. Y el estado del manifiesto se pide por bit y no por número: `6` y `68` también están instalados.
+**Commits:** `bc9ac87`, `4e02efe`
+**Falta:** dictar «abre counter» en la ventana real. El parser está medido contra los archivos del equipo (3 bibliotecas, 18 manifiestos, 16 juegos), pero nadie ha abierto un juego por voz.
+
 ### 2026-11-01 — La documentación se separa por ciclo de vida · docs
 
 **Qué:** `docs/historial/` pasa a `docs/archivo/`, `BACKLOG-FASE-3.md` se archiva con su fase cerrada y `HISTORIAL.md` baja de 345 a 150 líneas moviendo 19 entradas a `docs/archivo/2026.md`.
