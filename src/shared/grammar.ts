@@ -112,8 +112,19 @@ export function normalizePhrase(text: string): string {
     .trim();
 }
 
-/** Las tres únicas respuestas que Milo acepta a una pregunta. */
-export type Answer = 'yes' | 'no' | 'cancel';
+/**
+ * Las respuestas que Milo acepta a una pregunta.
+ *
+ * `pick` es la elección de una fila de la lista, 1-based y referida a la página
+ * que se está viendo; `more` pide la siguiente tanda. Los dos existen porque con
+ * cinco candidatos no cabe todo en una burbuja de 340 px.
+ */
+export type Answer =
+  | { readonly kind: 'yes' }
+  | { readonly kind: 'no' }
+  | { readonly kind: 'cancel' }
+  | { readonly kind: 'more' }
+  | { readonly kind: 'pick'; readonly position: number };
 
 /**
  * Palabras que valen por cada respuesta.
@@ -124,24 +135,70 @@ export type Answer = 'yes' | 'no' | 'cancel';
  * «cancelar» y «cancelalo» sí están porque son la misma palabra con otra forma.
  */
 const ANSWERS: Readonly<Record<string, Answer>> = {
-  si: 'yes',
-  no: 'no',
-  cancela: 'cancel',
-  cancelar: 'cancel',
-  cancelalo: 'cancel',
+  si: { kind: 'yes' },
+  no: { kind: 'no' },
+  cancela: { kind: 'cancel' },
+  cancelar: { kind: 'cancel' },
+  cancelalo: { kind: 'cancel' },
+};
+
+/** Formas de pedir la siguiente tanda. */
+const MORE_WORDS = new Set(['otros', 'otras', 'siguiente', 'siguientes', 'mas']);
+
+/** Artículos que se cuelan antes del número: «el dos», «la tres». */
+const PICK_ARTICLES = new Set(['el', 'la', 'los', 'las', 'numero', 'opcion']);
+
+/** Números en palabra, y sus ordinales, que es como se elige una fila. */
+const PICK_WORDS: Readonly<Record<string, number>> = {
+  uno: 1,
+  primero: 1,
+  primera: 1,
+  dos: 2,
+  segundo: 2,
+  segunda: 2,
+  tres: 3,
+  tercero: 3,
+  tercera: 3,
+  cuatro: 4,
+  cuarto: 4,
+  cuarta: 4,
+  cinco: 5,
+  quinto: 5,
+  quinta: 5,
+  seis: 6,
+  sexto: 6,
+  sexta: 6,
 };
 
 /**
  * Interpreta una respuesta a la pregunta de Milo.
  *
- * Solo mira la primera palabra: «sí, ábrelo» es un sí, y exigir la frase exacta
- * obligaría a repetir una respuesta que ya se entendió. Lo que no está en la
- * tabla devuelve `null`, que **no** es un no: es no haber respondido, y quien
- * llama decide si repite la pregunta o se calla.
+ * Mira la primera palabra y, si es un artículo, la siguiente: «el dos» elige la
+ * fila dos. Lo que no está en las tablas devuelve `null`, que **no** es un no: es
+ * no haber respondido, y quien llama decide si repite la pregunta o se calla.
  */
 export function parseAnswer(heard: string): Answer | null {
-  const [first] = normalizePhrase(heard).split(' ').filter(Boolean);
-  return first === undefined ? null : (ANSWERS[first] ?? null);
+  const tokens = normalizePhrase(heard).split(' ').filter(Boolean);
+  const [first] = tokens;
+
+  if (first === undefined) return null;
+
+  const direct = ANSWERS[first];
+  if (direct) return direct;
+
+  // «el dos», «la segunda», «las otras»: el artículo se salta antes de mirar.
+  let index = 0;
+  while (index < tokens.length && PICK_ARTICLES.has(tokens[index])) index += 1;
+
+  const word = tokens[index];
+  if (word === undefined) return null;
+
+  if (MORE_WORDS.has(word)) return { kind: 'more' };
+
+  const numeric = Number(word);
+  const position = Number.isInteger(numeric) && numeric > 0 ? numeric : PICK_WORDS[word];
+
+  return position === undefined ? null : { kind: 'pick', position };
 }
 
 /**

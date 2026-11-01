@@ -28,17 +28,34 @@ describe('normalizePhrase', () => {
 
 describe('parseAnswer', () => {
   it('reconoce las tres respuestas, con acento o sin él', () => {
-    expect(parseAnswer('sí')).toBe('yes');
-    expect(parseAnswer('Sí.')).toBe('yes');
+    expect(parseAnswer('sí')).toEqual({ kind: 'yes' });
+    expect(parseAnswer('Sí.')).toEqual({ kind: 'yes' });
     // La respuesta no necesita ser la frase entera: "sí, ábrelo" ya dice sí.
-    expect(parseAnswer('sí, ábrelo')).toBe('yes');
+    expect(parseAnswer('sí, ábrelo')).toEqual({ kind: 'yes' });
 
-    expect(parseAnswer('no')).toBe('no');
-    expect(parseAnswer('no, gracias')).toBe('no');
+    expect(parseAnswer('no')).toEqual({ kind: 'no' });
+    expect(parseAnswer('no, gracias')).toEqual({ kind: 'no' });
 
-    expect(parseAnswer('cancela')).toBe('cancel');
-    expect(parseAnswer('Cancelar.')).toBe('cancel');
-    expect(parseAnswer('cancélalo')).toBe('cancel');
+    expect(parseAnswer('cancela')).toEqual({ kind: 'cancel' });
+    expect(parseAnswer('Cancelar.')).toEqual({ kind: 'cancel' });
+    expect(parseAnswer('cancélalo')).toEqual({ kind: 'cancel' });
+  });
+
+  it('elige una fila por número, con artículo o con ordinal', () => {
+    for (const phrase of ['uno', 'el uno', 'primero', 'la primera', '1']) {
+      expect(parseAnswer(phrase)).toEqual({ kind: 'pick', position: 1 });
+    }
+
+    expect(parseAnswer('el dos')).toEqual({ kind: 'pick', position: 2 });
+    expect(parseAnswer('la segunda')).toEqual({ kind: 'pick', position: 2 });
+    expect(parseAnswer('opción tres')).toEqual({ kind: 'pick', position: 3 });
+    expect(parseAnswer('el 4')).toEqual({ kind: 'pick', position: 4 });
+  });
+
+  it('pide la siguiente tanda', () => {
+    for (const phrase of ['otros', 'las otras', 'siguiente', 'más']) {
+      expect(parseAnswer(phrase)).toEqual({ kind: 'more' });
+    }
   });
 
   it('no inventa un no cuando la respuesta no es ninguna de las tres', () => {
@@ -47,6 +64,8 @@ describe('parseAnswer', () => {
     expect(parseAnswer('claro')).toBeNull();
     expect(parseAnswer('pues no sé')).toBeNull();
     expect(parseAnswer('   ')).toBeNull();
+    // Un número fuera de las filas visibles lo descarta quien pregunta, no esto.
+    expect(parseAnswer('doce')).toBeNull();
   });
 });
 

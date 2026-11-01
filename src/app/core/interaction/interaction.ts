@@ -275,7 +275,7 @@ export class Interaction {
 
       const answer = parseAnswer(result.text);
 
-      if (answer === 'yes') {
+      if (answer?.kind === 'yes') {
         // El cerrojo del atajo sigue echado hasta que la acción termina: entre
         // el sí y el resultado no hay nada que una pulsación nueva mejore.
         this.awaiting.set(false);
@@ -286,9 +286,9 @@ export class Interaction {
         return;
       }
 
-      if (answer === 'no' || answer === 'cancel') {
+      if (answer?.kind === 'no' || answer?.kind === 'cancel') {
         this.endQuestion();
-        this.settle(answer === 'no' ? 'Vale, lo dejo.' : 'Cancelado.');
+        this.settle(answer.kind === 'no' ? 'Vale, lo dejo.' : 'Cancelado.');
         return;
       }
 
