@@ -170,6 +170,7 @@ interface Detail {
   candidates?: readonly string[];
   action?: string;
   failure?: string;
+  known?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -202,8 +203,25 @@ export class Orders {
    */
   private readonly installedApps = signal<readonly InstalledApp[]>([]);
 
+  /**
+   * La primera lectura del léxico, que no puede perderse.
+   *
+   * Antes se pedía sin esperar, y una orden dictada en ese hueco se evaluaba con
+   * el mapa vacío: el nombre estaba en disco y Milo preguntaba igual. Medido en
+   * la ventana real (log del 2026-11-01 19:48): la misma frase resolvió a las
+   * 19:48:00 y preguntó a las 19:48:58. Ahora la orden espera a saber lo que ya
+   * estaba guardado antes de decidir nada.
+   */
+  private readonly ready: Promise<void>;
+
   constructor() {
-    void this.milo.getLexicon().then((entries) => this.learned.set(entries));
+    this.ready = this.milo
+      .getLexicon()
+      .then((entries) => this.learned.set(entries))
+      // Si el léxico no se puede leer, se sigue con la semilla: esperar para
+      // siempre sería peor que arrancar sin lo aprendido.
+      .catch(() => undefined);
+
     void this.refreshInstalled();
 
     // Sin esta baja, cada ventana que se destruya deja un listener vivo en el main.
@@ -212,6 +230,8 @@ export class Orders {
 
   /** Interpreta la frase, ejecuta lo que entendió y devuelve qué decir. */
   async run(heard: string): Promise<OrderReport> {
+    await this.ready;
+
     const detail: Detail = {};
     const report = await this.decide(heard, detail);
 
@@ -231,6 +251,7 @@ export class Orders {
     const destinations = this.destinations();
     const parsed = parseCommand(heard, destinations);
     detail.parsed = parsed.kind;
+    detail.known = Object.keys(destinations).length;
 
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
@@ -427,6 +448,8 @@ export class Orders {
    * guardó, porque callarlo dejaría al usuario creyendo que Milo aprendió.
    */
   async confirm(decision: Option): Promise<OrderReport> {
+    await this.ready;
+
     const { action } = decision;
     const detail: Detail = { action: describeAction(action) };
 

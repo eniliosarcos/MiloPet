@@ -41,6 +41,14 @@ export interface DiagnosticRecord {
   readonly action?: string;
   /** El código del fallo, tal cual. */
   readonly failure?: string;
+  /**
+   * Cuántos nombres conocía Milo en ese instante.
+   *
+   * Es el dato que separa «no lo sabía» de «lo sabía y aun así no resolvió»: si
+   * esta orden preguntó por algo que estaba en el léxico, aquí se ve si el mapa
+   * en memoria llegó vacío o completo.
+   */
+  readonly known?: number;
 }
 
 /**

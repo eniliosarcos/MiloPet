@@ -870,6 +870,8 @@ describe('App', () => {
       heard: 'abre ayon dos',
       parsed: 'unknown-target',
       target: 'ayon dos',
+      // Los nombres de fábrica: diez semillas. Si fuera 0, el mapa llegó vacío.
+      known: 10,
     });
   });
 
