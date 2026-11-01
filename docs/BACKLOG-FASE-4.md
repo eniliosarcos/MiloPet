@@ -1,4 +1,4 @@
-# Backlog de la fase 4 — encontrar y elegir
+﻿# Backlog de la fase 4 — encontrar y elegir
 
 Documento de trabajo, no de historia. Recoge lo que se decidió, lo que se
 descubrió y lo que falta, para que el plan no viva solo en una conversación.
@@ -143,6 +143,12 @@ El guardado devuelve `conflict` y hoy se avisa. En el corte 2 ese conflicto se
 convierte en la pregunta con la lista de candidatos: un nombre que significa dos
 cosas es una pregunta, no un dato.
 
+Estado real tras el corte 2: el rechazo existe en el guardado, pero la lista de
+candidatos para ese conflicto **no** está conectada. Hoy lo que se ve es que se
+abre el programa elegido sin mencionar el conflicto; falta enseñar los dos
+significados y dejar elegir. Queda como cola del corte 2, con la lista de
+`rankInstalled` ya construida.
+
 **D26. `openSteamGame` lleva un número, nunca una URI.**
 El catálogo acepta hoy `http` y `https` y eso no se relaja con una URL libre.
 La acción nueva es `{ kind: 'openSteamGame', appid }` con `appid` entero positivo
@@ -166,19 +172,19 @@ una palabra y evita un fallo confuso.
 
 ## Lo que rompe el cambio (auditoría del código real)
 
-| #   | Qué                                                                  | Dónde                                        | Estado      |
-| --- | -------------------------------------------------------------------- | -------------------------------------------- | ----------- |
-| 1   | `parseAnswer` solo mira la primera palabra: «el dos» no se entiende  | `src/shared/grammar.ts:142`                  | pendiente   |
-| 2   | `Answer` es `yes \| no \| cancel`: falta elegir por número           | `src/shared/grammar.ts:126`                  | pendiente   |
-| 3   | `asking` guarda una sola acción; no hay lista ni página              | `src/shared/ipc.ts` (`OrderReport`)          | pendiente   |
-| 4   | `ANSWER_MS = 4000` no da para leer tres nombres                      | `src/app/core/interaction/interaction.ts:50` | pendiente   |
-| 5   | La burbuja es texto y una (x): no hay filas numeradas                | `src/app/features/bubble/bubble.html`        | pendiente   |
-| 6   | `MiloAction` tiene tres formas y ninguna abre un juego               | `src/shared/actions.ts`                      | pendiente   |
-| 7   | No existe ningún índice del equipo                                   | `electron/app-index.ts` (nuevo)              | hecho       |
-| 8   | Un «sí» confirmado no escribe en el léxico                           | `src/app/core/orders/orders.ts:104`          | hecho       |
-| 9   | `nearestName` solo sugiere si el parecido es único; con varios calla | `src/shared/grammar.ts`                      | pendiente   |
-| 10  | La ventana mide 340 × 340: la lista tiene techo                      | `electron/window.ts:7`                       | restricción |
-| 11  | Toda capacidad nueva cruza `ipc.ts` → `preload.ts` (regla del repo)  | `electron/preload.ts`                        | restricción |
+| #   | Qué                                                                  | Dónde                                       | Estado      |
+| --- | -------------------------------------------------------------------- | ------------------------------------------- | ----------- |
+| 1   | `parseAnswer` solo mira la primera palabra: «el dos» no se entiende  | `src/shared/grammar.ts:142`                 | hecho       |
+| 2   | `Answer` es `yes \| no \| cancel`: falta elegir por número           | `src/shared/grammar.ts:126`                 | hecho       |
+| 3   | `asking` guarda una sola acción; no hay lista ni página              | `src/app/core/orders/orders.ts`             | hecho       |
+| 4   | `ANSWER_MS = 4000` no da para leer tres nombres                      | `src/app/core/interaction/interaction.ts`   | hecho       |
+| 5   | La burbuja es texto y una (x): no hay filas numeradas                | `src/app/features/bubble/bubble.html`       | hecho       |
+| 6   | `MiloAction` tiene tres formas y ninguna abre un juego               | `src/shared/actions.ts`                     | pendiente   |
+| 7   | No existe ningún índice del equipo                                   | `electron/app-index.ts` (nuevo)             | hecho       |
+| 8   | Un «sí» confirmado no escribe en el léxico                           | `src/app/core/orders/orders.ts:104`         | hecho       |
+| 9   | `nearestName` solo sugiere si el parecido es único; con varios calla | `src/shared/installed.ts` (`rankInstalled`) | hecho       |
+| 10  | La ventana mide 340 × 340: la lista tiene techo                      | `electron/window.ts:7`                      | restricción |
+| 11  | Toda capacidad nueva cruza `ipc.ts` → `preload.ts` (regla del repo)  | `electron/preload.ts`                       | restricción |
 
 Lo que **no** se toca: captura y VAD, STT, secretos cifrados, arrastre, mirada,
 click-through y la validación de `parseAction`.
@@ -207,10 +213,10 @@ Tres cortes; cada uno se prueba solo y se puede parar entre medias.
 
 ### Corte 2 — elegir entre varios
 
-| #   | Commit                                                            | Se verifica con                                           | Estado    |
-| --- | ----------------------------------------------------------------- | --------------------------------------------------------- | --------- |
-| 3   | `feat(bubble)`: lista de tres filas y «y N más»                   | la ventana real: legible a 340 px, sin desbordar          | pendiente |
-| 4   | `feat(interaction)`: elección, «otros», ordinales y reloj de 10 s | tests de la máquina de estados; la ventana real: «el dos» | pendiente |
+| #   | Commit                                                            | Se verifica con                                           | Estado |
+| --- | ----------------------------------------------------------------- | --------------------------------------------------------- | ------ |
+| 3   | `feat(bubble)`: lista de tres filas y «y N más»                   | la ventana real: legible a 340 px, sin desbordar          | hecho  |
+| 4   | `feat(interaction)`: elección, «otros», ordinales y reloj de 10 s | tests de la máquina de estados; la ventana real: «el dos» | hecho  |
 
 ### Corte 3 — juegos de Steam
 

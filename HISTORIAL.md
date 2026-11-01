@@ -8,6 +8,14 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-11-01 — La lista de parecidos: tres filas, «otros» y elegir por voz · feat
+
+**Qué:** cuando varias apps instaladas encajan con lo dictado, Milo ofrece tres filas numeradas y «y N más · di «otros»»; «el dos» abre la segunda y aprende el alias con su nombre real, «otros» pasa de página con diez segundos de lectura por página, y un número fuera de rango dice cuáles hay sin abrir nada.
+**Por qué:** con tres «World of Warcraft» en este equipo, callar o elegir uno en silencio era adivinar; y los cuatro segundos de un «sí o no» no dan para leer tres nombres.
+**Tocó:** `src/shared/{installed,installed.spec,grammar}.ts`, `src/app/core/{orders,interaction}`, `src/app/features/bubble/*`, `src/app/{app.ts,app.html,app.spec.ts}`, `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** el orden reutiliza la distancia de edición **y** la regla del prefijo: «counter» nunca llega a «Counter-Strike» por ediciones, pero sí por prefijo. La página vive en el bucle y no en `Orders`: si quien pinta las filas y quien cuenta la página fueran distintos, «el dos» abriría lo que no señala. Falta probarlo en la ventana real (340 px) y el conflicto de alias sigue sin convertirse en lista (D25c).
+**Commits:** `badb9fc`, `975a036`
+
 ### 2026-11-01 — El léxico se lee contraído, con el número de alias a la vista · feat
 
 **Qué:** cada programa ocupa una fila contraída con el número de alias («1 alias» / «sin alias»); al pulsarla se despliegan sus variantes, cada una borrable por separado. Las filas sin alias no son pulsables porque no hay nada que abrir, y el destino solo se escribe cuando dice algo distinto del nombre: «spotify» ya no lleva «Spotify» al lado.
