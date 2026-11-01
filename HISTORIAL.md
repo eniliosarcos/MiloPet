@@ -14,7 +14,7 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** «need for speed most wanted» llegaba como «y for espimos guantes» —fonética española sobre un título inglés— y la variante cambiaba en cada intento, así que ningún alias lo arreglaba. Y un punto en medio de la respuesta la convertía en `unrecognized`.
 **Tocó:** `src/shared/{stt-hints.ts,stt-hints.spec.ts,grammar.ts}`, `electron/{main.ts,stt/transcriber.ts}`, `docs/BACKLOG-FASE-4.md` (D37).
 **Aprendido:** la documentación del proveedor marca el intensificador como exponencial y pide términos sueltos, sin números y sin palabras corrientes: mandar «most wanted» entero no refuerza nada. La contrapartida es que solo cubre lo que ya está en el léxico; un juego nunca abierto no tiene refuerzo la primera vez.
-**Commits:** `pendiente`
+**Commits:** `4cab539`
 
 ### 2026-11-01 — La orden espera al léxico · fix
 
