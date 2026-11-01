@@ -7,7 +7,12 @@ import {
   type DestinationMap,
 } from '../../../shared/destinations';
 import type { ParsedCommand } from '../../../shared/grammar';
-import { actionForDestination, normalizePhrase, parseCommand } from '../../../shared/grammar';
+import {
+  actionForDestination,
+  nameScore,
+  normalizePhrase,
+  parseCommand,
+} from '../../../shared/grammar';
 import type { InstalledApp } from '../../../shared/installed';
 import { rankInstalled } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
@@ -80,6 +85,44 @@ export interface Option {
   readonly learn?: { readonly alias: string; readonly canonical?: string };
 }
 
+/**
+ * Un candidato y de dónde salió.
+ *
+ * La procedencia no es decoración: decide el texto de la pregunta («Tengo X
+ * instalado» solo tiene sentido para lo que se acaba de encontrar en el equipo)
+ * y deja claro que el léxico se ofrece antes que el índice.
+ */
+interface Candidate {
+  readonly option: Option;
+  readonly from: 'lexicon' | 'installed';
+}
+
+/** Lo que devuelve el guardado: recibo, conflicto, o ninguno de los dos. */
+interface LearnOutcome {
+  readonly receipt?: LearnReceipt;
+  readonly conflict?: boolean;
+}
+
+/**
+ * Tope de la lista.
+ *
+ * Doce es lo que se puede leer hojeando; más allá, el usuario no elige, abandona.
+ * Se aplica antes de paginar: el «y N más» cuenta lo que de verdad hay.
+ */
+const MAX_CANDIDATES = 12;
+
+/** La identidad de un destino, para no ofrecer dos veces lo mismo. */
+function destinationKey(action: MiloAction): string {
+  switch (action.kind) {
+    case 'openUrl':
+      return `url:${action.url}`;
+    case 'openApp':
+      return `app:${action.path}`;
+    default:
+      return action.kind;
+  }
+}
+
 /** Lo que no llegó a ser una acción. */
 type Miss = Exclude<ParsedCommand, { kind: 'action' }>;
 
@@ -130,8 +173,6 @@ export class Orders {
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
     // queda al usuario para saber qué transcribió el proveedor.
     if (parsed.kind !== 'action') {
-      // Solo hay pregunta si hay una pista que abrir: un "¿era spotify?" sin
-      // destino detrás sería una pregunta que no se puede contestar con un sí.
       const target = parsed.kind === 'unknown-target' ? parsed.target : undefined;
       const suggestion = parsed.kind === 'unknown-target' ? parsed.suggestion : undefined;
       const destination = suggestion === undefined ? undefined : destinations[suggestion];
@@ -154,15 +195,26 @@ export class Orders {
         };
       }
 
-      // Segunda oportunidad: quizá el destino no está en el léxico porque nunca
-      // se aprendió, pero el programa sí está instalado (D18 de la fase 4).
+      // Varias pistas posibles: el léxico también puede tener dos programas que
+      // encajen, y ahí `nearestName` se calla por empate. Callarse no es una
+      // respuesta: se juntan las dos fuentes y se pregunta con la lista (D25c).
       if (target !== undefined) {
-        const candidates = await this.findInstalled(target);
+        const candidates = await this.candidatesFor(target);
 
         // Una sola pista es una pregunta; varias son una lista (D22). Elegir por
         // el usuario cuando hay tres «World of Warcraft» sería adivinar.
-        if (candidates.length === 1) return this.suggestInstalled(candidates[0], target);
-        if (candidates.length > 1) return this.suggestList(candidates, target);
+        if (candidates.length === 1) {
+          const [only] = candidates;
+          return only.from === 'installed'
+            ? this.suggestInstalled(only.option, target)
+            : {
+                message: describeMiss(parsed, heard, only.option.label),
+                state: 'asking',
+                confirm: only.option,
+              };
+        }
+
+        if (candidates.length > 1) return this.suggestList(candidates);
       }
 
       return { message: describeMiss(parsed, heard), state: 'failed' };
@@ -172,18 +224,73 @@ export class Orders {
   }
 
   /**
-   * Busca lo dictado en lo instalado y devuelve todo lo que se le parece.
+   * Todo lo que podría ser lo dictado, del léxico y de lo instalado.
    *
-   * El primer intento usa el índice que ya hay; si no aparece nada se vuelve a
-   * pedir al main, porque el usuario pudo instalar el programa con Milo abierto.
-   * Es el único camino que paga una lectura extra, y solo cuando ya iba a fallar.
+   * Dos fuentes y un solo orden: primero lo que el usuario ya nombró (léxico),
+   * después lo que hay en el equipo. Se deduplica por destino para que un
+   * programa aprendido y además instalado no salga dos veces, y se recorta a
+   * doce: una lista más larga no se lee, se abandona.
    */
-  private async findInstalled(target: string): Promise<InstalledApp[]> {
-    const first = rankInstalled(target, this.installedApps());
-    if (first.length > 0) return first;
+  private async candidatesFor(target: string): Promise<readonly Candidate[]> {
+    const known = this.lexiconCandidates(target);
+    let installed: readonly InstalledApp[] = rankInstalled(target, this.installedApps());
 
-    await this.refreshInstalled();
-    return rankInstalled(target, this.installedApps());
+    // Solo se paga otra lectura del índice cuando no hay nada que ofrecer: el
+    // usuario pudo instalar el programa con Milo abierto.
+    if (installed.length === 0 && known.length === 0) {
+      await this.refreshInstalled();
+      installed = rankInstalled(target, this.installedApps());
+    }
+
+    const seen = new Set(known.map((candidate) => destinationKey(candidate.option.action)));
+    const merged: Candidate[] = [...known];
+
+    for (const app of installed) {
+      const option: Option = {
+        label: app.name,
+        action: { kind: 'openApp', path: app.path },
+        learn: { alias: target, canonical: normalizePhrase(app.name) },
+      };
+
+      const key = destinationKey(option.action);
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      merged.push({ from: 'installed', option });
+    }
+
+    return merged.slice(0, MAX_CANDIDATES);
+  }
+
+  /** Los destinos del léxico que se parecen a lo dictado, del más al menos. */
+  private lexiconCandidates(target: string): readonly Candidate[] {
+    const scored: { readonly candidate: Candidate; readonly score: number }[] = [];
+
+    for (const [name, destination] of Object.entries(this.destinations())) {
+      const score = nameScore(target, name);
+      if (score === undefined) continue;
+
+      // Se ofrece el canónico, nunca el alias: es el nombre que el usuario
+      // reconoce como «el programa».
+      const canonical = canonicalOf(name, this.learned()) ?? name;
+
+      scored.push({
+        score,
+        candidate: {
+          from: 'lexicon',
+          option: {
+            label: canonical,
+            action: actionForDestination(destination),
+            learn: { alias: target, canonical },
+          },
+        },
+      });
+    }
+
+    // El orden de `Object.entries` es el alfabético del archivo, así que el
+    // desempate entre iguales ya sale solo.
+    scored.sort((left, right) => left.score - right.score);
+    return scored.slice(0, MAX_CANDIDATES).map((entry) => entry.candidate);
   }
 
   private async refreshInstalled(): Promise<void> {
@@ -198,14 +305,13 @@ export class Orders {
    * (D25): así la próxima vez coincide exacto, pero la pregunta y Ajustes siguen
    * hablando del programa y no de lo que escribió el STT.
    */
-  private suggestInstalled(app: InstalledApp, heardTarget: string): OrderReport {
+  private suggestInstalled(option: Option, heardTarget: string): OrderReport {
     return {
-      message: `Tengo ${app.name} instalado. ¿Lo abro?`,
+      message: `Tengo ${option.label} instalado. ¿Lo abro?`,
       state: 'asking',
       confirm: {
-        label: app.name,
-        action: { kind: 'openApp', path: app.path },
-        learn: { alias: heardTarget, canonical: normalizePhrase(app.name) },
+        ...option,
+        learn: { alias: heardTarget, canonical: normalizePhrase(option.label) },
       },
     };
   }
@@ -218,15 +324,11 @@ export class Orders {
    * canónico del elegido, así que aprender sirve para esa variante y no para
    * las otras dos.
    */
-  private suggestList(apps: readonly InstalledApp[], heardTarget: string): OrderReport {
+  private suggestList(candidates: readonly Candidate[]): OrderReport {
     return {
-      message: `Tengo ${apps.length} parecidos. ¿Cuál abro?`,
+      message: `Tengo ${candidates.length} parecidos. ¿Cuál abro?`,
       state: 'asking',
-      options: apps.map((app) => ({
-        label: app.name,
-        action: { kind: 'openApp', path: app.path },
-        learn: { alias: heardTarget, canonical: normalizePhrase(app.name) },
-      })),
+      options: candidates.map((candidate) => candidate.option),
     };
   }
 
@@ -241,11 +343,15 @@ export class Orders {
    * medias, y un fallo al guardar no impide abrir: el usuario dijo que sí a
    * abrir, no a un trámite. Si se guarda mal, la próxima vez vuelve a preguntar,
    * que es exactamente el estado anterior.
+   *
+   * El único fallo que se cuenta es `conflict` (D25c): el nombre ya es de otro
+   * programa y no se pisa en silencio. Se abre lo elegido y se dice que no se
+   * guardó, porque callarlo dejaría al usuario creyendo que Milo aprendió.
    */
   async confirm(decision: Option): Promise<OrderReport> {
     const { action } = decision;
 
-    const learned =
+    const outcome =
       decision.learn && action.kind !== 'moveMilo'
         ? await this.learn(
             decision.learn,
@@ -253,10 +359,18 @@ export class Orders {
               ? { kind: 'url', url: action.url }
               : { kind: 'app', path: action.path },
           )
-        : undefined;
+        : {};
 
     const report = await this.act(action);
-    return learned ? { ...report, learned } : report;
+
+    if (outcome.conflict && decision.learn) {
+      return {
+        ...report,
+        message: `${report.message} No lo guardé: «${decision.learn.alias}» ya es de otro programa.`,
+      };
+    }
+
+    return outcome.receipt ? { ...report, learned: outcome.receipt } : report;
   }
 
   /**
@@ -264,17 +378,19 @@ export class Orders {
    *
    * Recibe el destino ya validado del catálogo, no un texto suelto: lo que se
    * escribe en disco pasó por `parseAction` igual que lo que se abre. Un fallo al
-   * guardar no impide abrir (el usuario dijo que sí a abrir), pero tampoco se
-   * anuncia: sin recibo no hay nada que deshacer.
+   * guardar no impide abrir (el usuario dijo que sí a abrir), y solo el
+   * `conflict` se cuenta: es el caso en que el nombre ya significa otro programa
+   * y callarlo dejaría al usuario creyendo que Milo aprendió (D25c).
    */
   private async learn(
     learn: { readonly alias: string; readonly canonical?: string },
     target: Destination,
-  ): Promise<LearnReceipt | undefined> {
+  ): Promise<LearnOutcome> {
     const draft = target.kind === 'url' ? { url: target.url } : { path: target.path };
     const result = await this.milo.addLexiconEntry({ ...learn, ...draft });
 
-    return result.ok ? result.receipt : undefined;
+    if (result.ok) return { receipt: result.receipt };
+    return result.failure === 'conflict' ? { conflict: true } : {};
   }
 
   private async act(action: MiloAction): Promise<OrderReport> {

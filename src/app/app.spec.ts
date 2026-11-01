@@ -39,6 +39,8 @@ function createFakeBridge() {
   const learned: { alias: string; canonical?: string; path?: string; url?: string }[] = [];
   /** El léxico en memoria del falso, con su forma v2. */
   let lexicon: LexiconEntry[] = [];
+  /** Lo que el léxico tiene al arrancar, para probar dudas entre dos programas. */
+  let lexiconSeed: LexiconEntry[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -96,7 +98,7 @@ function createFakeBridge() {
       return { configured: false, provider: null };
     },
     async getLexicon() {
-      return [];
+      return lexiconSeed;
     },
     async addLexiconEntry(draft) {
       learned.push(draft);
@@ -150,6 +152,10 @@ function createFakeBridge() {
     },
     setInstalledApps(apps: InstalledApp[]) {
       installed = apps;
+    },
+    setLexiconSeed(entries: LexiconEntry[]) {
+      lexiconSeed = entries;
+      lexicon = entries;
     },
     learned,
     get lexicon() {
@@ -941,6 +947,37 @@ describe('App', () => {
     // Sigue preguntando: la lista está ahí y la respuesta se puede repetir.
     expect(stateOf(fixture)).toBe('asking');
     expect(rowsOf(fixture)).toHaveLength(3);
+  });
+
+  it('pregunta con lista cuando dos programas del léxico encajan', async () => {
+    // El empate que antes se quedaba en «no conozco»: las dos entradas contienen
+    // «warcraft» y ninguna es más probable que la otra.
+    fake.setLexiconSeed([
+      { canonical: 'world of warcraft', target: { kind: 'app', path: 'A' }, aliases: [] },
+      {
+        canonical: 'world of warcraft classic',
+        target: { kind: 'app', path: 'B' },
+        aliases: [],
+      },
+    ]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture, 'abre warcraft');
+
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('Tengo 2 parecidos');
+    expect(rowsOf(fixture)).toEqual(['world of warcraft', 'world of warcraft classic']);
+    expect(fake.executed).toHaveLength(0);
+
+    await answerList(fixture, 'el dos');
+
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: 'B' }]);
+    expect(fake.learned[0]).toMatchObject({
+      alias: 'warcraft',
+      canonical: 'world of warcraft classic',
+    });
   });
 
   it('el clic derecho sobre Milo abre los ajustes', () => {

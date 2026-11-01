@@ -143,11 +143,11 @@ El guardado devuelve `conflict` y hoy se avisa. En el corte 2 ese conflicto se
 convierte en la pregunta con la lista de candidatos: un nombre que significa dos
 cosas es una pregunta, no un dato.
 
-Estado real tras el corte 2: el rechazo existe en el guardado, pero la lista de
-candidatos para ese conflicto **no** está conectada. Hoy lo que se ve es que se
-abre el programa elegido sin mencionar el conflicto; falta enseñar los dos
-significados y dejar elegir. Queda como cola del corte 2, con la lista de
-`rankInstalled` ya construida.
+Estado real tras el corte 2: implementado con una forma concreta. La pregunta con
+lista se hace **antes** de guardar, juntando léxico e instalado (D30), y si aun así
+el guardado devuelve `conflict`, Milo abre lo elegido y lo dice: «Abriendo X. No lo
+guardé: «w» ya es de otro programa.» No se pisa nada y no hay recibo, porque un
+nombre que significa dos cosas no se reescribe en silencio.
 
 **D26. `openSteamGame` lleva un número, nunca una URI.**
 El catálogo acepta hoy `http` y `https` y eso no se relaja con una URL libre.
@@ -178,6 +178,16 @@ La contrapartida: «abre world» ofrecerá también «World of Tanks» si está 
 Se acepta porque el peor caso es una pregunta de más, no abrir el programa
 equivocado, que es el mismo criterio de D15. Las siglas que no son palabras del
 nombre («wow») siguen necesitando un alias aprendido.
+
+**D30. Una sola lista, con las dos fuentes.**
+Medido: con «world of warcraft» y «world of warcraft classic» en el léxico,
+«abre warcraft» respondía «no conozco» —`nearestName` se calla ante el empate y
+`Orders` solo miraba lo instalado—. Ahora el léxico y el índice se juntan en la
+misma lista, deduplicada por destino y recortada a doce. Orden: primero lo que el
+usuario ya nombró, después lo que hay en el equipo, y dentro de cada fuente por
+parecido. La contrapartida: cuando el léxico tiene una entrada y lo instalado
+tiene otras dos, la lista crece a tres filas por página; se acepta porque el
+usuario pidió exactamente eso: que decida él, no la heurística.
 
 ---
 
