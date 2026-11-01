@@ -337,6 +337,7 @@ export class Interaction {
       }
 
       // Ninguna de las tres palabras: se repite una vez y se abandona.
+      this.diagnoseAnswer(result.text);
     }
 
     // Dos respuestas que no se entienden. Se dice: aquí sí hubo voz, y callarse
@@ -443,6 +444,9 @@ export class Interaction {
       }
 
       misses += 1;
+      // Una respuesta que no es número, «otros» ni «no» también se registra: es la
+      // misma ceguera que en la pregunta de sí o no.
+      this.diagnoseAnswer(result.text);
       if (misses < ANSWER_ATTEMPTS) this.message.set(RETRY_LIST);
     }
 
@@ -631,6 +635,24 @@ export class Interaction {
     clearTimeout(this.fadeTimer);
     this.timers.delete(this.fadeTimer);
     this.fadeTimer = undefined;
+  }
+
+  /**
+   * Deja constancia de una respuesta que no se entendió.
+   *
+   * Es el caso más opaco de todos: hubo voz, no era sí / no / cancela, y el bucle
+   * se rinde con «Lo dejo.» sin dejar rastro. Sin esta línea, «le dije que sí y no
+   * entendió» no tiene respuesta posible (log real del 2026-11-01 20:05).
+   */
+  private diagnoseAnswer(heard: string): void {
+    void this.milo
+      .diagnose({
+        at: new Date().toISOString(),
+        event: 'answer',
+        outcome: 'unrecognized',
+        heard,
+      })
+      .catch(() => undefined);
   }
 
   /**

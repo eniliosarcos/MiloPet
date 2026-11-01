@@ -15,8 +15,9 @@ import type { MiloAction } from './actions';
 /** De qué tipo es la línea: una orden completa, una respuesta o un fallo de voz. */
 export type DiagnosticEvent = 'order' | 'answer' | 'speech';
 
-/** En qué quedó. `answered` y `spoken` no son fallos: son piezas de la conversación. */
-export type DiagnosticOutcome = 'done' | 'asking' | 'failed' | 'answered' | 'spoken' | 'error';
+/** En qué quedó. `unrecognized` es «hubo voz y no era una respuesta». */
+export type DiagnosticOutcome =
+  'done' | 'asking' | 'failed' | 'answered' | 'spoken' | 'unrecognized' | 'error';
 
 export interface DiagnosticRecord {
   /** Cuándo, en ISO, para ordenar el archivo tal como pasó. */
@@ -112,5 +113,7 @@ export function diagnosticLine(record: DiagnosticRecord): string {
 export function shouldPersist(record: DiagnosticRecord, dev: boolean): boolean {
   if (dev) return true;
 
-  return record.outcome === 'failed' || record.outcome === 'error';
+  return (
+    record.outcome === 'failed' || record.outcome === 'error' || record.outcome === 'unrecognized'
+  );
 }

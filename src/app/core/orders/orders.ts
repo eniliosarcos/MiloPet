@@ -287,6 +287,21 @@ export class Orders {
       // encajen, y ahí `nearestName` se calla por empate. Callarse no es una
       // respuesta: se juntan las dos fuentes y se pregunta con la lista (D25c).
       if (target !== undefined) {
+        // Antes de preguntar, una lectura fresca: el léxico vive en disco y se
+        // puede editar a mano, así que la copia en memoria puede estar vieja. Es
+        // el caso medido el 2026-11-01: la entrada estaba en el archivo y el
+        // renderer tenía cinco entradas de seis, así que preguntaba de más.
+        if (await this.refreshLexicon()) {
+          const again = parseCommand(heard, this.destinations());
+          detail.entries = this.learned().length;
+          detail.known = Object.keys(this.destinations()).length;
+
+          if (again.kind === 'action') {
+            detail.parsed = again.kind;
+            return this.act(again.action, detail);
+          }
+        }
+
         const candidates = await this.candidatesFor(target);
         detail.candidates = candidates.map((candidate) => candidate.option.label);
 
@@ -388,6 +403,32 @@ export class Orders {
   private async refreshInstalled(): Promise<void> {
     const apps = await this.milo.getInstalledApps();
     this.installedApps.set(apps);
+  }
+
+  /**
+   * Relee el léxico de disco. Devuelve si trajo algo distinto.
+   *
+   * El archivo se puede editar a mano y otra ventana puede cambiarlo, así que la
+   * copia en memoria no es de fiar cuando una orden no resuelve: se relee una vez
+   * y se re-evalúa. Si no cambió nada, no se paga segunda lectura.
+   */
+  private async refreshLexicon(): Promise<boolean> {
+    let entries;
+
+    try {
+      entries = await this.milo.getLexicon();
+    } catch {
+      return false;
+    }
+
+    const before = this.learned();
+    const changed =
+      entries.length !== before.length ||
+      entries.some((entry, index) => entry.canonical !== before[index]?.canonical);
+
+    if (changed) this.learned.set(entries);
+
+    return changed;
   }
 
   /**

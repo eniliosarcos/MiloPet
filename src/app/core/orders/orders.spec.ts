@@ -83,6 +83,42 @@ describe('Orders.run con el léxico en camino', () => {
   });
 });
 
+describe('Orders.run con el léxico en disco más nuevo', () => {
+  it('relee antes de preguntar cuando la copia en memoria no tiene la entrada', async () => {
+    const executed: MiloAction[] = [];
+    let reads = 0;
+
+    const bridge = {
+      ...bridgeWith(executed),
+      // La lectura del arranque llega sin la entrada; la de disco ya la tiene.
+      // Es el caso real: el renderer con cinco entradas y el archivo con seis.
+      async getLexicon() {
+        reads += 1;
+
+        return reads === 1
+          ? []
+          : [
+              {
+                canonical: 'aion 2',
+                target: { kind: 'steam' as const, appid: 3393110 },
+                aliases: ['ion 2'],
+              },
+            ];
+      },
+    } as unknown as MiloBridge;
+
+    TestBed.configureTestingModule({ providers: [{ provide: MILO, useValue: bridge }] });
+    const orders = TestBed.inject(Orders);
+
+    const report = await orders.run('abre ion 2');
+
+    // Sin la relectura, esto preguntaba «¿Lo abro?» por algo que ya estaba
+    // guardado (log real del 2026-11-01 20:05, `entries: 5`).
+    expect(report.state).toBe('done');
+    expect(executed).toEqual([{ kind: 'openSteamGame', appid: 3393110 }]);
+  });
+});
+
 describe('Orders.confirm', () => {
   it('abre lo elegido y avisa cuando el nombre ya es de otro programa', async () => {
     const executed: MiloAction[] = [];
