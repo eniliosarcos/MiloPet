@@ -26,6 +26,15 @@ export class Bubble {
    */
   readonly awaiting = input(false);
   /**
+   * Las filas de la lista, ya recortadas a la página que se está viendo.
+   *
+   * Llegan como etiquetas y no como acciones: la burbuja no ejecuta nada, solo
+   * numera lo que el bucle ya decidió ofrecer (D22).
+   */
+  readonly options = input<readonly string[]>([]);
+  /** Cuántos candidatos quedan detrás, para el «y N más». */
+  readonly more = input(0);
+  /**
    * Lo que Milo acaba de aprender, si esta interacción enseñó algo.
    *
    * La burbuja lo enseña con un «Deshacer»: aprender sin poder desaprender deja

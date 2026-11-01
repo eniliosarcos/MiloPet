@@ -291,6 +291,8 @@ const ERROR_MS = 4200;
 const DRAG_MAX_MS = 30_000;
 /** Tope duro de la escucha de una respuesta (D6). */
 const ANSWER_MS = 4000;
+/** Tope de cada página de la lista: leer tres nombres no cabe en cuatro segundos (D23). */
+const LIST_ANSWER_MS = 10_000;
 
 const findBubble = (fixture: ComponentFixture<App>) =>
   fixture.nativeElement.querySelector('.bubble') as HTMLElement | null;
@@ -822,6 +824,123 @@ describe('App', () => {
 
     expect(fake.lexicon).toEqual([]);
     expect(findBubble(fixture)?.textContent).toContain('Olvidado');
+  });
+
+  /** Los tres «World of Warcraft» de este equipo: el caso real del corte 2. */
+  const warcrafts: InstalledApp[] = [
+    { name: 'World of Warcraft', path: 'C:\\Juegos\\World of Warcraft.lnk' },
+    { name: 'World of Warcraft Beta', path: 'C:\\Juegos\\World of Warcraft Beta.lnk' },
+    { name: 'World of Warcraft Classic', path: 'C:\\Juegos\\World of Warcraft Classic.lnk' },
+    { name: 'World of Warcraft Public Test', path: 'C:\\Juegos\\World of Warcraft PTR.lnk' },
+  ];
+
+  /** Deja a Milo con la lista de candidatos abierta. */
+  async function openList(fixture: ComponentFixture<App>, heard = 'abre world of warcraft') {
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond(heard);
+    await flush();
+    fixture.detectChanges();
+  }
+
+  /** Contesta a la pregunta abierta con lo que se dice. */
+  async function answerList(fixture: ComponentFixture<App>, said: string) {
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond(said);
+    await flush();
+    fixture.detectChanges();
+  }
+
+  const rowsOf = (fixture: ComponentFixture<App>) =>
+    [...(fixture.nativeElement.querySelectorAll('.bubble__label') as NodeListOf<HTMLElement>)].map(
+      (row) => row.textContent?.trim(),
+    );
+
+  it('ofrece una lista cuando varios programas encajan con lo dictado', async () => {
+    fake.setInstalledApps(warcrafts);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture);
+
+    // Se pregunta, no se adivina: elegir uno de tres «World of Warcraft» en
+    // silencio sería abrir lo que el usuario no pidió.
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('Tengo 4 parecidos');
+    expect(rowsOf(fixture)).toEqual([
+      'World of Warcraft',
+      'World of Warcraft Beta',
+      'World of Warcraft Classic',
+    ]);
+    expect(fixture.nativeElement.querySelector('.bubble__more')?.textContent).toContain('y 1 más');
+    // Ofrecer no es hacer: ni se abrió ni se guardó nada.
+    expect(fake.executed).toHaveLength(0);
+    expect(fake.learned).toHaveLength(0);
+  });
+
+  it('abre el segundo con «el dos» y lo aprende con su nombre real', async () => {
+    fake.setInstalledApps(warcrafts);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture);
+    await answerList(fixture, 'el dos');
+
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: warcrafts[1].path }]);
+    expect(fake.learned).toEqual([
+      {
+        alias: 'world of warcraft',
+        canonical: 'world of warcraft beta',
+        path: warcrafts[1].path,
+      },
+    ]);
+  });
+
+  it('pagina con «otros» y estrena reloj en cada página', async () => {
+    fake.setInstalledApps(warcrafts);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture);
+    // Diez segundos, no los cuatro de un sí o no: hay tres nombres que leer.
+    expect(voice.lastOptions?.maxTotalMs).toBe(LIST_ANSWER_MS);
+
+    await answerList(fixture, 'otros');
+
+    // Segunda página con el cuarto, y ya no queda nada detrás.
+    expect(rowsOf(fixture)).toEqual(['World of Warcraft Public Test']);
+    expect(fixture.nativeElement.querySelector('.bubble__more')).toBeNull();
+    // La página nueva no se escucha con el reloj de la anterior.
+    expect(voice.lastOptions?.maxTotalMs).toBe(LIST_ANSWER_MS);
+
+    await answerList(fixture, 'el uno');
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: warcrafts[3].path }]);
+  });
+
+  it('un número fuera de rango dice cuáles hay y no abre nada', async () => {
+    fake.setInstalledApps(warcrafts);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture);
+    await answerList(fixture, 'el cuatro');
+
+    expect(fake.executed).toHaveLength(0);
+    expect(findBubble(fixture)?.textContent).toContain(
+      'Solo hay 3. Di «el uno» o «el dos» o «el tres».',
+    );
+    // Sigue preguntando: la lista está ahí y la respuesta se puede repetir.
+    expect(stateOf(fixture)).toBe('asking');
+    expect(rowsOf(fixture)).toHaveLength(3);
   });
 
   it('el clic derecho sobre Milo abre los ajustes', () => {

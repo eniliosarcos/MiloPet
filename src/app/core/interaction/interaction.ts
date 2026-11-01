@@ -4,7 +4,7 @@ import type { HotkeyRegistration, MascotState } from '../../../shared/ipc';
 import { parseAnswer } from '../../../shared/grammar';
 import { VOICE, type CaptureResult } from '../audio/capture';
 import { MILO } from '../milo/milo-bridge';
-import type { OrderReport, Question } from '../orders/orders';
+import type { OrderReport, Option } from '../orders/orders';
 import { Orders } from '../orders/orders';
 import type { LearnReceipt } from '../../../shared/lexicon';
 import { bubbleMessage } from '../stt/failure';
@@ -49,7 +49,25 @@ const ERROR_MS = 4200;
  */
 const ANSWER_MS = 4000;
 
-/** Silencio que cierra un «sí». Más corto que el de una orden: no hay frase que dictar. */
+/**
+ * Cuántas filas se enseñan de una vez (D22).
+ *
+ * La ventana mide 340 × 340, así que tres filas legibles es el techo real y no
+ * una preferencia estética. El resto se pide con «otros».
+ */
+const LIST_PAGE_SIZE = 3;
+
+/**
+ * Tope duro de cada página de la lista (D23).
+ *
+ * Diez segundos, no los cuatro de un sí o no: leer tres nombres y decidir no
+ * cabe ahí, y que la pregunta se cierre sola mientras se lee parece que Milo
+ * ignoró al usuario. El reloj se estrena en cada página, también en las que
+ * abre un «otros».
+ */
+const LIST_ANSWER_MS = 10_000;
+
+/** Silencio que cierra una respuesta de una palabra. */
 const ANSWER_HANGOVER_MS = 600;
 
 /** Tope de la respuesta hablada, por si alguien se enrolla después del sí. */
@@ -66,6 +84,9 @@ const ANSWER_ATTEMPTS = 2;
  */
 const RETRY_QUESTION = '¿Sí o no?';
 
+/** Repetición de una lista: aquí no vale «¿sí o no?», que no es lo que se pregunta. */
+const RETRY_LIST = 'Di un número u «otros».';
+
 /** Lo que se le pide al micrófono para una respuesta de una palabra. */
 const ANSWER_LISTEN = {
   maxTotalMs: ANSWER_MS,
@@ -79,6 +100,9 @@ const ANSWER_LISTEN = {
   calibrationFrames: 3,
   onsetMs: 50,
 } as const;
+
+/** La misma escucha, con el reloj de una página de la lista (D23). */
+const LISTEN_PAGE = { ...ANSWER_LISTEN, maxTotalMs: LIST_ANSWER_MS } as const;
 
 @Injectable({ providedIn: 'root' })
 export class Interaction {
@@ -110,6 +134,16 @@ export class Interaction {
   readonly leaving = signal(false);
   /** Hay una pregunta abierta y el micrófono esperando la respuesta. */
   readonly awaiting = signal(false);
+  /**
+   * Las filas visibles de la lista, en el orden en que se ofrecen.
+   *
+   * Es lo que la burbuja pinta y lo que el número dicho elige: si la burbuja y
+   * el bucle calcularan la página por su cuenta, un «el dos» abriría una cosa y
+   * señalaría otra.
+   */
+  readonly options = signal<readonly string[]>([]);
+  /** Cuántos candidatos quedan detrás, para el «y N más» de la burbuja. */
+  readonly more = signal(0);
   /**
    * Lo aprendido en la última interacción, mientras se puede deshacer.
    *
@@ -143,6 +177,8 @@ export class Interaction {
     // Lo aprendido de la interacción anterior ya no se puede deshacer: la
     // burbuja que lo enseñaba se va con el mensaje nuevo.
     this.learning.set(null);
+    // Y la lista anterior tampoco sigue en pie: su numeración era de otra pregunta.
+    this.clearOptions();
 
     // Una interacción nueva manda: se lleva por delante el mensaje anterior
     // aunque estuviera a medio desvanecer.
@@ -212,6 +248,12 @@ export class Interaction {
 
     this.busy = false;
 
+    // Varios parecidos: la lista manda sobre la pregunta de sí o no (D22).
+    if (report.state === 'asking' && report.options?.length) {
+      await this.choose(report.message, report.options, round);
+      return;
+    }
+
     if (report.state === 'asking' && report.confirm) {
       await this.ask(report.message, report.confirm, round);
       return;
@@ -227,7 +269,7 @@ export class Interaction {
    * consecuencia de una pregunta que Milo acaba de hacer, con tope duro y con un
    * conjunto cerrado de respuestas. Cualquier otra cosa no confirma nada.
    */
-  private async ask(question: string, confirm: Question, round: number): Promise<void> {
+  private async ask(question: string, confirm: Option, round: number): Promise<void> {
     this.busy = true;
     this.awaiting.set(true);
     this.tone.set('neutral');
@@ -301,8 +343,134 @@ export class Interaction {
     this.settle('Lo dejo.');
   }
 
+  /**
+   * La lista de candidatos: página, número y «otros» (D22–D24).
+   *
+   * Una página manda sobre otra cosa: el número dicho se refiere a lo que se
+   * está viendo, no a la lista entera. Por eso la página vive aquí y no en
+   * `Orders`: quien dibuja las filas y quien las cuenta tienen que ser el mismo,
+   * o «el dos» abre lo que no señala.
+   *
+   * El reloj se estrena en cada página (D23). Un «otros» no es un fallo, así que
+   * no gasta intento; lo que no gasta tampoco es paciencia: cada página tiene
+   * sus diez segundos y el silencio cierra la pregunta como en un sí o no.
+   */
+  private async choose(question: string, all: readonly Option[], round: number): Promise<void> {
+    this.busy = true;
+    this.awaiting.set(true);
+    this.tone.set('neutral');
+    this.state.set('asking');
+
+    const pages = Math.ceil(all.length / LIST_PAGE_SIZE);
+    let page = 0;
+    let misses = 0;
+
+    this.paintPage(question, all, page);
+
+    while (misses < ANSWER_ATTEMPTS) {
+      let capture: CaptureResult;
+      try {
+        capture = await this.voice.listen(LISTEN_PAGE);
+      } catch (error) {
+        if (!this.alive || round !== this.round) return;
+        this.endQuestion();
+        this.fail(error instanceof Error ? error.message : 'No pude escucharte.');
+        return;
+      }
+
+      if (!this.alive || round !== this.round) return;
+
+      // Ni una palabra en el tope: se abandona en silencio, igual que con una
+      // pregunta de sí o no. Culpar al usuario de no elegir sería peor.
+      if (!capture.heardSpeech) {
+        this.endQuestion();
+        this.startFade();
+        return;
+      }
+
+      const result = await this.milo.transcribe({
+        pcm: capture.pcm,
+        sampleRate: capture.sampleRate,
+      });
+
+      if (!this.alive || round !== this.round) return;
+
+      if (!result.ok) {
+        this.endQuestion();
+        this.fail(bubbleMessage(result.failure));
+        return;
+      }
+
+      const visible = this.pageOf(all, page);
+      const answer = parseAnswer(result.text);
+
+      if (answer?.kind === 'pick') {
+        const chosen = visible[answer.position - 1];
+
+        if (chosen) {
+          // Se cierra el cerrojo antes de ejecutar: entre el número y el
+          // resultado no hay nada que una pulsación nueva mejore.
+          this.awaiting.set(false);
+          const done = await this.orders.confirm(chosen);
+          if (!this.alive || round !== this.round) return;
+          this.busy = false;
+          this.show(done);
+          return;
+        }
+
+        // Fuera de rango: se dice qué números hay y no se abre nada (D24). Las
+        // filas siguen a la vista para poder contestar sin repetir la orden.
+        misses += 1;
+        this.message.set(numbersMessage(visible.length));
+        continue;
+      }
+
+      if (answer?.kind === 'more' && pages > 1) {
+        // Se vuelve a la primera página después de la última: un «otros» de más
+        // no puede dejar al usuario en un callejón sin salida.
+        page = (page + 1) % pages;
+        this.paintPage(question, all, page);
+        continue;
+      }
+
+      if (answer?.kind === 'no' || answer?.kind === 'cancel') {
+        this.endQuestion();
+        this.settle(answer.kind === 'no' ? 'Vale, lo dejo.' : 'Cancelado.');
+        return;
+      }
+
+      misses += 1;
+      if (misses < ANSWER_ATTEMPTS) this.message.set(RETRY_LIST);
+    }
+
+    this.endQuestion();
+    this.settle('Lo dejo.');
+  }
+
+  /** Pinta la página pedida: el texto de la pregunta, sus filas y las que quedan. */
+  private paintPage(question: string, all: readonly Option[], page: number): void {
+    const visible = this.pageOf(all, page);
+
+    this.message.set(question);
+    this.options.set(visible.map((option) => option.label));
+    this.more.set(Math.max(0, all.length - (page + 1) * LIST_PAGE_SIZE));
+  }
+
+  private pageOf(all: readonly Option[], page: number): readonly Option[] {
+    return all.slice(page * LIST_PAGE_SIZE, (page + 1) * LIST_PAGE_SIZE);
+  }
+
+  private clearOptions(): void {
+    this.options.set([]);
+    this.more.set(0);
+  }
+
   /** Pinta el resultado de una acción ya ejecutada. */
   private show(report: OrderReport): void {
+    // Una lista que ya se resolvió no puede seguir en pantalla: sus números
+    // apuntarían a algo que ya no está esperando nada.
+    this.clearOptions();
+
     if (report.state === 'failed') {
       this.fail(report.message);
       return;
@@ -342,6 +510,8 @@ export class Interaction {
   private endQuestion(): void {
     this.awaiting.set(false);
     this.busy = false;
+    // Lo que se ofrecía era de esta pregunta; cerrada, ya no es contestable.
+    this.clearOptions();
   }
 
   /** Deja un mensaje neutro con su tiempo de lectura. */
@@ -463,4 +633,20 @@ export class Interaction {
     this.timers.clear();
     this.fadeTimer = undefined;
   }
+}
+
+/**
+ * Qué números se pueden decir en esta página.
+ *
+ * Se enumeran en lugar de decir «del uno al nueve» para que la respuesta se
+ * pueda dar sin recordar cuántas filas había: la lista está en pantalla, pero el
+ * usuario está hablando, no mirando.
+ */
+function numbersMessage(count: number): string {
+  const words = ['uno', 'dos', 'tres'];
+
+  if (count === 1) return 'Solo hay uno. Di «el uno».';
+
+  const options = words.slice(0, count).map((word) => `«el ${word}»`);
+  return `Solo hay ${count}. Di ${options.join(' o ')}.`;
 }

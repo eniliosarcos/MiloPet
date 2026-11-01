@@ -42,6 +42,51 @@
   color: #991b1b;
 }
 
+// La lista de candidatos. Tres filas es el techo de 340 px (D22), así que el
+// tamaño va medido: una fila más y la burbuja empieza a tapar al personaje.
+.bubble__options {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble__option {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 0;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+// El número es lo que se dice en voz alta, así que tiene que leerse de un vistazo.
+.bubble__number {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+// Los nombres reales no caben: «World of Warcraft Public Test» se corta antes
+// que partir la burbuja en dos líneas.
+.bubble__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bubble__more {
+  display: block;
+  margin-top: 4px;
+  color: #475569;
+  font-size: 11.5px;
+}
+
 // La pista de la pregunta en espera. Sin ella, la burbuja parece un mensaje ya
 // terminado y el micrófono abierto no se nota (D6).
 .bubble__hint {

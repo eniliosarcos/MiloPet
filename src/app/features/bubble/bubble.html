@@ -12,8 +12,23 @@
     aria-live="polite"
   >
     {{ text() }}
+    @if (options().length) {
+      <ol class="bubble__options">
+        @for (label of options(); track $index) {
+          <li class="bubble__option">
+            <span class="bubble__number" aria-hidden="true">{{ $index + 1 }}</span>
+            <span class="bubble__label">{{ label }}</span>
+          </li>
+        }
+      </ol>
+      @if (more() > 0) {
+        <span class="bubble__more">y {{ more() }} más · di «otros»</span>
+      }
+    }
     @if (awaiting()) {
-      <span class="bubble__hint">Escuchando… di «sí» o «no»</span>
+      <span class="bubble__hint">{{
+        options().length ? 'Escuchando… di un número u «otros»' : 'Escuchando… di «sí» o «no»'
+      }}</span>
     }
     @if (learning(); as learned) {
       <span class="bubble__learned">

@@ -63,6 +63,10 @@ export class App {
   protected readonly awaiting = this.interaction.awaiting;
   /** Lo aprendido con deshacer disponible, si esta interacción enseñó algo. */
   protected readonly learning = this.interaction.learning;
+  /** Las filas visibles de la lista de candidatos, si Milo está preguntando. */
+  protected readonly options = this.interaction.options;
+  /** Cuántos candidatos quedan en las páginas siguientes. */
+  protected readonly more = this.interaction.more;
 
   /**
    * Modo dev de zonas: pinta los límites que no se ven (caja interactiva,

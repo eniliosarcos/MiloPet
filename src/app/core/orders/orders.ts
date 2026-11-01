@@ -7,14 +7,9 @@ import {
   type DestinationMap,
 } from '../../../shared/destinations';
 import type { ParsedCommand } from '../../../shared/grammar';
-import {
-  actionForDestination,
-  matchTarget,
-  nearestName,
-  normalizePhrase,
-  parseCommand,
-} from '../../../shared/grammar';
+import { actionForDestination, normalizePhrase, parseCommand } from '../../../shared/grammar';
 import type { InstalledApp } from '../../../shared/installed';
+import { rankInstalled } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
 import type { LearnReceipt, LexiconEntry } from '../../../shared/lexicon';
 import { canonicalOf, toDestinationMap } from '../../../shared/lexicon';
@@ -48,7 +43,16 @@ export interface OrderReport {
    * el léxico puede cambiar (otra ventana añade un alias), y un sí no puede
    * confirmar algo que ya no es lo que se preguntó (D6).
    */
-  readonly confirm?: Question;
+  readonly confirm?: Option;
+
+  /**
+   * Lo que Milo ofrece cuando varios programas encajan con lo dictado (D22).
+   *
+   * Viaja entera, sin paginar: la página es asunto del bucle, que es quien sabe
+   * cuántas filas caben y cuándo el usuario pidió «otros». Aquí solo está el
+   * orden decidido por parecido.
+   */
+  readonly options?: readonly Option[];
 
   /**
    * Lo que se aprendió al confirmar, para que la burbuja pueda deshacerlo.
@@ -60,13 +64,18 @@ export interface OrderReport {
 }
 
 /**
- * Lo que una pregunta lleva consigo.
+ * Una cosa que Milo puede hacer, con el nombre que se le enseña al usuario.
  *
- * `learn` es el alias que se guardará si el usuario dice que sí: `alias` es lo que
- * dijo y `canonical` el nombre real. Sin canónico, guardar «stiim» haría que la
+ * Es la misma forma para el «¿Era steam?» de una sola pista y para cada fila de
+ * la lista: elegir un número y contestar que sí acaban en la misma puerta, así
+ * que no hay dos maneras de ejecutar lo confirmado.
+ *
+ * `learn` es el alias que se guardará: `alias` es lo que dijo el usuario y
+ * `canonical` el nombre real. Sin canónico, guardar «stiim» haría que la
  * siguiente pregunta ofreciera la variante en vez del programa.
  */
-export interface Question {
+export interface Option {
+  readonly label: string;
   readonly action: MiloAction;
   readonly learn?: { readonly alias: string; readonly canonical?: string };
 }
@@ -94,15 +103,15 @@ export class Orders {
   );
 
   /**
-   * Lo que hay instalado en el equipo, con el nombre como clave.
+   * Lo que hay instalado en el equipo.
    *
    * Es un índice aparte del léxico (D17): no se persiste y se pregunta al main.
    * Se carga al arrancar para que la primera orden no espere, y se vuelve a
    * pedir cuando una búsqueda falla, para que instalar algo con Milo abierto no
-   * obligue a reiniciar.
+   * obligue a reiniciar. Se guarda como lista y no como mapa porque una lista es
+   * justo lo que la búsqueda devuelve: varios parecidos, ordenados.
    */
   private readonly installedApps = signal<readonly InstalledApp[]>([]);
-  private readonly installed = computed<DestinationMap>(() => toInstalledMap(this.installedApps()));
 
   constructor() {
     void this.milo.getLexicon().then((entries) => this.learned.set(entries));
@@ -138,6 +147,7 @@ export class Orders {
           // personaje, no solo el texto.
           state: 'asking',
           confirm: {
+            label: canonical,
             action: actionForDestination(destination),
             learn: { alias: target, canonical },
           },
@@ -147,8 +157,12 @@ export class Orders {
       // Segunda oportunidad: quizá el destino no está en el léxico porque nunca
       // se aprendió, pero el programa sí está instalado (D18 de la fase 4).
       if (target !== undefined) {
-        const found = await this.findInstalled(target);
-        if (found) return this.suggestInstalled(found, target);
+        const candidates = await this.findInstalled(target);
+
+        // Una sola pista es una pregunta; varias son una lista (D22). Elegir por
+        // el usuario cuando hay tres «World of Warcraft» sería adivinar.
+        if (candidates.length === 1) return this.suggestInstalled(candidates[0], target);
+        if (candidates.length > 1) return this.suggestList(candidates, target);
       }
 
       return { message: describeMiss(parsed, heard), state: 'failed' };
@@ -158,29 +172,18 @@ export class Orders {
   }
 
   /**
-   * Busca lo dictado en lo instalado, y solo vale la pena preguntar si hay un
-   * candidato claro.
+   * Busca lo dictado en lo instalado y devuelve todo lo que se le parece.
    *
    * El primer intento usa el índice que ya hay; si no aparece nada se vuelve a
    * pedir al main, porque el usuario pudo instalar el programa con Milo abierto.
    * Es el único camino que paga una lectura extra, y solo cuando ya iba a fallar.
    */
-  private async findInstalled(target: string): Promise<InstalledApp | undefined> {
-    const first = this.matchInstalled(target);
-    if (first) return first;
+  private async findInstalled(target: string): Promise<InstalledApp[]> {
+    const first = rankInstalled(target, this.installedApps());
+    if (first.length > 0) return first;
 
     await this.refreshInstalled();
-    return this.matchInstalled(target);
-  }
-
-  private matchInstalled(target: string): InstalledApp | undefined {
-    const map = this.installed();
-    // Misma regla que la gramática: el nombre exacto o el recorte manda; si no,
-    // una pista por parecido. En ambos casos se pregunta, nunca se ejecuta solo.
-    const name = matchTarget(target, map) ?? nearestName(target, map);
-    if (name === undefined) return undefined;
-
-    return this.installedApps().find((app) => normalizePhrase(app.name) === name);
+    return rankInstalled(target, this.installedApps());
   }
 
   private async refreshInstalled(): Promise<void> {
@@ -200,9 +203,30 @@ export class Orders {
       message: `Tengo ${app.name} instalado. ¿Lo abro?`,
       state: 'asking',
       confirm: {
+        label: app.name,
         action: { kind: 'openApp', path: app.path },
         learn: { alias: heardTarget, canonical: normalizePhrase(app.name) },
       },
+    };
+  }
+
+  /**
+   * La lista de candidatos (D22).
+   *
+   * Igual que la pregunta de una sola pista, no abre nada: devuelve la lista y
+   * el bucle espera un número o un «otros». Se guarda el alias dictado con el
+   * canónico del elegido, así que aprender sirve para esa variante y no para
+   * las otras dos.
+   */
+  private suggestList(apps: readonly InstalledApp[], heardTarget: string): OrderReport {
+    return {
+      message: `Tengo ${apps.length} parecidos. ¿Cuál abro?`,
+      state: 'asking',
+      options: apps.map((app) => ({
+        label: app.name,
+        action: { kind: 'openApp', path: app.path },
+        learn: { alias: heardTarget, canonical: normalizePhrase(app.name) },
+      })),
     };
   }
 
@@ -218,7 +242,7 @@ export class Orders {
    * abrir, no a un trámite. Si se guarda mal, la próxima vez vuelve a preguntar,
    * que es exactamente el estado anterior.
    */
-  async confirm(decision: Question): Promise<OrderReport> {
+  async confirm(decision: Option): Promise<OrderReport> {
     const { action } = decision;
 
     const learned =
@@ -260,17 +284,6 @@ export class Orders {
       ? { message: describeDone(action, result), state: 'done' }
       : { message: describeFailure(result), state: 'failed' };
   }
-}
-
-/** Convierte el índice de lo instalado en destinos, con el nombre normalizado por clave. */
-function toInstalledMap(apps: readonly InstalledApp[]): DestinationMap {
-  const map: Record<string, Destination> = {};
-
-  for (const app of apps) {
-    map[normalizePhrase(app.name)] = { kind: 'app', path: app.path };
-  }
-
-  return map;
 }
 
 function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
