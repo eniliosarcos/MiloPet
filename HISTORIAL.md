@@ -14,7 +14,7 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 **Por qué:** el caso medido: «world of warcraft» + «world of warcraft classic» en el léxico → «abre warcraft» no preguntaba nada; y el conflicto de D25c era invisible, se abría sin mencionarlo.
 **Tocó:** `src/app/core/orders/{orders.ts,orders.spec.ts}`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D25c, D30).
 **Aprendido:** el conflicto de guardado es casi inalcanzable por sí solo — la pista del léxico intercepta antes que el índice, y el destino del candidato coincide con el del dueño. Lo que sí ocurre es el empate del léxico, que es el que pedía lista. Y `as unknown as MiloBridge` en el spec es deuda consciente: tipar los cien métodos del puente para usar cinco no paga.
-**Commits:** _pendiente_
+**Commits:** `506c83c`
 
 ### 2026-11-01 — Una palabra dentro del nombre ya es una pista · fix
 
