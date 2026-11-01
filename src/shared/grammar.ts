@@ -401,8 +401,8 @@ export function nameScore(target: string, name: string): number | undefined {
   // Los números se comparan por valor y no por letra: Steam escribe «Age of
   // Empires II», el dictado dice «age of empires dos» y el STT puede devolver
   // «age of empires 2». Sin esto, media biblioteca es invisible por voz.
-  const a = canonicalNumbers(target);
-  const b = canonicalNumbers(name);
+  const a = phoneticText(canonicalNumbers(target));
+  const b = phoneticText(canonicalNumbers(name));
 
   if (b === a) return 0;
   if (b.startsWith(a)) return 1;
@@ -410,6 +410,45 @@ export function nameScore(target: string, name: string): number | undefined {
 
   const distance = editDistance(a, b, NEAREST_LIMIT);
   return distance > NEAREST_LIMIT ? undefined : 3 + distance;
+}
+
+/**
+ * Deja un texto como suena, para comparar lo que se escribe distinto y se dice
+ * igual.
+ *
+ * El caso que lo trajo: «age of mitology retalt» contra «Age of Mythology:
+ * Retold». Nadie teclea así; se **pronuncia** así, con fonética española sobre un
+ * nombre inglés, y la distancia de letras no es la herramienta. Con esto
+ * `mythology` y `mitology` quedan idénticas, y `retold`/`retalt` a una edición.
+ *
+ * Solo se aplica al calcular parecido: el camino que ejecuta sigue viendo el
+ * texto tal cual, así que el peor caso sigue siendo una pregunta de más (D29).
+ */
+function phoneticText(text: string): string {
+  return text
+    .split(' ')
+    .map((word) => phoneticWord(word))
+    .join(' ');
+}
+
+/** Las reglas, cortas y justificadas una por una. */
+function phoneticWord(word: string): string {
+  return (
+    word
+      // «ph» suena a «f»: «pharmacy» / «farmacy».
+      .replace(/ph/g, 'f')
+      // La «h» detrás de consonante es muda en español: «mythology» → «mytology».
+      .replace(/([bcdfgklmnprstvz])h/g, '$1')
+      // La «y» se escribe «i» al oírla: «mythology» → «mitology».
+      .replace(/y/g, 'i')
+      // «ck» y «qu» son el mismo sonido que «k».
+      .replace(/ck|qu/g, 'k')
+      // La «d» final se ensordece en «t»: «retold» → «retolt».
+      .replace(/d$/, 't')
+      // Una consonante doble suena igual que una: «league» → «legue» no, pero
+      // «ll»/«rr»/«tt» sí, y colapsarlas evita diferencias que nadie pronuncia.
+      .replace(/(.)\1+/g, '$1')
+  );
 }
 
 /** Los números que alguien dice en voz alta y acaban siendo una cifra. */

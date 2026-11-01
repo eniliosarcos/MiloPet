@@ -366,4 +366,14 @@ describe('nameScore y las palabras que casi son', () => {
   it('no ofrece media palabra suelta', () => {
     expect(nameScore('craft', 'world of warcraft')).toBeUndefined();
   });
+
+  it('encuentra el nombre cuando el dictado lo escribe como suena', () => {
+    // Medido: «age of mitology retalt» no encontraba «Age of Mythology: Retold».
+    // No son erratas de tecleo, es fonética española sobre un nombre inglés.
+    expect(nameScore('age of mitology retalt', 'age of mythology retold')).toBe(2);
+  });
+
+  it('no iguala nombres que solo se parecen en el sonido de una letra suelta', () => {
+    expect(nameScore('spotify', 'steam')).toBeUndefined();
+  });
 });
