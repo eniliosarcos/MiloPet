@@ -572,7 +572,12 @@ function looksLikeDomain(target: string): boolean {
  * gramática habría ejecutado, no una parecida.
  */
 export function actionForDestination(destination: Destination): MiloAction {
-  return destination.kind === 'url'
-    ? { kind: 'openUrl', url: destination.url }
-    : { kind: 'openApp', path: destination.path };
+  switch (destination.kind) {
+    case 'url':
+      return { kind: 'openUrl', url: destination.url };
+    case 'app':
+      return { kind: 'openApp', path: destination.path };
+    case 'steam':
+      return { kind: 'openSteamGame', appid: destination.appid };
+  }
 }

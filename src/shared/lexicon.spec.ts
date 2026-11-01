@@ -77,6 +77,25 @@ describe('checkEntry', () => {
     });
   });
 
+  it('acepta un juego de Steam y guarda su appid', () => {
+    // Es lo que permite que un juego aprendido no pregunte cada vez (D25): el
+    // archivo gana un `kind` más y no hay migración que hacer.
+    expect(checkEntry({ alias: 'contra', canonical: 'Counter-Strike', appid: 10 })).toEqual({
+      ok: true,
+      entry: {
+        canonical: 'counter strike',
+        target: { kind: 'steam', appid: 10 },
+        aliases: ['contra'],
+      },
+    });
+  });
+
+  it('rechaza un appid que no es un entero positivo', () => {
+    for (const appid of [0, -10, 1.5, Number.NaN]) {
+      expect(checkEntry({ alias: 'x', appid })).toEqual({ ok: false, failure: 'appid' });
+    }
+  });
+
   it('rechaza lo que no es una web abrible', () => {
     for (const url of [
       'file:///C:/Windows/System32/calc.exe',
@@ -290,6 +309,23 @@ describe('parseStored', () => {
     expect(
       parseStored([{ canonical: 'steam', target: spotify.target, aliases: ['stiim'] }]),
     ).toEqual([{ canonical: 'steam', target: spotify.target, aliases: ['stiim'] }]);
+  });
+
+  it('lee una entrada de Steam escrita por esta versión', () => {
+    // El formato no cambia de número por un `kind` más: la entrada se lee igual.
+    const entries = [
+      { canonical: 'counter-strike', target: { kind: 'steam', appid: 10 }, aliases: [] },
+    ];
+
+    expect(parseStored(entries)).toEqual(entries);
+  });
+
+  it('ignora una entrada de Steam con un appid que no sirve', () => {
+    // Un archivo editado a mano puede traer cualquier cosa: se descarta la entrada
+    // y no se inventa un destino.
+    expect(
+      parseStored([{ canonical: 'x', target: { kind: 'steam', appid: 0 }, aliases: [] }]),
+    ).toEqual([]);
   });
 
   it('convierte v1 sin perder nombres y fusiona los que van al mismo sitio', () => {

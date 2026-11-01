@@ -38,17 +38,31 @@ export interface MoveMiloAction {
   readonly screen: number;
 }
 
+/**
+ * Abrir un juego de Steam por su número (D26).
+ *
+ * Lleva un `appid` y no una URI a propósito: el catálogo acepta `http` y `https`
+ * y eso no se relaja con una URL libre. El renderer manda un número; el proceso
+ * main compone `steam://rungameid/<appid>`. El modelo —hoy la gramática, mañana
+ * un LLM— sigue sin poder inventar un esquema.
+ */
+export interface OpenSteamGameAction {
+  readonly kind: 'openSteamGame';
+  /** Identificador del juego en Steam. Entero positivo, ya validado. */
+  readonly appid: number;
+}
+
 /** Todo lo que Milo puede ejecutar hoy. Si un caso no está aquí, no se ejecuta. */
-export type MiloAction = OpenUrlAction | OpenAppAction | MoveMiloAction;
+export type MiloAction = OpenUrlAction | OpenAppAction | MoveMiloAction | OpenSteamGameAction;
 
 /**
  * Por qué se rechazó algo que decía ser una acción.
  *
- * Son cuatro y no diez a propósito: el usuario no necesita distinguir "el
+ * Son cinco y no diez a propósito: el usuario no necesita distinguir "el
  * esquema era `javascript:`" de "la URL no parsea". Las dos cosas significan lo
  * mismo en la burbuja: solo abro enlaces http o https.
  */
-export type ActionRejection = 'kind' | 'url' | 'app' | 'screen';
+export type ActionRejection = 'kind' | 'url' | 'app' | 'appid' | 'screen';
 
 /** Resultado de validar algo que viene de fuera. El rechazo viaja, no se lanza. */
 export type ParsedAction =
@@ -62,6 +76,14 @@ export type ParsedAction =
  * es basura o un intento de marear al validador.
  */
 const MAX_URL_LENGTH = 2048;
+
+/**
+ * Tope de un appid de Steam.
+ *
+ * Los appid son enteros de 32 bits sin signo; el máximo de un entero seguro en
+ * JavaScript es 2^53, así que un número más grande no es un appid, es basura.
+ */
+const MAX_APPID = 2_147_483_647;
 
 /**
  * Extensiones que sabemos lanzar.
@@ -121,6 +143,17 @@ export function parseAction(value: unknown): ParsedAction {
       return Number.isInteger(screen) && (screen as number) >= 1
         ? { ok: true, action: { kind: 'moveMilo', screen: screen as number } }
         : { ok: false, rejection: 'screen' };
+    }
+
+    case 'openSteamGame': {
+      const appid = candidate['appid'];
+
+      // Entero positivo y dentro del rango de un appid de Steam. Un `3.5`, un
+      // `"3"` o un `0` no son juegos: se rechazan en la puerta y no se
+      // "arreglan" por el camino.
+      return Number.isInteger(appid) && (appid as number) >= 1 && (appid as number) <= MAX_APPID
+        ? { ok: true, action: { kind: 'openSteamGame', appid: appid as number } }
+        : { ok: false, rejection: 'appid' };
     }
 
     // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no

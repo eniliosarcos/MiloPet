@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { isNoiseShortcut, rankInstalled, toInstalledApps, type Shortcut } from './installed';
+import {
+  isNoiseShortcut,
+  rankInstalled,
+  toInstalledApps,
+  toInstalledIndex,
+  type Shortcut,
+} from './installed';
+import type { SteamGame } from './steam';
 
 /** Un acceso directo con una ruta inventada: aquí solo importa el nombre. */
 const link = (name: string, path = `C:\\Milo\\${name}.lnk`): Shortcut => ({ name, path });
@@ -49,7 +56,7 @@ describe('toInstalledApps', () => {
     // Un solo Firefox, y el que se queda es el primero que llegó, que es el del
     // usuario: la carpeta del sistema se lee después a propósito.
     expect(apps).toHaveLength(1);
-    expect(apps[0].path).toBe(user.path);
+    expect(apps[0].launch).toEqual({ kind: 'app', path: user.path });
   });
 
   it('trata como el mismo programa un nombre con guion y con espacio', () => {
@@ -66,6 +73,40 @@ describe('toInstalledApps', () => {
 
   it('ignora accesos con nombre vacío', () => {
     expect(toInstalledApps([link('   '), link('Steam')])).toHaveLength(1);
+  });
+});
+
+describe('toInstalledIndex', () => {
+  const game = (appid: number, name: string): SteamGame => ({ appid, name });
+
+  it('junta accesos y juegos en una sola lista, alfabética', () => {
+    const apps = toInstalledIndex(
+      [link('Discord')],
+      [game(70, 'Half-Life'), game(10, 'Counter-Strike')],
+    );
+
+    expect(apps.map((app) => app.name)).toEqual(['Counter-Strike', 'Discord', 'Half-Life']);
+  });
+
+  it('marca el juego como destino de Steam, no como ruta', () => {
+    const [only] = toInstalledIndex([], [game(813780, 'Age of Empires II')]);
+
+    expect(only.launch).toEqual({ kind: 'steam', appid: 813780 });
+  });
+
+  it('deja ganar al acceso directo cuando se llaman igual', () => {
+    // Pasa de verdad: «Counter-Strike» está en el menú Inicio y además es un
+    // juego de Steam. El acceso abre sin depender de Steam, así que se queda él.
+    const apps = toInstalledIndex([link('Counter-Strike')], [game(10, 'Counter-Strike')]);
+
+    expect(apps).toHaveLength(1);
+    expect(apps[0].launch.kind).toBe('app');
+  });
+
+  it('no repite un juego aunque el índice lo traiga dos veces', () => {
+    const apps = toInstalledIndex([], [game(10, 'Counter-Strike'), game(10, 'counter strike')]);
+
+    expect(apps).toHaveLength(1);
   });
 });
 

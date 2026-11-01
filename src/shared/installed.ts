@@ -1,4 +1,6 @@
 import { nameScore, normalizePhrase } from './grammar';
+import type { Destination } from './destinations';
+import type { SteamGame } from './steam';
 
 /**
  * Lo que hay instalado en el equipo, según el menú Inicio.
@@ -12,12 +14,18 @@ import { nameScore, normalizePhrase } from './grammar';
  * escritos a mano, sin tocar el sistema de archivos.
  */
 
-/** Un programa que Milo puede lanzar, con el nombre que enseña el menú Inicio. */
+/** Un programa que Milo puede lanzar, con el nombre que se le enseña al usuario. */
 export interface InstalledApp {
-  /** Nombre legible, sin la extensión del acceso directo. */
+  /** Nombre legible: el del acceso directo sin extensión, o el que escribe Steam. */
   readonly name: string;
-  /** La ruta del `.lnk` que lo lanza, ya absoluta. */
-  readonly path: string;
+  /**
+   * Adónde manda el índice.
+   *
+   * Es un destino y no una ruta porque un juego de Steam no tiene ruta que Milo
+   * pueda abrir: tiene un número. Con el destino, quien construye la acción mira
+   * el `kind` igual que en el léxico, y no hay dos formas de abrir lo mismo.
+   */
+  readonly launch: Destination;
 }
 
 /** Un acceso directo leído del menú Inicio, antes de filtrar. */
@@ -68,10 +76,43 @@ export function toInstalledApps(shortcuts: readonly Shortcut[]): InstalledApp[] 
     if (key.length === 0 || seen.has(key)) continue;
 
     seen.add(key);
-    apps.push({ name, path: shortcut.path });
+    apps.push({ name, launch: { kind: 'app', path: shortcut.path } });
   }
 
-  return apps.sort((a, b) => normalizePhrase(a.name).localeCompare(normalizePhrase(b.name), 'es'));
+  return apps.sort(byName);
+}
+
+/**
+ * El índice completo: los accesos del menú Inicio más los juegos de Steam.
+ *
+ * El `.lnk` gana cuando un juego y su acceso directo se llaman igual: el acceso
+ * abre el programa sin depender de que Steam esté corriendo, y ofrecer los dos
+ * sería una lista con dos filas para la misma cosa.
+ *
+ * Vive aquí y no en `app-index.ts` porque la regla es lógica pura: el archivo del
+ * main solo lee textos.
+ */
+export function toInstalledIndex(
+  shortcuts: readonly Shortcut[],
+  games: readonly SteamGame[],
+): InstalledApp[] {
+  const apps = toInstalledApps(shortcuts);
+  const seen = new Set(apps.map((app) => normalizePhrase(app.name)));
+
+  for (const game of games) {
+    const key = normalizePhrase(game.name);
+    if (key.length === 0 || seen.has(key)) continue;
+
+    seen.add(key);
+    apps.push({ name: game.name, launch: { kind: 'steam', appid: game.appid } });
+  }
+
+  return apps.sort(byName);
+}
+
+/** Alfabético y estable: el desempate de `rankInstalled` depende de esto. */
+function byName(a: InstalledApp, b: InstalledApp): number {
+  return normalizePhrase(a.name).localeCompare(normalizePhrase(b.name), 'es');
 }
 
 /**

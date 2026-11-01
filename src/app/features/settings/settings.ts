@@ -335,7 +335,7 @@ export class Settings {
     return normalizePhrase(description) === entry.canonical ? null : description;
   }
 
-  /** Cómo se lee un destino en la lista: el dominio, o el nombre del programa. */
+  /** Cómo se lee un destino en la lista: el dominio, el programa o el juego. */
   protected describe(target: Destination): string {
     if (target.kind === 'url') {
       try {
@@ -344,6 +344,9 @@ export class Settings {
         return target.url;
       }
     }
+
+    // Un juego no tiene ruta que enseñar: el número no le dice nada al usuario.
+    if (target.kind === 'steam') return 'juego de Steam';
 
     const name = target.path.slice(
       Math.max(target.path.lastIndexOf('\\'), target.path.lastIndexOf('/')) + 1,
@@ -369,6 +372,9 @@ function lexiconMessage(failure: LexiconEditFailure): string {
 
     case 'path':
       return 'Esa ruta no es un .exe o un .lnk con ruta absoluta.';
+
+    case 'appid':
+      return 'Ese juego no tiene un número de Steam válido.';
 
     case 'missing':
       return 'No encuentro ese archivo en este equipo.';

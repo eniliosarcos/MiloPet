@@ -39,10 +39,11 @@ export interface LexiconEntry {
  */
 export type LexiconDraft =
   | { readonly alias: string; readonly canonical?: string; readonly url: string }
-  | { readonly alias: string; readonly canonical?: string; readonly path: string };
+  | { readonly alias: string; readonly canonical?: string; readonly path: string }
+  | { readonly alias: string; readonly canonical?: string; readonly appid: number };
 
 /** Los motivos por los que un borrador no sirve, ya clasificados. */
-export type LexiconFailure = 'alias' | 'url' | 'path';
+export type LexiconFailure = 'alias' | 'url' | 'path' | 'appid';
 
 /** Por qué no se pudo aplicar un cambio sobre lo ya aprendido. */
 export type LexiconConflict = 'conflict';
@@ -75,9 +76,10 @@ export type LexiconApply =
 
 /** ¿Dos destinos apuntan al mismo sitio? */
 export function sameTarget(a: Destination, b: Destination): boolean {
-  return a.kind === 'url'
-    ? b.kind === 'url' && a.url === b.url
-    : b.kind === 'app' && a.path === b.path;
+  if (a.kind === 'url') return b.kind === 'url' && a.url === b.url;
+  if (a.kind === 'app') return b.kind === 'app' && a.path === b.path;
+
+  return b.kind === 'steam' && a.appid === b.appid;
 }
 
 /** Todos los nombres por los que responde una entrada. */
@@ -105,6 +107,13 @@ export function checkEntry(draft: LexiconDraft): LexiconCheck {
     return url
       ? { ok: true, entry: { canonical, target: { kind: 'url', url }, aliases } }
       : { ok: false, failure: 'url' };
+  }
+
+  if ('appid' in draft) {
+    const appid = draft.appid;
+    return Number.isInteger(appid) && appid >= 1
+      ? { ok: true, entry: { canonical, target: { kind: 'steam', appid }, aliases } }
+      : { ok: false, failure: 'appid' };
   }
 
   const path = (draft.path ?? '').trim();
@@ -336,12 +345,23 @@ function asLegacy(value: unknown): { alias: string; target: Destination } | null
 function asTarget(value: unknown): Destination | null {
   if (typeof value !== 'object' || value === null) return null;
 
-  const target = value as { kind?: unknown; url?: unknown; path?: unknown };
+  const target = value as { kind?: unknown; url?: unknown; path?: unknown; appid?: unknown };
   if (target.kind === 'url' && typeof target.url === 'string') {
     return { kind: 'url', url: target.url };
   }
   if (target.kind === 'app' && typeof target.path === 'string') {
     return { kind: 'app', path: target.path };
+  }
+  // Los juegos de Steam llegaron después de v2 y no rompen el formato: la
+  // entrada gana un `kind` más. Una versión anterior de Milo ignora estas
+  // entradas en vez de confundirlas con otra cosa.
+  if (
+    target.kind === 'steam' &&
+    typeof target.appid === 'number' &&
+    Number.isInteger(target.appid) &&
+    target.appid >= 1
+  ) {
+    return { kind: 'steam', appid: target.appid };
   }
 
   return null;

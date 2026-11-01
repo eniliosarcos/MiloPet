@@ -24,6 +24,9 @@ export async function executeAction(action: MiloAction): Promise<ActionResult> {
     case 'openApp':
       return openApp(action.path);
 
+    case 'openSteamGame':
+      return openSteamGame(action.appid);
+
     case 'moveMilo': {
       const outcome = moveWindowToScreen(action.screen);
 
@@ -67,6 +70,23 @@ async function openApp(path: string): Promise<ActionResult> {
     const error = await shell.openPath(path);
 
     return error.length === 0 ? { ok: true } : { ok: false, failure: 'unknown' };
+  } catch {
+    return { ok: false, failure: 'unknown' };
+  }
+}
+
+/**
+ * Abre un juego por la URI de Steam (D26).
+ *
+ * El `appid` ya pasó por `parseAction`: es un entero positivo. Aquí no se
+ * interpola un texto libre, se concatena un número a un esquema fijo, así que el
+ * modelo no puede inventarse una URI ni un `exec`. Si Steam no está instalado,
+ * `openExternal` rechaza y eso se cuenta como fallo.
+ */
+async function openSteamGame(appid: number): Promise<ActionResult> {
+  try {
+    await shell.openExternal(`steam://rungameid/${appid}`);
+    return { ok: true };
   } catch {
     return { ok: false, failure: 'unknown' };
   }

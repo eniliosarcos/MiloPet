@@ -60,7 +60,11 @@ describe('Orders.confirm', () => {
     const report = await orders.confirm({
       label: 'World of Warcraft Public Test',
       action: { kind: 'openApp', path: 'F:\\Juegos\\World of Warcraft.lnk' },
-      learn: { alias: 'world of warcraft', canonical: 'world of warcraft public test' },
+      learn: {
+        alias: 'world of warcraft',
+        canonical: 'world of warcraft public test',
+        target: { kind: 'app', path: 'F:\\Juegos\\World of Warcraft.lnk' },
+      },
     });
 
     expect(executed).toEqual([{ kind: 'openApp', path: 'F:\\Juegos\\World of Warcraft.lnk' }]);

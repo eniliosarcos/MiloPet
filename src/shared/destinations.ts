@@ -7,9 +7,11 @@
  * construye la acción mira el `kind` y no adivina.
  */
 
-/** Abrir una web, o lanzar un programa instalado. */
+/** Abrir una web, lanzar un programa instalado o un juego de Steam. */
 export type Destination =
-  { readonly kind: 'url'; readonly url: string } | { readonly kind: 'app'; readonly path: string };
+  | { readonly kind: 'url'; readonly url: string }
+  | { readonly kind: 'app'; readonly path: string }
+  | { readonly kind: 'steam'; readonly appid: number };
 
 /** Los nombres que Milo reconoce, en minúsculas y sin acentos. */
 export type DestinationMap = Readonly<Record<string, Destination>>;

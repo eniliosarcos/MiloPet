@@ -130,6 +130,40 @@ describe('parseAction', () => {
       action: { kind: 'moveMilo', screen: 2 },
     });
   });
+
+  it('acepta `openSteamGame` con un appid entero positivo', () => {
+    expect(parseAction({ kind: 'openSteamGame', appid: 813780 })).toEqual({
+      ok: true,
+      action: { kind: 'openSteamGame', appid: 813780 },
+    });
+  });
+
+  it('rechaza un appid que no es un entero positivo', () => {
+    // La acción viaja por IPC y no es de fiar: aquí se cierra la puerta, no en el
+    // ejecutor. `3.5`, `"10"` o `0` no son juegos de Steam.
+    for (const appid of [
+      0,
+      -10,
+      1.5,
+      '10',
+      null,
+      undefined,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]) {
+      expect(parseAction({ kind: 'openSteamGame', appid })).toEqual({
+        ok: false,
+        rejection: 'appid',
+      });
+    }
+  });
+
+  it('rechaza un appid fuera del rango de un entero de 32 bits', () => {
+    expect(parseAction({ kind: 'openSteamGame', appid: 2_147_483_648 })).toEqual({
+      ok: false,
+      rejection: 'appid',
+    });
+  });
 });
 
 describe('normalizeUrl', () => {

@@ -15,6 +15,15 @@ import {
 } from './core/audio/capture';
 import { MILO } from './core/milo/milo-bridge';
 
+/** Un acceso del menú Inicio, ya con la forma que entrega el índice. */
+const installedApp = (name: string, path: string): InstalledApp => ({
+  name,
+  launch: { kind: 'app', path },
+});
+
+/** La ruta de un acceso, para comparar contra lo que se ejecutó. */
+const pathOf = (app: InstalledApp): string => (app.launch.kind === 'app' ? app.launch.path : '');
+
 /**
  * Sustituto mínimo del puente de Electron, para poder probar la máquina de
  * estados sin abrir una ventana real.
@@ -758,7 +767,7 @@ describe('App', () => {
   });
 
   it('encuentra lo instalado y solo lo aprende si contestas que sí', async () => {
-    const steam = { name: 'Steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' };
+    const steam = installedApp('Steam', 'C:\\Program Files (x86)\\Steam\\steam.exe');
     fake.setInstalledApps([steam]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -788,7 +797,7 @@ describe('App', () => {
     await flush();
     fixture.detectChanges();
 
-    expect(fake.executed).toEqual([{ kind: 'openApp', path: steam.path }]);
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: pathOf(steam) }]);
     // Se guarda lo dictado **con** su nombre canónico: la próxima vez «stiim»
     // coincide exacto, pero la pregunta y Ajustes siguen diciendo «steam».
     expect(fake.learned).toEqual([
@@ -796,8 +805,42 @@ describe('App', () => {
     ]);
   });
 
+  it('un juego de Steam se anuncia como juego, se abre por su appid y se aprende igual', async () => {
+    fake.setInstalledApps([{ name: 'Counter-Strike', launch: { kind: 'steam', appid: 10 } }]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre counter');
+    await flush();
+    fixture.detectChanges();
+
+    // D28: «Tengo Counter-Strike instalado» no dice si abre el juego o una
+    // carpeta. Una palabra evita la duda.
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('Tengo el juego de Steam Counter-Strike');
+    expect(fake.executed).toHaveLength(0);
+
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('sí');
+    await flush();
+    fixture.detectChanges();
+
+    // Abrir un juego no compone una URI en el renderer: manda el número (D26).
+    expect(fake.executed).toEqual([{ kind: 'openSteamGame', appid: 10 }]);
+    // Y se aprende con el appid, así que la próxima vez no pregunta.
+    expect(fake.learned).toEqual([{ alias: 'counter', canonical: 'counter strike', appid: 10 }]);
+  });
+
   it('deshacer el aprendizaje quita el alias en el mismo momento', async () => {
-    const steam = { name: 'Steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' };
+    const steam = installedApp('Steam', 'C:\\Program Files (x86)\\Steam\\steam.exe');
     fake.setInstalledApps([steam]);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -834,10 +877,10 @@ describe('App', () => {
 
   /** Los tres «World of Warcraft» de este equipo: el caso real del corte 2. */
   const warcrafts: InstalledApp[] = [
-    { name: 'World of Warcraft', path: 'C:\\Juegos\\World of Warcraft.lnk' },
-    { name: 'World of Warcraft Beta', path: 'C:\\Juegos\\World of Warcraft Beta.lnk' },
-    { name: 'World of Warcraft Classic', path: 'C:\\Juegos\\World of Warcraft Classic.lnk' },
-    { name: 'World of Warcraft Public Test', path: 'C:\\Juegos\\World of Warcraft PTR.lnk' },
+    installedApp('World of Warcraft', 'C:\\Juegos\\World of Warcraft.lnk'),
+    installedApp('World of Warcraft Beta', 'C:\\Juegos\\World of Warcraft Beta.lnk'),
+    installedApp('World of Warcraft Classic', 'C:\\Juegos\\World of Warcraft Classic.lnk'),
+    installedApp('World of Warcraft Public Test', 'C:\\Juegos\\World of Warcraft PTR.lnk'),
   ];
 
   /** Deja a Milo con la lista de candidatos abierta. */
@@ -899,12 +942,12 @@ describe('App', () => {
     await openList(fixture);
     await answerList(fixture, 'el dos');
 
-    expect(fake.executed).toEqual([{ kind: 'openApp', path: warcrafts[1].path }]);
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: pathOf(warcrafts[1]) }]);
     expect(fake.learned).toEqual([
       {
         alias: 'world of warcraft',
         canonical: 'world of warcraft beta',
-        path: warcrafts[1].path,
+        path: pathOf(warcrafts[1]),
       },
     ]);
   });
@@ -928,7 +971,7 @@ describe('App', () => {
     expect(voice.lastOptions?.maxTotalMs).toBe(LIST_ANSWER_MS);
 
     await answerList(fixture, 'el uno');
-    expect(fake.executed).toEqual([{ kind: 'openApp', path: warcrafts[3].path }]);
+    expect(fake.executed).toEqual([{ kind: 'openApp', path: pathOf(warcrafts[3]) }]);
   });
 
   it('un número fuera de rango dice cuáles hay y no abre nada', async () => {

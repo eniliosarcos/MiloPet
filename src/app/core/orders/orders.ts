@@ -82,7 +82,18 @@ export interface OrderReport {
 export interface Option {
   readonly label: string;
   readonly action: MiloAction;
-  readonly learn?: { readonly alias: string; readonly canonical?: string };
+  readonly learn?: {
+    readonly alias: string;
+    readonly canonical?: string;
+    /**
+     * Adónde lleva el nombre que se va a guardar.
+     *
+     * Viaja con la opción en vez de deducirse de la acción: un juego de Steam se
+     * aprende con su `appid`, y adivinarlo desde la acción era el único sitio
+     * donde dos destinos distintos se escribían igual.
+     */
+    readonly target: Destination;
+  };
 }
 
 /**
@@ -139,6 +150,8 @@ function destinationKey(action: MiloAction): string {
       return `url:${action.url}`;
     case 'openApp':
       return `app:${action.path}`;
+    case 'openSteamGame':
+      return `steam:${action.appid}`;
     default:
       return action.kind;
   }
@@ -211,7 +224,7 @@ export class Orders {
           confirm: {
             label: canonical,
             action: actionForDestination(destination),
-            learn: { alias: target, canonical },
+            learn: { alias: target, canonical, target: destination },
           },
         };
       }
@@ -269,8 +282,8 @@ export class Orders {
     for (const app of installed) {
       const option: Option = {
         label: app.name,
-        action: { kind: 'openApp', path: app.path },
-        learn: { alias: target, canonical: normalizePhrase(app.name) },
+        action: actionForDestination(app.launch),
+        learn: { alias: target, canonical: normalizePhrase(app.name), target: app.launch },
       };
 
       const key = destinationKey(option.action);
@@ -307,7 +320,7 @@ export class Orders {
           option: {
             label: entry.canonical,
             action: actionForDestination(entry.target),
-            learn: { alias: target, canonical: entry.canonical },
+            learn: { alias: target, canonical: entry.canonical, target: entry.target },
           },
         },
       });
@@ -330,12 +343,21 @@ export class Orders {
    * hablando del programa y no de lo que escribió el STT.
    */
   private suggestInstalled(option: Option, heardTarget: string): OrderReport {
+    // Un juego se anuncia como juego (D28): «¿Abro Counter-Strike?» no dice si
+    // abre el juego o una carpeta, y esa duda cuesta más que una palabra.
+    const message =
+      option.action.kind === 'openSteamGame'
+        ? `Tengo el juego de Steam ${option.label}. ¿Lo abro?`
+        : `Tengo ${option.label} instalado. ¿Lo abro?`;
+
     return {
-      message: `Tengo ${option.label} instalado. ¿Lo abro?`,
+      message,
       state: 'asking',
       confirm: {
         ...option,
-        learn: { alias: heardTarget, canonical: normalizePhrase(option.label) },
+        learn: option.learn
+          ? { ...option.learn, alias: heardTarget, canonical: normalizePhrase(option.label) }
+          : undefined,
       },
     };
   }
@@ -377,12 +399,7 @@ export class Orders {
 
     const outcome =
       decision.learn && action.kind !== 'moveMilo'
-        ? await this.learn(
-            decision.learn,
-            action.kind === 'openUrl'
-              ? { kind: 'url', url: action.url }
-              : { kind: 'app', path: action.path },
-          )
+        ? await this.learn(decision.learn, decision.learn.target)
         : {};
 
     const report = await this.act(action);
@@ -410,8 +427,19 @@ export class Orders {
     learn: { readonly alias: string; readonly canonical?: string },
     target: Destination,
   ): Promise<LearnOutcome> {
-    const draft = target.kind === 'url' ? { url: target.url } : { path: target.path };
-    const result = await this.milo.addLexiconEntry({ ...learn, ...draft });
+    const draft =
+      target.kind === 'url'
+        ? { url: target.url }
+        : target.kind === 'app'
+          ? { path: target.path }
+          : { appid: target.appid };
+    // Se envía el borrador del léxico, no la opción: el `target` es de quien
+    // decide qué aprender, no del formato del archivo.
+    const result = await this.milo.addLexiconEntry({
+      alias: learn.alias,
+      canonical: learn.canonical,
+      ...draft,
+    });
 
     if (result.ok) return { receipt: result.receipt };
     return result.failure === 'conflict' ? { conflict: true } : {};
@@ -455,6 +483,11 @@ function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: tr
 
     case 'openApp':
       return `Abriendo ${nameOf(action.path)}.`;
+
+    case 'openSteamGame':
+      // La acción lleva el número, no el nombre: decirlo sería inventarse el
+      // nombre del juego en el único sitio donde ya no lo hay.
+      return 'Abriendo el juego de Steam.';
 
     case 'moveMilo':
       // El número solo significa algo si Milo lo dice: es el que definimos
