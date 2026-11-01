@@ -231,6 +231,33 @@ máquina y se anuncia donde se explica el proyecto. El renderer construye la lí
 —es quien sabe qué pasó— y el main la escribe, que es el único con permiso de
 disco.
 
+**D34. Una cifra, una palabra y un romano son el mismo número, pero solo al
+comparar parecido.**
+Steam escribe «Age of Empires II», el dictado dice «dos» y el STT devuelve «2».
+`nameScore` los iguala por valor (cifra, `uno`…`diez`, romano `i`…`xii`) y lo hace
+**solo ahí**: `matchTarget`, que es el camino que ejecuta, sigue viendo el texto
+tal cual llegó. La contrapartida: `i`, `v` y `x` sueltos pueden ser letras en otro
+nombre, así que un nombre con esas letras puede ofrecer una pista de más. Se acepta
+porque el peor caso es una pregunta, no una apertura.
+
+**D35. Una palabra que casi es la misma cuenta como la misma.**
+Medido: «abre age of empire 2» respondía «no conozco» con Age of Empires II
+instalado, porque la contención exigía palabras idénticas y la distancia de edición
+se mide contra el nombre entero, donde una letra se pierde entre seis palabras.
+Ahora una palabra cuenta si es igual, si una es prefijo de la otra, o si hay una
+errata como mucho — y solo desde cinco letras, para que una errata no convierta una
+palabra en otra que también existe. La contrapartida: una pista puede llegar por
+una derivación que el usuario no quiso decir; vuelve a caer en el lado seguro (una
+pregunta de más, D29).
+
+**D36. El léxico se relee cuando una orden no resuelve.**
+El archivo vive en `Documentos\Milo` o donde el usuario lo mueva, y se puede editar
+a mano; la copia en memoria puede estar vieja. Antes de ofrecer una lista, `Orders`
+relee una vez y vuelve a evaluar la frase: si el nombre ya estaba guardado, se
+ejecuta en vez de preguntar. La contrapartida: una lectura de disco por orden
+fallida. Se acepta porque es el mismo criterio que el índice del equipo (D20) —no
+cachear lo que cambia— y porque una orden fallida ya iba a costar una búsqueda.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
@@ -283,23 +310,51 @@ Tres cortes; cada uno se prueba solo y se puede parar entre medias.
 
 ### Corte 3 — juegos de Steam
 
-| #   | Commit                                                                | Se verifica con                                                                        | Estado                    |
-| --- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- |
-| 5   | `feat(main)`: bibliotecas y manifiestos de Steam                      | test puro del parseo de `.vdf` y `.acf`; la ventana real: los 16 juegos de este equipo | hecho · `bc9ac87`         |
-| 6   | `feat(shared)`: `openSteamGame` validado y ejecutado                  | tests de rechazo (appid no entero, cero, negativo); la ventana real: abre un juego     | hecho · `4e02efe`         |
-| 7   | `docs`: fase 4 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                                             | pendiente (falta ventana) |
+| #   | Commit                                                                | Se verifica con                                                                        | Estado            |
+| --- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------- |
+| 5   | `feat(main)`: bibliotecas y manifiestos de Steam                      | test puro del parseo de `.vdf` y `.acf`; la ventana real: los 16 juegos de este equipo | hecho · `bc9ac87` |
+| 6   | `feat(shared)`: `openSteamGame` validado y ejecutado                  | tests de rechazo (appid no entero, cero, negativo); la ventana real: abre un juego     | hecho · `4e02efe` |
+| 7   | `docs`: fase 4 en `ARQUITECTURA`, `RECORRIDO`, `README` e `HISTORIAL` | `npm run verify` y `npm run history:check`                                             | hecho · `2a1abe2` |
 
 ### Corte 4 — el registro de diagnóstico
 
-| #   | Commit                                                  | Se verifica con                                                                      |
-| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 8   | `feat(diagnostics)`: `log-errors.log` junto al léxico   | tests de formato y de qué se guarda en cada modo; `npm run dev` y `tail` del archivo |
-| 9   | `docs`: D33 en este backlog y el archivo en `RECORRIDO` | `npm run verify` y `npm run history:check`                                           |
+| #   | Commit                                                  | Se verifica con                                                                      | Estado |
+| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------ |
+| 8   | `feat(diagnostics)`: `log-errors.log` junto al léxico   | tests de formato y de qué se guarda en cada modo; `npm run dev` y `tail` del archivo | hecho  |
+| 9   | `docs`: D33 en este backlog y el archivo en `RECORRIDO` | `npm run verify` y `npm run history:check`                                           | hecho  |
 
 **Por qué va antes que seguir probando:** hoy el diagnóstico de una prueba fallida
 lo hicimos a mano —un spec temporal que medía doce formas de decir «AION 2»—. Eso
 no escala: cada prueba nueva vuelve a empezar de cero. Sin registro, la única
 fuente de verdad es lo que el usuario recuerde haber dicho.
+
+### Corte 5 — verificado con voz real
+
+El corte 3 decía «nadie ha dictado el nombre de un juego». Ya no: con la ventana
+real se abrieron **AION 2** (`3393110`) y **Age of Empires II: Definitive
+Edition** (`813780`), y el registro encontró cuatro fallos que los tests no
+habían visto.
+
+| #   | Commit                                                            | Qué arregló                                                     | Estado |
+| --- | ----------------------------------------------------------------- | --------------------------------------------------------------- | ------ |
+| 10  | `fix(grammar)`: cifra, palabra y romano valen lo mismo            | «age of empires 2» no encontraba el nombre con `II`             | hecho  |
+| 11  | `fix(orders)`: la orden espera la primera lectura del léxico      | misma frase resuelta y luego preguntada, 58 s después           | hecho  |
+| 12  | `fix(orders)`: releer el léxico antes de preguntar                | `entries: 5` con el archivo en 6: preguntaba por lo ya guardado | hecho  |
+| 13  | `fix(grammar)`: una palabra en singular encuentra el plural       | «age of empire 2» no encontraba «Age of Empires II»             | hecho  |
+| 14  | `fix(diagnostics)`: `known`, `entries` y respuestas no entendidas | el «sí» que no se oyó no dejaba ninguna línea en el archivo     | hecho  |
+
+**Lo que estas pruebas dejaron abierto, con su decisión pendiente:**
+
+- **La ventana sorda de 450 ms.** El audio se captura desde el primer frame, pero
+  el VAD no juzga durante los 300 ms de calibración + 150 de apertura, y si dice
+  «no hubo voz» ese audio no se transcribe nunca. Un «sí» de ~250 ms cae entero
+  dentro. Medido: `{"event":"answer","outcome":"unrecognized","heard":""}`.
+  Opción A: juzgar los frames de calibración con el suelo en percentil 25.
+  Opción B: acortar la ventana a 150 + 100 ms. Aparcado por decisión del usuario.
+- **El vocabulario del sí.** `parseAnswer` acepta solo sí / no / cancela (D6). Si
+  el STT oye otra cosa, ahora queda en el registro y se decide con el dato.
+- **Un duplicado se borra solo si el usuario lo confirma**, no cuando el archivo
+  se edita a mano: eso sigue siendo D31.
 
 ---
 
@@ -337,23 +392,26 @@ se pueden automatizar**.
 
 ## Para la próxima sesión
 
-Antes de tocar la fase 4, siguen pendientes dos pruebas humanas de la fase 3:
+Sigue pendiente, de la fase 3, lo que solo se puede probar con voz:
 
 **1. Probar con voz lo que solo está probado con micrófono falso:** «no»,
-«cancela», el tope de 4 s y el reintento «¿Sí o no?». El «sí» ya se probó.
+«cancela», el tope de 4 s y el reintento «¿Sí o no?». El «sí» ya se probó, y salió
+una cosa: cuando se dice justo al pulsar el atajo, cae en la ventana sorda y no se
+oye (ver corte 5).
 
 **2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
 
-**3. Corte 3 en la ventana real:** «abre counter» con Steam abierto. El parser
-está medido contra los archivos de este equipo (3 bibliotecas, 18 manifiestos,
-16 juegos) y los tests cubren el resto, pero **nadie ha dictado el nombre de un
-juego todavía**. Sin esa prueba, el corte 3 está hecho en código, no verificado.
+**3. Seguir probando nombres.** Ya abren AION 2 y Age of Empires II. Faltan los
+que ejercitan otra cosa: `™` dentro del nombre (Need for Speed), guion y acceso
+directo a la vez (Counter-Strike), nombre inventado (debe decir que no lo conoce y
+no abrir nada) y **el mismo juego dos veces seguidas** (la segunda debe resolver
+sin preguntar: es la prueba de la relectura del léxico, D36).
 
-**4. Leer `log-errors.log` después de cada prueba.** Con `npm run dev` el archivo
-está junto al léxico (`Documentos\Milo\log-errors.log`) y guarda también los
-aciertos. Cuando algo «no funcione», la respuesta está ahí antes que en la
-memoria de nadie.
+**4. Leer `log-errors.log` después de cada prueba.** Vive **junto al léxico**, en
+la carpeta que el usuario eligió para él (en este equipo, `D:\MiloMemoria`); no se
+da una ruta fija porque el archivo acompaña al léxico cuando se mueve. Con
+`npm run dev` guarda también los aciertos; con la app instalada, solo los fallos.
 
 ---
 
