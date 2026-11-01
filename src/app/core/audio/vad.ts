@@ -129,11 +129,32 @@ const MIN_THRESHOLD = 0.012;
 const MAX_THRESHOLD = 0.12;
 
 /**
+ * El suelo de ruido de los frames de calibración.
+ *
+ * Percentil 25 y no mediana: el usuario pulsa el atajo y habla enseguida, así que
+ * sus primeras palabras caen **dentro** de la calibración. Con la mediana, media
+ * ventana de voz sube el suelo y el umbral acaba por encima de la propia voz, que
+ * es lo que dejaba un «sí» sin transcribir (log del 2026-11-01, tres veces). El
+ * percentil bajo ignora esos frames y se queda con los que de verdad son silencio.
+ *
+ * Con una palabra corta y silencio alrededor, el percentil bajo es casi el mismo
+ * que la mediana; solo cambia cuando hay voz, que es justo cuando importa.
+ */
+export function floorLevel(levels: readonly number[]): number {
+  if (levels.length === 0) return 0;
+
+  const sorted = [...levels].sort((a, b) => a - b);
+  const index = Math.floor((sorted.length - 1) * 0.25);
+
+  return sorted[index];
+}
+
+/**
  * Mediana de los frames de calibración.
  *
- * Mediana y no media: un golpe de teclado durante los primeros 300 ms sube la
- * media y dejaría el umbral alto para toda la frase. Es también robusta a un
- * frame perdido.
+ * Se conserva porque describe el ruido de fondo cuando no hay voz encima, y sigue
+ * siendo la lectura honesta de una sala: la usa quien quiera informar, no el
+ * umbral.
  */
 export function medianLevel(levels: readonly number[]): number {
   if (levels.length === 0) return 0;

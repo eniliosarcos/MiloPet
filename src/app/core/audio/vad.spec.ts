@@ -1,4 +1,4 @@
-import { Vad, medianLevel, thresholdForFloor, type VadConfig } from './vad';
+import { Vad, floorLevel, medianLevel, thresholdForFloor, type VadConfig } from './vad';
 
 /**
  * VAD con números, sin micrófono.
@@ -25,6 +25,29 @@ function push(vad: Vad, level: number, count: number): string[] {
 
 const VOICE = BASE.threshold;
 const SILENCE = 0;
+
+describe('floorLevel', () => {
+  it('se queda con el silencio aunque la mitad de la ventana sea voz', () => {
+    // El caso medido: se pulsa el atajo y se habla enseguida, así que la voz cae
+    // dentro de los 300 ms de calibración. La mediana quedaría a medio camino
+    // entre ruido y voz, y el umbral por encima de la propia voz.
+    const levels = [0.005, 0.006, 0.007, 0.09, 0.1, 0.11];
+
+    expect(floorLevel(levels)).toBe(0.006);
+    expect(medianLevel(levels)).toBeCloseTo(0.0485, 4);
+  });
+
+  it('con la ventana en silencio coincide con lo que mediría la mediana', () => {
+    const quiet = [0.004, 0.005, 0.005, 0.006, 0.006, 0.007];
+
+    expect(floorLevel(quiet)).toBe(0.005);
+  });
+
+  it('no se rompe con una ventana vacía o de un solo frame', () => {
+    expect(floorLevel([])).toBe(0);
+    expect(floorLevel([0.02])).toBe(0.02);
+  });
+});
 
 describe('Vad', () => {
   it('abre la frase cuando la voz aguanta el tiempo de inicio', () => {

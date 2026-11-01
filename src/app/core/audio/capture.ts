@@ -1,6 +1,6 @@
 import { InjectionToken } from '@angular/core';
 
-import { Vad, medianLevel, thresholdForFloor } from './vad';
+import { Vad, floorLevel, thresholdForFloor } from './vad';
 
 /**
  * Captura de micrófono con detección de voz.
@@ -210,7 +210,7 @@ export class MicrophoneCapture implements VoiceCapture {
           if (calibration.length < calibrationFrames) return;
 
           vad = new Vad({
-            threshold: thresholdForFloor(medianLevel(calibration)),
+            threshold: thresholdForFloor(floorLevel(calibration)),
             onsetMs: options.onsetMs ?? ONSET_MS,
             hangoverMs: options.hangoverMs ?? HANGOVER_MS,
             maxSpeechMs: options.maxSpeechMs ?? MAX_SPEECH_MS,
@@ -219,6 +219,21 @@ export class MicrophoneCapture implements VoiceCapture {
             maxTotalMs: options.maxTotalMs,
             frameMs: FRAME_MS,
           });
+
+          // Lo ya oído se juzga ahora. Durante la calibración el audio se guardó
+          // en `chunks` pero nadie lo miró, y ahí cae justo la primera palabra de
+          // quien habla en cuanto pulsa el atajo: un «sí» entero, medido tres
+          // veces en el log.
+          for (const seen of calibration) {
+            if (vad.push(seen) === 'close') {
+              finish(vad.heardSpeech);
+              return;
+            }
+          }
+
+          // El frame actual ya fue uno de los reproducidos: volver a pasarlo
+          // adelantaría el reloj del VAD 50 ms en cada arranque.
+          return;
         }
 
         const signal = vad.push(level);

@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-01 — Lo que se oye al pulsar también cuenta · fix
+
+**Qué:** los frames de calibración se pasan por el VAD en cuanto existe el umbral, y el suelo de ruido sale del percentil 25 en vez de la mediana. Un «sí» dicho al pulsar el atajo ya se transcribe.
+**Por qué:** tres veces en el log la respuesta llegó vacía (`heard: ""`) porque la palabra caía entera en los 450 ms sordos del arranque; y con la mediana, hablar durante la calibración subía el umbral por encima de la propia voz.
+**Tocó:** `src/app/core/audio/{vad.ts,vad.spec.ts,capture.ts}`, `docs/BACKLOG-FASE-4.md` (D38).
+**Aprendido:** el audio nunca se perdió —`chunks` se llena desde el primer frame—, lo que se perdía era el veredicto. Y el mismo fallo explicaba dos síntomas: la respuesta vacía y la burbuja que se desvanecía sola, porque ese camino hace `startFade()`.
+**Commits:** `pendiente`
+
 ### 2026-11-01 — El proveedor de voz recibe el vocabulario del léxico · feat
 
 **Qué:** cada transcripción manda al proveedor `keywords` con las palabras de los nombres aprendidos, en términos sueltos y con intensificador decimal 1.5; además `parseAnswer` limpia la puntuación pegada a cada palabra, así que «No. Cierra, no.» ya es un no.

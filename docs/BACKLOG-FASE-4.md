@@ -269,6 +269,20 @@ porque el refuerzo es exponencial y de más haría que Milo «oiga» un nombre q
 nadie dijo. La contrapartida: solo cubre lo que ya está en el léxico; un juego que
 nunca se ha abierto no tiene refuerzo en el primer intento.
 
+**D38. Lo que se oye mientras se calibra también cuenta.**
+Quien pulsa el atajo y habla en el acto dice su primera palabra dentro de los
+300 ms de calibración, que no se juzgaban. El audio sí se guardaba (`chunks`), así
+que el «sí» estaba grabado y se tiraba antes de transcribirlo: medido tres veces
+en el log como `{"outcome":"unrecognized","heard":""}`. Ahora, al terminar de
+calibrar, los frames de calibración se pasan por el VAD, y el suelo de ruido se
+toma del **percentil 25** en vez de la mediana — porque con la mediana, media
+ventana de voz sube el umbral por encima de la propia voz y no dispararía ni
+juzgándola—. La contrapartida: algo más de sensibilidad en el arranque; el onset
+de 150 ms sigue filtrando un clic, y un falso positivo cuesta una burbuja de más,
+no una acción. Efecto secundario que también desaparece: la pregunta de sí/no se
+desvanecía en 420 ms cuando el micro no oía la respuesta, porque ese camino hace
+`startFade()`.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
@@ -356,12 +370,13 @@ habían visto.
 
 **Lo que estas pruebas dejaron abierto, con su decisión pendiente:**
 
-- **La ventana sorda de 450 ms.** El audio se captura desde el primer frame, pero
-  el VAD no juzga durante los 300 ms de calibración + 150 de apertura, y si dice
-  «no hubo voz» ese audio no se transcribe nunca. Un «sí» de ~250 ms cae entero
-  dentro. Medido: `{"event":"answer","outcome":"unrecognized","heard":""}`.
-  Opción A: juzgar los frames de calibración con el suelo en percentil 25.
-  Opción B: acortar la ventana a 150 + 100 ms. Aparcado por decisión del usuario.
+- **La ventana sorda de 450 ms — resuelta.** El audio se captura desde el primer
+  frame, pero el VAD no juzgaba durante los 300 ms de calibración + 150 de
+  apertura, y si decía «no hubo voz» ese audio no se transcribía nunca. Un «sí» de
+  ~250 ms caía entero dentro. Ahora los frames de calibración se juzgan al terminar
+  de calibrar, y el suelo de ruido se toma del percentil 25 en vez de la mediana
+  (D38). Efecto secundario arreglado: la pregunta ya no se desvanece sola porque
+  el micro no oyó la respuesta.
 - **El vocabulario del sí.** `parseAnswer` acepta solo sí / no / cancela (D6). Si
   el STT oye otra cosa, ahora queda en el registro y se decide con el dato.
 - **Un duplicado se borra solo si el usuario lo confirma**, no cuando el archivo
