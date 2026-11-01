@@ -14,7 +14,7 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 **Por qué:** la tabla de estado decía «fase 4 planificada» con el corte 2 ya cerrado, y el orden de decisión no estaba en ningún sitio: hoy se pagó en tres dudas seguidas sobre qué capa manda.
 **Tocó:** `docs/ARQUITECTURA.md`.
 **Aprendido:** un diagrama de imagen se queda viejo en dos commits; uno de texto se revisa en el diff. Los niveles 1-3 ejecutan y los 4-6 solo preguntan: esa es la línea que protege de abrir lo que nadie pidió.
-**Commits:** _pendiente_
+**Commits:** `0757c0c`
 
 ### 2026-11-01 — Un alias repetido a mano ya no lo decide el archivo · fix
 
