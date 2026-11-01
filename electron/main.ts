@@ -63,6 +63,14 @@ let startupHotkey: HotkeyRegistration | null = null;
  */
 const STT_SECRET = 'deepgram';
 
+/**
+ * Refuerzo de la segunda pasada (D39).
+ *
+ * Sube solo cuando la primera transcripción no se entendió: el refuerzo es
+ * exponencial y, aplicado siempre, haría que Milo «oiga» un nombre que nadie dijo.
+ */
+const RETRY_INTENSIFIER = 4;
+
 /** Una instancia basta: no guarda estado entre peticiones. */
 const transcriber = new DeepgramTranscriber();
 
@@ -189,13 +197,20 @@ function registerIpc(): void {
 
       try {
         // El vocabulario sale del léxico: son los nombres que el usuario usa, y
-        // son los que el modelo destroza cuando están en inglés. Se relee en cada
-        // transcripción porque el léxico cambia con cada aprendizaje.
-        const names = (await readLexicon()).map((entry) => entry.canonical);
+        // son los que el modelo destroza cuando están en inglés. En la segunda
+        // pasada se suma lo instalado —un juego que nunca se abrió no está en el
+        // léxico— y el refuerzo sube, porque la primera ya falló (D39).
+        const learned = (await readLexicon()).map((entry) => entry.canonical);
+        const names = clip.retry
+          ? [...learned, ...(await discoverInstalledApps()).map((app) => app.name)]
+          : learned;
 
         return {
           ok: true,
-          text: await transcriber.transcribe(clip, apiKey, sttKeywords(names)),
+          text: await transcriber.transcribe(clip, apiKey, {
+            keywords: sttKeywords(names),
+            intensifier: clip.retry ? RETRY_INTENSIFIER : 1.5,
+          }),
         };
       } catch (error) {
         return {

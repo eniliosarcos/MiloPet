@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-01 — Si no entiende, lo vuelve a escuchar · feat
+
+**Qué:** cuando una orden no produce ni acción ni pregunta, el mismo audio se transcribe otra vez con el vocabulario del léxico **y** el de lo instalado, y con el refuerzo subido de 1.5 a 4.
+**Por qué:** el spanglish no tiene regla —«y for espimos guantes» por «need for speed most wanted»— y la variante cambia en cada intento; reintentar la petición es lo único que ataca el problema donde nace.
+**Tocó:** `src/shared/ipc.ts` (`SpeechClip.retry`), `electron/{main.ts,stt/transcriber.ts}`, `core/{orders,interaction}`, `app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D39).
+**Aprendido:** `missed` no puede ser «el parser no entendió» a secas: una acción que falla al ejecutarse también es `failed`, y reintentar ahí sería pagar por nada. Se dispara solo cuando no hubo acción **ni** pregunta. La frase se repite sin que el usuario hable dos veces.
+**Commits:** `pendiente`
+
 ### 2026-11-01 — El parecido compara cómo suena · fix
 
 **Qué:** antes de calcular parecido, el texto pasa a su forma sonora (`ph`→`f`, `h` muda fuera, `y`→`i`, `ck`/`qu`→`k`, `d` final a `t`, dobles colapsadas). «age of mitology retalt» ya encuentra «Age of Mythology: Retold».

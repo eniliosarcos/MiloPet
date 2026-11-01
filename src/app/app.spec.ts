@@ -40,7 +40,17 @@ function createFakeBridge() {
   /** Acciones que el bucle mandó ejecutar, en orden. */
   const executed: MiloAction[] = [];
   /** Transcripción pendiente: la resuelve el test con `respond` o `reject`. */
-  let answer: ((result: TranscribeResult) => void) | null = null;
+  /**
+   * Transcripciones pendientes, en orden.
+   *
+   * Es una cola y no un hueco: la segunda pasada del STT (D39) pide otra
+   * transcripción del mismo audio, y el test tiene que poder contestar a las dos.
+   */
+  const pendingAnswers: ((result: TranscribeResult) => void)[] = [];
+  /** Cuántas veces se pidió transcribir: la segunda pasada se ve aquí. */
+  let transcriptionCount = 0;
+  /** Si la segunda pasada se cierra sola (tests que no la prueban). */
+  let autoEmptyRetries = true;
   /** Cómo quedó el atajo de arranque; `null` es "se registró bien". */
   let startupHotkey: HotkeyRegistration | null = null;
   /** Lo que el equipo tiene instalado según el menú Inicio. */
@@ -99,9 +109,17 @@ function createFakeBridge() {
       executed.push(action);
       return { ok: true };
     },
-    transcribe() {
+    transcribe(clip) {
+      transcriptionCount += 1;
+
+      // La segunda pasada (D39) se cierra vacía salvo que el test la controle:
+      // los tests que no la prueban así siguen viendo el resultado de la primera.
+      if (clip?.retry === true && autoEmptyRetries) {
+        return Promise.resolve({ ok: true as const, text: '' });
+      }
+
       return new Promise<TranscribeResult>((resolve) => {
-        answer = resolve;
+        pendingAnswers.push(resolve);
       });
     },
     async getSttStatus() {
@@ -182,17 +200,21 @@ function createFakeBridge() {
       return settingsOpened;
     },
     get transcribing() {
-      return answer !== null;
+      return pendingAnswers.length > 0;
+    },
+    get transcriptions() {
+      return transcriptionCount;
     },
     respond(text: string) {
-      const resolve = answer;
-      answer = null;
-      resolve?.({ ok: true, text });
+      pendingAnswers.shift()?.({ ok: true, text });
+    },
+    /** Contesta solo a la transcripción pendiente y deja controlar la segunda pasada. */
+    respondOnce(text: string) {
+      autoEmptyRetries = false;
+      pendingAnswers.shift()?.({ ok: true, text });
     },
     reject(failure: SttFailure) {
-      const resolve = answer;
-      answer = null;
-      resolve?.({ ok: false, failure });
+      pendingAnswers.shift()?.({ ok: false, failure });
     },
   };
 }
@@ -845,6 +867,37 @@ describe('App', () => {
     expect(fake.executed).toEqual([{ kind: 'openSteamGame', appid: 10 }]);
     // Y se aprende con el appid, así que la próxima vez no pregunta.
     expect(fake.learned).toEqual([{ alias: 'counter', canonical: 'counter strike', appid: 10 }]);
+  });
+
+  it('reintenta la transcripción con más vocabulario cuando no entiende nada', async () => {
+    fake.setInstalledApps([
+      { name: 'Age of Mythology: Retold', launch: { kind: 'steam', appid: 1934680 } },
+    ]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+
+    // Primera pasada: el proveedor escribe el nombre con fonética española y no
+    // se parece a nada.
+    fake.respondOnce('y for espimos guantes');
+    await flush();
+    fixture.detectChanges();
+
+    // Segunda pasada del mismo audio: se entiende y ofrece el juego.
+    fake.respondOnce('abre age of mythology retold');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.transcriptions).toBe(2);
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('Age of Mythology');
   });
 
   it('deja constancia de lo que oyó y de lo que buscó cuando no entiende', async () => {

@@ -142,6 +142,14 @@ export interface SpeechClip {
   pcm: Float32Array;
   /** Frecuencia real de captura; no se remuestrea. */
   sampleRate: number;
+  /**
+   * Segunda pasada sobre el mismo audio (D39).
+   *
+   * El renderer la pide cuando la primera transcripción no se entendió: el main
+   * cambia el vocabulario —léxico **y** lo instalado, con más refuerzo— pero el
+   * audio es el mismo. No se vuelve a hablar.
+   */
+  retry?: boolean;
 }
 
 /** Resultado de una transcripción. El fallo viaja, no se lanza. */

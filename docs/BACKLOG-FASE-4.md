@@ -283,6 +283,18 @@ no una acción. Efecto secundario que también desaparece: la pregunta de sí/no
 desvanecía en 420 ms cuando el micro no oía la respuesta, porque ese camino hace
 `startFade()`.
 
+**D39. Cuando no se entiende, se reintenta la transcripción del mismo audio.**
+El spanglish no se arregla con una regla: el modelo oye inglés con oídos de
+español y la variante cambia en cada intento. La segunda pasada usa el audio que ya
+está capturado —no se vuelve a hablar— y cambia solo la petición: suma los nombres
+de lo instalado al vocabulario (un juego que nunca se abrió no está en el léxico) y
+sube el refuerzo de 1.5 a 4. Se dispara **solo** cuando la orden no produjo ni
+acción ni pregunta: una acción que falla al ejecutarse se entendió, y repetirla
+sería pagar por nada. La contrapartida: una llamada extra de voz y un segundo de
+espera en el caso que hoy falla, y un refuerzo alto puede hacer que el modelo
+«oiga» un nombre que nadie dijo — se acepta porque el resultado pasa otra vez por
+la gramática, que no ejecuta nada sin confirmación.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)

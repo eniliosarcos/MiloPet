@@ -68,6 +68,16 @@ export interface OrderReport {
    * abre lo incorrecto y sin rastro de cuándo se aprendió.
    */
   readonly learned?: LearnReceipt;
+
+  /**
+   * La frase no se entendió: ni acción, ni pista, ni lista.
+   *
+   * Lo usa el bucle para pedir una segunda transcripción del mismo audio (D39).
+   * No se deduce de `state === 'failed'` porque una acción que falla al ejecutarse
+   * también es `failed`, y volver a transcribir un fallo de ejecución sería
+   * repetir por gusto.
+   */
+  readonly missed?: boolean;
 }
 
 /**
@@ -244,7 +254,11 @@ export class Orders {
       message: report.message,
     });
 
-    return report;
+    // La frase no se entendió: no hubo acción **ni** pregunta que ofrecer.
+    const missed =
+      detail.parsed !== undefined && detail.parsed !== 'action' && report.state === 'failed';
+
+    return missed ? { ...report, missed: true } : report;
   }
 
   /** El camino de siempre, anotando por dónde pasó para el diagnóstico. */

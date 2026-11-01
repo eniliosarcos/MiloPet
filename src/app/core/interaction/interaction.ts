@@ -243,9 +243,28 @@ export class Interaction {
     // Ya hay una frase. Se interpreta y se ejecuta; abrir algo tarda
     // milisegundos, así que no pasa por `acting` (decisión 7 del backlog): la
     // burbuja cuenta qué pasó y Milo vuelve a `idle`.
-    const report = await this.orders.run(text);
+    let report = await this.orders.run(text);
 
     if (!this.alive || round !== this.round) return;
+
+    // Segunda pasada (D39): si la frase no se entendió, el audio sigue aquí y se
+    // reintenta con más vocabulario. Solo cuesta cuando algo ya falló, y no
+    // repite un fallo de ejecución porque `missed` es solo del parser.
+    if (report.missed) {
+      const second = await this.milo.transcribe({
+        pcm: capture.pcm,
+        sampleRate: capture.sampleRate,
+        retry: true,
+      });
+
+      if (!this.alive || round !== this.round) return;
+
+      const retried = second.ok ? second.text.trim() : '';
+
+      if (retried.length > 0 && retried !== text) report = await this.orders.run(retried);
+
+      if (!this.alive || round !== this.round) return;
+    }
 
     this.busy = false;
 

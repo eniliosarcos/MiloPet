@@ -18,7 +18,7 @@ export interface Transcriber {
    * for espimos guantes») y no hay alias que lo salve, porque la variante cambia
    * en cada intento.
    */
-  transcribe(clip: SpeechClip, apiKey: string, keywords?: readonly string[]): Promise<string>;
+  transcribe(clip: SpeechClip, apiKey: string, hints?: TranscriptionHints): Promise<string>;
   /** Comprueba una clave sin gastar transcripciones. */
   verifyKey(apiKey: string): Promise<void>;
 }
@@ -91,7 +91,20 @@ interface DeepgramResponse {
  * exponencial y que subirlo hace que el modelo «oiga» el término cuando no se
  * dijo. Un nombre inventado en la boca de Milo abre lo que nadie pidió.
  */
-const KEYWORD_INTENSIFIER = '1.5';
+const KEYWORD_INTENSIFIER = 1.5;
+
+/**
+ * Lo que se le dice al proveedor sobre el audio que va a transcribir.
+ *
+ * El vocabulario y su refuerzo viajan juntos porque son la misma decisión: qué
+ * nombres se esperan y cuánto se empuja al modelo hacia ellos. Un refuerzo alto
+ * hace que el modelo «oiga» un nombre que nadie dijo, así que sube solo en la
+ * segunda pasada, cuando la primera ya falló.
+ */
+export interface TranscriptionHints {
+  readonly keywords: readonly string[];
+  readonly intensifier: number;
+}
 
 export class DeepgramTranscriber implements Transcriber {
   readonly provider = 'deepgram' as const;
@@ -99,7 +112,7 @@ export class DeepgramTranscriber implements Transcriber {
   async transcribe(
     clip: SpeechClip,
     apiKey: string,
-    keywords: readonly string[] = [],
+    hints: TranscriptionHints = { keywords: [], intensifier: KEYWORD_INTENSIFIER },
   ): Promise<string> {
     // 16 kHz es lo que esperan los modelos de Whisper y de sobra para voz:
     // mandar 48 kHz solo engorda el archivo. El WAV se arma aquí, en el main.
@@ -118,7 +131,9 @@ export class DeepgramTranscriber implements Transcriber {
     // Un `keywords` por término: es la forma que documenta el proveedor
     // (`keywords=TERM:INTENSIFIER`, repetible). Sin esto, un nombre inglés llega
     // con fonética española y se pierde entero.
-    for (const term of keywords) query.append('keywords', `${term}:${KEYWORD_INTENSIFIER}`);
+    for (const term of hints.keywords) {
+      query.append('keywords', `${term}:${hints.intensifier}`);
+    }
 
     const response = await request(`${ENDPOINT}?${query.toString()}`, apiKey, {
       method: 'POST',
