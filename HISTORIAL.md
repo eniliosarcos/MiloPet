@@ -10,11 +10,11 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ### 2026-11-01 — El léxico se lee contraído, con el número de alias a la vista · feat
 
-**Qué:** cada programa ocupa una fila contraída con su destino y «1 alias» / «2 alias» / «sin alias»; al pulsarla se despliegan sus variantes, cada una borrable por separado. Las filas sin alias no son pulsables porque no hay nada que abrir. Se pueden tener varios programas desplegados a la vez.
-**Por qué:** con las variantes siempre visibles, la lista crecía y el «Quitar» del programa quedaba pegado a las etiquetas; y había datos guardados que no se veían sin abrir la fila.
+**Qué:** cada programa ocupa una fila contraída con el número de alias («1 alias» / «sin alias»); al pulsarla se despliegan sus variantes, cada una borrable por separado. Las filas sin alias no son pulsables porque no hay nada que abrir, y el destino solo se escribe cuando dice algo distinto del nombre: «spotify» ya no lleva «Spotify» al lado.
+**Por qué:** con las variantes siempre visibles, la lista crecía y el «Quitar» del programa quedaba pegado a las etiquetas; y el nombre repetido como subtítulo era ruido, no información.
 **Tocó:** `src/app/features/settings/{settings.html,settings.scss,settings.ts,settings.spec.ts}`.
-**Aprendido:** el conteo no es decoración: con la fila cerrada es la única señal de que hay un alias guardado, así que sin él la contracción esconde justo lo que el usuario quiere auditar. Verificado con capturas reales de la ventana en los dos estados.
-**Commits:** `...`
+**Aprendido:** el conteo no es decoración: con la fila cerrada es la única señal de que hay un alias guardado, así que sin él la contracción esconde justo lo que el usuario quiere auditar. Y el destino se compara normalizado con el nombre: se oculta cuando coincide y se queda cuando aporta (un alias con su dominio).
+**Commits:** `54b8493`, `1d7398a`
 
 ### 2026-11-01 — Ajustes por categorías, ventana a la medida y filas legibles · feat
 
