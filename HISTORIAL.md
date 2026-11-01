@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-01 — La orden espera al léxico · fix
+
+**Qué:** `run()` y `confirm()` esperan la primera lectura del léxico. Antes, una orden dictada en ese hueco se decidía con el mapa vacío: caía al índice del equipo y preguntaba por algo que ya estaba guardado.
+**Por qué:** el log lo midió. La misma frase resolvió a las 19:48:00 y preguntó «¿Lo abro?» a las 19:48:58, con la entrada en disco y sin ambigüedad en el archivo.
+**Tocó:** `src/app/core/orders/{orders.ts,orders.spec.ts}`, `src/shared/diagnostics.ts` (campo `known`), `src/app/app.spec.ts`.
+**Aprendido:** el registro se pagó solo en su primera sesión real. Y el dato que faltaba era cuántos nombres conocía Milo en ese instante: sin él, «no lo sabía» y «lo sabía y aun así no resolvió» se ven idénticos.
+**Commits:** `a015294`
+
 ### 2026-11-01 — Cada orden deja rastro en log-errors.log · feat
 
 **Qué:** el renderer manda al main una línea JSON por evento —orden, respuesta y fallo de voz— con lo transcrito, lo que decidió el parser, los candidatos, lo que dijo la burbuja, la acción y el resultado; el main la escribe en `log-errors.log`, junto a `lexicon.json`, y rota a 512 KB.
