@@ -14,7 +14,7 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** diagnosticar una prueba fallida dependía de que recordaras qué dijiste; hoy hicimos a mano un spec temporal para medir doce formas de decir «AION 2», y eso no escala.
 **Tocó:** `src/shared/diagnostics.ts` y su spec, `src/shared/ipc.ts`, `electron/{diagnostics,main,preload}.ts`, `core/{orders,interaction}`, `core/milo/milo-bridge.ts`, `docs/BACKLOG-FASE-4.md` (D33).
 **Aprendido:** en desarrollo se guarda todo y en la app instalada solo los fallos: el archivo que crece con cada acierto es el que nadie lee. Y va junto al léxico, no en `AppData`, porque esa carpeta ya la eligió el usuario y sabe abrirla.
-**Commits:** `pendiente`
+**Commits:** `845cb04`
 **Falta:** usarlo en una sesión real de `npm run dev`.
 
 ### 2026-11-01 — Milo abre los juegos de Steam · feat
