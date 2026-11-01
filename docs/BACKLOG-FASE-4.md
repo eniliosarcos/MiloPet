@@ -168,6 +168,17 @@ La burbuja y la confirmación dicen «juego de Steam», no «app». Si el usuari
 «¿Abro Counter-Strike?» no sabe si abre el juego o una carpeta; la etiqueta cuesta
 una palabra y evita un fallo confuso.
 
+**D29. Una palabra dentro del nombre es una pista, nunca una orden.**
+Medido en la ventana real: «abre warcraft» respondía «no conozco warcraft» aunque
+la palabra está dentro de «world of warcraft». La contención se acepta con dos
+condiciones: palabras **completas y seguidas** (tres letras mínimo), y solo en los
+caminos que preguntan —la pista del léxico y la lista de instalados—. `matchTarget`,
+que es el que ejecuta, sigue exigiendo exacto, recorte por el final o una edición.
+La contrapartida: «abre world» ofrecerá también «World of Tanks» si está instalado.
+Se acepta porque el peor caso es una pregunta de más, no abrir el programa
+equivocado, que es el mismo criterio de D15. Las siglas que no son palabras del
+nombre («wow») siguen necesitando un alias aprendido.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)

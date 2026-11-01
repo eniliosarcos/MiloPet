@@ -8,12 +8,20 @@ Antes del 2026-10-29 están en [`docs/historial/2026.md`](docs/historial/2026.md
 
 ## Historial
 
+### 2026-11-01 — Una palabra dentro del nombre ya es una pista · fix
+
+**Qué:** «abre warcraft» ya no responde «no conozco warcraft»: cuando lo dictado son palabras completas y seguidas dentro de un nombre conocido (mínimo tres letras), Milo pregunta «¿Era world of warcraft?» o enseña la lista de los que la contienen.
+**Por qué:** la palabra estaba dentro del nombre y la búsqueda solo miraba el nombre entero, el recorte por el final y la distancia de edición.
+**Tocó:** `src/shared/{grammar,grammar.spec,installed,installed.spec}.ts`, `docs/BACKLOG-FASE-4.md` (D29).
+**Aprendido:** la contención no entra en `matchTarget`: ese es el camino que ejecuta, y un nombre parcial abriendo solo es abrir el programa equivocado (con WoW y sus dos PTR en el disco, el equivocado seguro). Se acepta «abre world» ofreciendo de más porque el peor caso es una pregunta, no una acción. Las siglas que no son palabras del nombre («wow») siguen pidiendo alias.
+**Commits:** `9bd93d6`
+
 ### 2026-11-01 — La lista de parecidos: tres filas, «otros» y elegir por voz · feat
 
 **Qué:** cuando varias apps instaladas encajan con lo dictado, Milo ofrece tres filas numeradas y «y N más · di «otros»»; «el dos» abre la segunda y aprende el alias con su nombre real, «otros» pasa de página con diez segundos de lectura por página, y un número fuera de rango dice cuáles hay sin abrir nada.
 **Por qué:** con tres «World of Warcraft» en este equipo, callar o elegir uno en silencio era adivinar; y los cuatro segundos de un «sí o no» no dan para leer tres nombres.
 **Tocó:** `src/shared/{installed,installed.spec,grammar}.ts`, `src/app/core/{orders,interaction}`, `src/app/features/bubble/*`, `src/app/{app.ts,app.html,app.spec.ts}`, `docs/BACKLOG-FASE-4.md`.
-**Aprendido:** el orden reutiliza la distancia de edición **y** la regla del prefijo: «counter» nunca llega a «Counter-Strike» por ediciones, pero sí por prefijo. La página vive en el bucle y no en `Orders`: si quien pinta las filas y quien cuenta la página fueran distintos, «el dos» abriría lo que no señala. Falta probarlo en la ventana real (340 px) y el conflicto de alias sigue sin convertirse en lista (D25c).
+**Aprendido:** el orden reutiliza la distancia de edición **y** la regla del prefijo: «counter» nunca llega a «Counter-Strike» por ediciones, pero sí por prefijo. La página vive en el bucle y no en `Orders`: si quien pinta las filas y quien cuenta la página fueran distintos, «el dos» abriría lo que no señala. Verificado en la ventana real: la lista salió, «otros» paginó y «no» la cerró. El conflicto de alias sigue sin convertirse en lista (D25c).
 **Commits:** `badb9fc`, `975a036`
 
 ### 2026-11-01 — El léxico se lee contraído, con el número de alias a la vista · feat
