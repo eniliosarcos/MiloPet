@@ -171,6 +171,7 @@ interface Detail {
   action?: string;
   failure?: string;
   known?: number;
+  entries?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -252,6 +253,7 @@ export class Orders {
     const parsed = parseCommand(heard, destinations);
     detail.parsed = parsed.kind;
     detail.known = Object.keys(destinations).length;
+    detail.entries = this.learned().length;
 
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le

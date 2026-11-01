@@ -49,6 +49,14 @@ export interface DiagnosticRecord {
    * en memoria llegó vacío o completo.
    */
   readonly known?: number;
+  /**
+   * Cuántas entradas del léxico tenía el renderer, no cuántos nombres.
+   *
+   * Separa las dos formas de quedarse corto: una carga vieja (`entries` menor que
+   * el archivo) o un mapa que descarta una entrada al construirse (`entries`
+   * correcto y `known` corto).
+   */
+  readonly entries?: number;
 }
 
 /**
