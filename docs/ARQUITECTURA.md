@@ -12,20 +12,21 @@ que necesitas leer antes de tocar código.
 Angular dibuja al personaje; Electron es dueño de la ventana, del atajo global y
 de todo lo que requiere permisos. **El renderer nunca toca Node.**
 
-## Estado actual: fase 3 cerrada, fase 4 planificada
+## Estado actual: fase 3 cerrada, fase 4 a medias (corte 2 cerrado)
 
-| Fase | Qué añade                                                         | Estado      |
-| ---- | ----------------------------------------------------------------- | ----------- |
-| 1    | Ventana + atajo global + máquina de estados + personaje           | ✅ hecho    |
-| 2    | Micrófono, VAD, transcripción (STT)                               | ✅ hecho    |
-| 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación       | ✅ hecho    |
-| 4    | Encontrar y elegir: índice del equipo, lista de candidatos, Steam | planificado |
-| 5    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)         | pendiente   |
-| 6    | Contexto (ventana activa, resumen de pantalla)                    | pendiente   |
+| Fase | Qué añade                                                         | Estado    |
+| ---- | ----------------------------------------------------------------- | --------- |
+| 1    | Ventana + atajo global + máquina de estados + personaje           | ✅ hecho  |
+| 2    | Micrófono, VAD, transcripción (STT)                               | ✅ hecho  |
+| 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación       | ✅ hecho  |
+| 4    | Encontrar y elegir: índice del equipo, lista de candidatos, Steam | en curso  |
+| 5    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)         | pendiente |
+| 6    | Contexto (ventana activa, resumen de pantalla)                    | pendiente |
 
-La fase 4 está planificada en `docs/BACKLOG-FASE-4.md`: Milo busca en lo que hay
-instalado, cuenta lo que encontró y deja elegir. Nada se aprende sin que el
-usuario lo confirme.
+La fase 4 está planificada en `docs/BACKLOG-FASE-4.md`. Hechos los cortes 1
+(descubrir en el menú Inicio), 1b (canónico + alias) y 2 (lista de candidatos,
+elegir por voz y nombres disputados). Queda el corte 3: los juegos de Steam. Nada
+se aprende sin que el usuario lo confirme.
 
 La fase 3 **no lleva LLM**, y eso es una decisión, no un aplazamiento. El
 producto no es un compañero que conversa: es un ejecutor de órdenes al que se le
@@ -35,37 +36,58 @@ como respaldo de la gramática, leyendo este mismo léxico como catálogo.
 
 ## El flujo completo hoy
 
-```
-[Ctrl+Shift+Space]
-        │  (globalShortcut, nivel sistema operativo)
-        ▼
-electron/hotkey.ts  ──►  electron/main.ts
-                              │  sendToRenderer('milo:hotkey')
-                              ▼
-                    electron/preload.ts  (contextBridge)
-                              │
-                              ▼
-        src/app/core/interaction/interaction.ts  (máquina de estados)
-                              │
-              ┌───────────────┼────────────────────┐
-              ▼               ▼                    ▼
-      app-mascot (SVG)  app-bubble (texto)  core/audio → main → Deepgram
-      estado: listening   mensaje: ...       texto transcrito
-                                                     │
-                                                     ▼
-                                    core/orders → shared/grammar
-                                    (verbo + objeto + léxico)
-                                                     │
-                                                     ▼
-                                    milo:execute → electron/executor.ts
-                                    (web, programa o pantalla)
+```mermaid
+flowchart TD
+  A["Ctrl+Shift+Space<br/>globalShortcut"] --> B["interaction.start()<br/>máquina de estados"]
+  B --> C["voice.listen()<br/>el VAD cierra la frase"]
+  C --> D["main → Deepgram<br/>texto transcrito"]
+  D --> E["parseCommand(heard, destinos)<br/>shared/grammar"]
+  E -->|"action"| X["milo:execute<br/>openUrl · openApp · moveMilo"]
+  E -->|"unknown-target con pista única"| G["¿Era X?<br/>sí / no / cancela · 4 s"]
+  E -->|"sin pista única"| H["candidatesFor(target)"]
+  H --> I["léxico: nameScore<br/>canónico + alias"]
+  H --> J["instalado: rankInstalled<br/>menú Inicio"]
+  I --> K{"¿cuántos candidatos?"}
+  J --> K
+  K -->|"0"| L["No conozco «X».<br/>Añádelo en Ajustes"]
+  K -->|"1"| M["Tengo X instalado.<br/>¿Lo abro?"]
+  K -->|"2+"| N["lista: 3 por página<br/>«otros» · 10 s por página"]
+  G -->|"sí"| O["confirm(option)"]
+  M -->|"sí"| O
+  N -->|"«el dos» / «otros»"| O
+  O --> P["addLexiconEntry<br/>aprende alias + canónico"]
+  P -->|"ok"| X
+  P -->|"conflict"| Q["abre igual<br/>«No lo guardé: ya es de otro programa»"]
+  Q --> X
+  X --> R["burbuja: mensaje + deshacer<br/>vuelve a idle en 4 s"]
 ```
 
-Y cuando Milo no entiende con seguridad, el mismo bucle abre el micrófono él
-solo, cuatro segundos, para oír `sí`, `no` o `cancela`.
+Las cajas de la izquierda son las dos fuentes de evidencia; el rombo, la única
+pregunta que importa: **cuántas cosas podrían ser**. Con cero Milo lo dice, con una
+pregunta, con varias enseña la lista. Nada de eso ejecuta: la ejecución solo sale
+de una acción resuelta o de una elección del usuario.
 
-Nada de eso cruza por `nodeIntegration`. El renderer solo puede llamar a los
-métodos que `preload.ts` decidió publicar.
+Lo que no cambia en ningún camino: el renderer no toca Node, el catálogo de
+acciones es cerrado (`shared/actions.ts`) y el proceso main valida otra vez antes
+de abrir. Si Milo se equivoca, se equivoca preguntando de más, no abriendo de más.
+
+### Quién decide qué: la precedencia
+
+El «cerebro» no es una tabla de reglas sueltas: es un orden. Cuando dos piezas
+podrían responder, gana la de arriba.
+
+| Nivel | Regla                                                                    | Dónde                       |
+| ----- | ------------------------------------------------------------------------ | --------------------------- |
+| 1     | Nombre **exacto** en el léxico (o semilla no corregida)                  | `matchTarget`               |
+| 2     | Nombre sin las palabras que se pegaron al final («spotify ponme música») | `matchTarget`               |
+| 3     | Una edición de distancia, y solo si lleva a un único nombre              | `matchTarget`               |
+| 4     | Prefijo del nombre («counter» → Counter-Strike)                          | `nameScore` · solo pregunta |
+| 5     | Palabras completas dentro del nombre («warcraft»), 3 letras mínimo       | `nameScore` · solo pregunta |
+| 6     | Hasta 3 ediciones de distancia                                           | `nameScore` · solo pregunta |
+| —     | Un nombre que **dos entradas** se disputan no entra en el mapa           | `ambiguousNames`            |
+
+Los niveles 1-3 ejecutan; 4-6 solo alimentan preguntas y listas. Y si el nombre
+está disputado, ni siquiera resuelve: cae en la lista (D31).
 
 ## Mapa de archivos
 
