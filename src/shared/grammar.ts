@@ -583,6 +583,9 @@ function containsWords(name: string, target: string): boolean {
  * («art» dentro de «artist», «the» dentro de «them»). Y como esto solo alimenta
  * pistas y listas, el peor caso sigue siendo una pregunta de más (D29).
  */
+/** Los artículos que el limpiador se lleva delante del objeto. */
+const LEADING_ARTICLE_FORMS = ['un', 'una', 'unos', 'unas', 'el', 'la', 'los', 'las'];
+
 function sameWord(one: string, other: string): boolean {
   if (one === other) return true;
 
@@ -590,6 +593,13 @@ function sameWord(one: string, other: string): boolean {
   const longer = one.length <= other.length ? other : one;
 
   if (shorter.length < WORD_TOLERANCE_MIN) return false;
+
+  // El artículo que se quitó por delante podía ser parte de la palabra. Medido:
+  // «unbound» llega como «un bound», el limpiador se lleva el «un» por ser
+  // artículo y queda «bound». Se recompone solo esa forma, no cualquier sufijo:
+  // «craft» dentro de «warcraft» sigue sin ser una palabra del nombre (D29).
+  if (LEADING_ARTICLE_FORMS.some((article) => longer === `${article}${shorter}`)) return true;
+
   if (longer.startsWith(shorter)) return true;
 
   return editDistance(shorter, longer, 1) <= 1;

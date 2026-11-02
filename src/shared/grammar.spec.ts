@@ -373,6 +373,12 @@ describe('nameScore y las palabras que casi son', () => {
     expect(nameScore('vampire survivor', 'vampire survivors')).toBe(1);
   });
 
+  it('encuentra el nombre cuando el dictado se queda con el final de la palabra', () => {
+    // Medido: «abre unbound» llega como «abre un bound», el artículo se lleva el
+    // «un» y queda «bound». El final de una palabra también es la palabra.
+    expect(nameScore('bound', 'need for speed unbound')).toBe(2);
+  });
+
   it('no ofrece media palabra suelta', () => {
     expect(nameScore('craft', 'world of warcraft')).toBeUndefined();
   });
