@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — «No te oí» no es «no te entendí» · fix
+
+**Qué:** cuando la transcripción de una respuesta llega vacía, Milo dice «No te oí» en vez de repetir «¿Sí o no?», y lo registra como `failure: "silent"`.
+**Por qué:** el VAD abre la respuesta con un solo frame (50 ms), así que un clic o una respiración abren la frase y el proveedor devuelve texto vacío. El bucle lo contaba como respuesta equivocada y reprochaba al usuario algo que hizo el micrófono.
+**Tocó:** `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
+**Aprendido:** dos fallas distintas necesitan dos mensajes. «No te oí» habla del micro; «¿Sí o no?» habla de la respuesta. Distinguirlas no alarga la espera porque comparten el tope de intentos.
+**Commits:** `f109dee`
+
 ### 2026-11-02 — Pedir Unbound ya no abre Most Wanted · fix
 
 **Qué:** cuando un nombre solo encaja recortando el final, la orden se contrasta con lo instalado antes de ejecutar; si hay algo parecido que no es lo resuelto, se pregunta en vez de abrir.
