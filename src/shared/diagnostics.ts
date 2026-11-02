@@ -58,6 +58,14 @@ export interface DiagnosticRecord {
    * correcto y `known` corto).
    */
   readonly entries?: number;
+  /**
+   * El pico de nivel del audio capturado, en una respuesta.
+   *
+   * Cerca de cero, el micrófono no entregó señal. Alto con `timeout` o `silent`,
+   * había voz y la falla estaba en el umbral. Es lo que separa «no me oíste» de
+   * «no hablaste» cuando el log es lo único que queda.
+   */
+  readonly peak?: number;
 }
 
 /**

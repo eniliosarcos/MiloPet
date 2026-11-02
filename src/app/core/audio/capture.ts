@@ -48,6 +48,15 @@ const PROCESSOR_BUFFER = 4096;
 export interface CaptureResult {
   /** Si llegó a haber voz. Sin voz no hay nada que transcribir ni que responder. */
   readonly heardSpeech: boolean;
+  /**
+   * El pico de nivel de toda la captura.
+   *
+   * Cerca de cero significa que el micrófono no entregó señal; alto con
+   * `heardSpeech: false` significa que había voz y el umbral quedó por encima. Es
+   * el dato que separa «no me oíste» de «no hablaste», y sin él un timeout es
+   * indistinguible de un micro muerto.
+   */
+  readonly peak: number;
   /** Cuánto duró la captura completa, para trazas y para medir el VAD real. */
   readonly durationMs: number;
   /** Muestras mono de toda la captura, listas para el proceso main. */
@@ -189,11 +198,13 @@ export class MicrophoneCapture implements VoiceCapture {
         // Las muestras se copian antes de soltar el contexto: después del
         // `close()` los buffers del procesador ya no son de fiar.
         const pcm = concat(chunks);
+        const peak = peakOf(chunks);
         release();
         resolve({
           heardSpeech,
           durationMs: Math.round(performance.now() - startedAt),
           pcm,
+          peak,
           sampleRate,
         });
       };
@@ -263,6 +274,25 @@ function rms(analyser: AnalyserNode, samples: Uint8Array<ArrayBuffer>): number {
   }
 
   return Math.sqrt(sum / samples.length);
+}
+
+/**
+ * El pico de nivel de lo capturado, de 0 a 1.
+ *
+ * Se calcula sobre las mismas muestras que van al proveedor, así que no depende
+ * del analizador: si el micrófono entregó silencio, esto es cero.
+ */
+export function peakOf(chunks: readonly Float32Array[]): number {
+  let peak = 0;
+
+  for (const chunk of chunks) {
+    for (const sample of chunk) {
+      const value = Math.abs(sample);
+      if (value > peak) peak = value;
+    }
+  }
+
+  return peak;
 }
 
 /**

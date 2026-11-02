@@ -239,6 +239,8 @@ function createFakeVoice() {
     durationMs,
     pcm: new Float32Array(16),
     sampleRate: 48_000,
+    // Pico bajo cuando no se oyó nada: es lo que el test espera distinguir.
+    peak: heardSpeech ? 0.08 : 0.002,
   });
 
   const capture: VoiceCapture = {

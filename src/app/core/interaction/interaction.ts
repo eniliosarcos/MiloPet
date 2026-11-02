@@ -358,7 +358,7 @@ export class Interaction {
       if (!capture.heardSpeech) {
         // Se deja constancia: sin esta línea, una pregunta que se cierra sola es
         // indistinguible de una que nunca se hizo.
-        this.diagnoseAnswer('', 'timeout');
+        this.diagnoseAnswer('', 'timeout', capture.peak);
         this.endQuestion();
         this.startFade();
         return;
@@ -384,7 +384,7 @@ export class Interaction {
       // una respiración y el proveedor no encontró palabra. Se repite la escucha
       // diciendo la verdad, en vez de reprochar una respuesta que no existió.
       if (result.text.trim().length === 0) {
-        this.diagnoseAnswer('', 'silent');
+        this.diagnoseAnswer('', 'silent', capture.peak);
         fallbackMessage = NO_HEARD_QUESTION;
         continue;
       }
@@ -460,7 +460,7 @@ export class Interaction {
       // Ni una palabra en el tope: se abandona en silencio, igual que con una
       // pregunta de sí o no. Culpar al usuario de no elegir sería peor.
       if (!capture.heardSpeech) {
-        this.diagnoseAnswer('', 'timeout');
+        this.diagnoseAnswer('', 'timeout', capture.peak);
         this.endQuestion();
         this.startFade();
         return;
@@ -482,7 +482,7 @@ export class Interaction {
 
       // Texto vacío es «no te oí»: misma distinción que en la pregunta de sí o no.
       if (result.text.trim().length === 0) {
-        this.diagnoseAnswer('', 'silent');
+        this.diagnoseAnswer('', 'silent', capture.peak);
         retryMessage = NO_HEARD_LIST;
         misses += 1;
         if (misses < ANSWER_ATTEMPTS) this.message.set(retryMessage);
@@ -764,7 +764,7 @@ export class Interaction {
    * se rinde con «Lo dejo.» sin dejar rastro. Sin esta línea, «le dije que sí y no
    * entendió» no tiene respuesta posible (log real del 2026-11-01 20:05).
    */
-  private diagnoseAnswer(heard: string, failure?: string): void {
+  private diagnoseAnswer(heard: string, failure?: string, peak?: number): void {
     void this.milo
       .diagnose({
         at: new Date().toISOString(),
@@ -772,6 +772,7 @@ export class Interaction {
         outcome: 'unrecognized',
         heard,
         failure,
+        peak,
       })
       .catch(() => undefined);
   }
