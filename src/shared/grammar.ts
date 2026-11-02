@@ -20,8 +20,21 @@ export type CommandVerb = 'open' | 'move' | 'close' | 'shutdown';
 
 /** Lo que salió de una frase. */
 export type ParsedCommand =
-  /** Una acción lista para ejecutar, ya validable por el catálogo. */
-  | { readonly kind: 'action'; readonly action: MiloAction }
+  /**
+   * Una acción lista para ejecutar, ya validable por el catálogo.
+   *
+   * `trimmed` dice que el nombre solo encajó **recortando el final** de la frase
+   * («need for speed unbauund» → «need for speed»). Es la única forma de
+   * coincidencia que puede estar mirando el mapa equivocado, y por eso quien
+   * llama la contrasta con el índice del equipo antes de ejecutar.
+   */
+  | {
+      readonly kind: 'action';
+      readonly action: MiloAction;
+      readonly target?: string;
+      readonly name?: string;
+      readonly trimmed?: boolean;
+    }
   /** El verbo se entiende y el objeto no está en el mapa. */
   | {
       readonly kind: 'unknown-target';
@@ -287,8 +300,18 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
     return { kind: 'action', action: { kind: 'openUrl', url: `https://${target}` } };
   }
 
-  const destination = resolveTarget(target, destinations);
-  if (destination) return { kind: 'action', action: actionForDestination(destination) };
+  const match = findTarget(target, destinations);
+
+  if (match !== undefined) {
+    const base = {
+      kind: 'action' as const,
+      action: actionForDestination(destinations[match.name] as Destination),
+    };
+
+    // Los datos del recorte solo viajan cuando hubo recorte: una acción exacta
+    // sigue siendo exactamente la misma forma que antes.
+    return match.trimmed ? { ...base, target, name: match.name, trimmed: true } : base;
+  }
 
   return { kind: 'unknown-target', verb, target, suggestion: nearestName(target, destinations) };
 }
@@ -302,9 +325,32 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
  * dos candidatos no se elige ninguno: abrir la cosa equivocada es peor que
  * preguntar.
  */
-function resolveTarget(target: string, destinations: DestinationMap): Destination | undefined {
-  const name = matchTarget(target, destinations);
-  return name === undefined ? undefined : destinations[name];
+/** El nombre que se reconoció y si hubo que recortar para llegar a él. */
+interface TargetMatch {
+  readonly name: string;
+  readonly trimmed: boolean;
+}
+
+/**
+ * La búsqueda de un nombre, con el detalle de cómo se encontró.
+ *
+ * `trimmed` no es información de adorno: es la única coincidencia que puede estar
+ * mirando el mapa equivocado, porque el recorte tira palabras que quizá eran parte
+ * de otro nombre. Quien ejecuta lo contrasta con el índice del equipo.
+ */
+function findTarget(target: string, destinations: DestinationMap): TargetMatch | undefined {
+  if (destinations[target]) return { name: target, trimmed: false };
+
+  // Solo se recorta por el final: cortar por el medio convertiría cualquier frase
+  // en un nombre y abriría cosas que nadie pidió.
+  const tokens = target.split(' ');
+  for (let length = tokens.length - 1; length >= 1; length -= 1) {
+    const shortened = tokens.slice(0, length).join(' ');
+    if (destinations[shortened]) return { name: shortened, trimmed: true };
+  }
+
+  const close = namesWithin(target, destinations, 1);
+  return close.length === 1 ? { name: close[0], trimmed: false } : undefined;
 }
 
 /**
@@ -317,18 +363,7 @@ function resolveTarget(target: string, destinations: DestinationMap): Destinatio
  * sería la forma más rápida de que dos búsquedas decidan distinto.
  */
 export function matchTarget(target: string, destinations: DestinationMap): string | undefined {
-  if (destinations[target]) return target;
-
-  // Solo se recorta por el final: cortar por el medio convertiría cualquier frase
-  // en un nombre y abriría cosas que nadie pidió.
-  const tokens = target.split(' ');
-  for (let length = tokens.length - 1; length >= 1; length -= 1) {
-    const shortened = tokens.slice(0, length).join(' ');
-    if (destinations[shortened]) return shortened;
-  }
-
-  const close = namesWithin(target, destinations, 1);
-  return close.length === 1 ? close[0] : undefined;
+  return findTarget(target, destinations)?.name;
 }
 
 /** Los nombres conocidos a `limit` ediciones de distancia como mucho. */

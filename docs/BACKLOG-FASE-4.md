@@ -295,6 +295,17 @@ espera en el caso que hoy falla, y un refuerzo alto puede hacer que el modelo
 «oiga» un nombre que nadie dijo — se acepta porque el resultado pasa otra vez por
 la gramática, que no ejecuta nada sin confirmación.
 
+**D40. Un nombre que solo encaja recortando se contrasta con lo instalado.**
+Medido: «abre need for speed unbauund» abrió **Most Wanted** cuando se pedía
+_Unbound_. `matchTarget` resuelve por exacto, recorte o una edición; el recorte
+tira las palabras del final y el alias corto «need for speed» encajó antes de mirar
+nada más. El índice del equipo sí tenía Unbound, pero el índice solo se consulta
+cuando el parser falla, y aquí no falló: acertó en el mapa equivocado. Ahora
+`parseCommand` marca `trimmed` y `Orders` contrasta con lo instalado antes de
+ejecutar: si hay algo que no es lo resuelto, pregunta. La contrapartida: alguna
+frase que abría directo pasa a preguntar; se acepta porque el fallo que evita es
+abrir lo que nadie pidió (D29).
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)

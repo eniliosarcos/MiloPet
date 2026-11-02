@@ -218,7 +218,17 @@ describe('parseCommand', () => {
 
   it('recorta las palabras que se pegaron al final del nombre', () => {
     // "abre spotify ponme música" dichas de corrido llegan como un solo objeto.
-    expect(parse('abre spotify ponme musica')).toEqual({
+    // El recorte se marca: es la única coincidencia que puede estar mirando el
+    // mapa equivocado, y quien ejecuta la contrasta con lo instalado.
+    expect(parse('abre spotify ponme musica')).toMatchObject({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+      trimmed: true,
+    });
+  });
+
+  it('no marca recorte cuando el nombre coincide entero', () => {
+    expect(parse('abre spotify')).toEqual({
       kind: 'action',
       action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
     });

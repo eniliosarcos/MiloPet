@@ -338,6 +338,25 @@ export class Orders {
       return { message: describeMiss(parsed, heard), state: 'failed' };
     }
 
+    // El nombre encajó recortando el final: puede que la frase completa fuera de
+    // OTRA cosa parecida. Antes de abrir, se contrasta con el índice del equipo;
+    // si hay algo instalado que no es lo que se resolvió, se pregunta.
+    if (parsed.trimmed && parsed.target !== undefined) {
+      const candidates = await this.candidatesFor(parsed.target);
+      const own = destinationKey(parsed.action);
+      const others = candidates.filter(
+        (candidate) => destinationKey(candidate.option.action) !== own,
+      );
+
+      if (others.length > 0) {
+        detail.candidates = others.map((candidate) => candidate.option.label);
+
+        if (others.length === 1) return this.suggestInstalled(others[0].option, parsed.target);
+
+        return this.suggestList(others);
+      }
+    }
+
     return this.act(parsed.action, detail);
   }
 

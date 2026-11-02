@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — Pedir Unbound ya no abre Most Wanted · fix
+
+**Qué:** cuando un nombre solo encaja recortando el final, la orden se contrasta con lo instalado antes de ejecutar; si hay algo parecido que no es lo resuelto, se pregunta en vez de abrir.
+**Por qué:** «abre need for speed unbauund» abrió Most Wanted. El alias corto «need for speed» encajó por recorte y `matchTarget` no mira el índice, así que acertó en el mapa equivocado. Abrir lo que nadie pidió es el fallo que este proyecto no acepta.
+**Tocó:** `src/shared/{grammar.ts,grammar.spec.ts}`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D40).
+**Aprendido:** el recorte existe para «spotify ponme música», y es la única coincidencia que puede estar mirando el mapa equivocado. Los datos del recorte solo viajan cuando lo hubo, así que una acción exacta conserva su forma y sus tests.
+**Commits:** `pendiente`
+
 ### 2026-11-01 — Si no entiende, lo vuelve a escuchar · feat
 
 **Qué:** cuando una orden no produce ni acción ni pregunta, el mismo audio se transcribe otra vez con el vocabulario del léxico **y** el de lo instalado, y con el refuerzo subido de 1.5 a 4.

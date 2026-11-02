@@ -900,6 +900,39 @@ describe('App', () => {
     expect(findBubble(fixture)?.textContent).toContain('Age of Mythology');
   });
 
+  it('pregunta antes de abrir cuando el recorte apunta a otro juego parecido', async () => {
+    // El caso real del 2026-11-02: el alias corto «need for speed» resolvía a
+    // Most Wanted aunque se pidiera Unbound, y abría el juego equivocado.
+    fake.setLexiconSeed([
+      {
+        canonical: 'need for speed most wanted',
+        target: { kind: 'app', path: 'F:\\Juegos\\Crackeados\\speed.exe' },
+        aliases: ['need for speed'],
+      },
+    ]);
+    fake.setInstalledApps([
+      { name: 'Need for Speed™ Unbound', launch: { kind: 'steam', appid: 1846380 } },
+    ]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre need for speed unbauund');
+    await flush();
+    fixture.detectChanges();
+
+    // No se abre nada: se pregunta por el que la frase completa señala.
+    expect(fake.executed).toHaveLength(0);
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('Need for Speed™ Unbound');
+  });
+
   it('no reevalúa la segunda pasada cuando devuelve el mismo texto', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
