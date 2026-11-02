@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — Ocho segundos para contestar · fix
+
+**Qué:** la escucha de una respuesta pasa de 4 a 8 segundos, y una pregunta que se cierra por silencio deja una línea `{event:'answer', failure:'timeout'}`.
+**Por qué:** dos preguntas se cerraron sin dejar rastro en el log. Cuatro segundos no daban para leer «Tengo el juego de Steam Age of Mythology: Retold. ¿Lo abro?» y contestar, y el cierre no se registraba, así que era indistinguible de una pregunta que nunca se hizo.
+**Tocó:** `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
+**Aprendido:** el caso que disparó el cambio fue «no contesté», no «se cerró solo». Aun así el cierre abrupto y mudo era el problema: el tope puede funcionar como está diseñado y aun así dejar al usuario sin saber qué pasó. Registrar el motivo cuesta una línea y quita la duda.
+**Commits:** `0144a63`
+
 ### 2026-11-02 — «No te oí» no es «no te entendí» · fix
 
 **Qué:** cuando la transcripción de una respuesta llega vacía, Milo dice «No te oí» en vez de repetir «¿Sí o no?», y lo registra como `failure: "silent"`.
