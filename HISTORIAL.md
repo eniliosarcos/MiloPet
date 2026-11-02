@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — El timeout guarda el pico de nivel · feat
+
+**Qué:** la captura devuelve el pico absoluto de lo grabado y el diagnóstico lo guarda cuando una respuesta acaba en `timeout` o en `silent`.
+**Por qué:** el log mostró `timeout` cuando el usuario dijo «sí», y con eso solo no se distingue un micrófono que no entregó señal de un umbral demasiado alto: los dos acaban igual.
+**Tocó:** `src/app/core/audio/{capture.ts,capture.spec.ts}`, `src/shared/diagnostics.ts`, `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
+**Aprendido:** el pico se calcula sobre las mismas muestras que van al proveedor, no sobre el analizador: así el número describe lo que de verdad se envió. Cerca de cero acusa al micro; alto acusa al umbral.
+**Commits:** `8d35ee0`
+
 ### 2026-11-02 — El reintento no refuerza nombres que no se dijeron · fix
 
 **Qué:** la segunda pasada del STT solo suma al vocabulario los nombres instalados que comparten alguna palabra de cuatro letras o más con lo que ya se transcribió.
