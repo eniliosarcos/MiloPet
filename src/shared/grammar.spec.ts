@@ -383,7 +383,18 @@ describe('nameScore y las palabras que casi son', () => {
     expect(nameScore('age of mitology retalt', 'age of mythology retold')).toBe(2);
   });
 
-  it('no iguala nombres que solo se parecen en el sonido de una letra suelta', () => {
-    expect(nameScore('spotify', 'steam')).toBeUndefined();
+  it('no sugiere un nombre por estar a tres ediciones de una palabra corta', () => {
+    // Medido: «abre aion» preguntaba «¿Era steam?», porque «aion» está a tres
+    // ediciones de «stin». Con cuatro letras, tres ediciones es casi cualquier
+    // cosa; la tolerancia escala con la longitud de lo dictado.
+    expect(nameScore('aion', 'stin')).toBeUndefined();
+    expect(nameScore('baul', 'gmail')).toBeUndefined();
+  });
+
+  it('sigue tolerando lo que toleraba en nombres largos', () => {
+    // Con una sola palabra, la contención se reduce a «las palabras se parecen»,
+    // y por eso sale 2 y no 4: el escalón que gana es el de antes.
+    expect(nameScore('sputify', 'spotify')).toBe(2);
+    expect(nameScore('age of mitology retalt', 'age of mythology retold')).toBe(2);
   });
 });

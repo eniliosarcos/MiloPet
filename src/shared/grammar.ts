@@ -396,8 +396,20 @@ export function nearestName(target: string, destinations: DestinationMap): strin
   return winners.length === 1 ? winners[0].name : undefined;
 }
 
-/** Ediciones de distancia que todavía valen como «se parece». */
-const NEAREST_LIMIT = 3;
+/**
+ * Ediciones de distancia que todavía valen como «se parece».
+ *
+ * Escala con lo dictado, y no es un capricho: medido en la ventana real, «aion»
+ * (cuatro letras) está a tres ediciones de «stin» —el alias de Steam— y Milo
+ * preguntaba «¿Era steam?»; «baul» ofrecía gmail, maps, EA, Run y Warp. Con pocas
+ * letras, tres ediciones incluyen casi cualquier palabra.
+ */
+function distanceLimit(target: string): number {
+  if (target.length < 5) return 1;
+  if (target.length < 8) return 2;
+
+  return 3;
+}
 
 /** Longitud mínima de lo dictado para buscar dentro de un nombre. */
 const CONTAINED_MIN_LENGTH = 3;
@@ -436,6 +448,9 @@ export function nameScore(target: string, name: string): number | undefined {
   // Los números se comparan por valor y no por letra: Steam escribe «Age of
   // Empires II», el dictado dice «age of empires dos» y el STT puede devolver
   // «age of empires 2». Sin esto, media biblioteca es invisible por voz.
+  // El tope se mide sobre lo dictado, no sobre su forma sonora: la fonética
+  // colapsa las dobles («stiim» → «stim») y acortaría el nombre de mentira.
+  const limit = distanceLimit(target);
   const a = phoneticText(canonicalNumbers(target));
   const b = phoneticText(canonicalNumbers(name));
 
@@ -443,8 +458,9 @@ export function nameScore(target: string, name: string): number | undefined {
   if (b.startsWith(a)) return 1;
   if (containsWords(b, a)) return 2;
 
-  const distance = editDistance(a, b, NEAREST_LIMIT);
-  return distance > NEAREST_LIMIT ? undefined : 3 + distance;
+  const distance = editDistance(a, b, limit);
+
+  return distance > limit ? undefined : 3 + distance;
 }
 
 /**
