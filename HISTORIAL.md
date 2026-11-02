@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — El reintento no refuerza nombres que no se dijeron · fix
+
+**Qué:** la segunda pasada del STT solo suma al vocabulario los nombres instalados que comparten alguna palabra de cuatro letras o más con lo que ya se transcribió.
+**Por qué:** el reintento de «y for speed» produjo «Adrenalin for speed» —el panel de AMD del menú Inicio— porque entraba con refuerzo 4 sin tener nada que ver con la frase. Dos de dieciséis líneas del log eran ese artefacto.
+**Tocó:** `src/shared/{stt-hints.ts,stt-hints.spec.ts,ipc.ts}`, `electron/main.ts`, `src/app/core/interaction/interaction.ts`.
+**Aprendido:** darle vocabulario al modelo es prestarle atención: lo que no se dijo pero se refuerza, se escribe. El filtro por palabra compartida mantiene el refuerzo útil («speed» → Need for Speed) y corta el ruido.
+**Commits:** `4d63181`
+
 ### 2026-11-02 — La tolerancia de erratas escala con lo dictado · fix
 
 **Qué:** las ediciones permitidas al comparar nombres dependen de la longitud de lo dictado —una hasta cinco letras, dos hasta ocho, tres después— y se miden sobre el texto original, no sobre su forma sonora.
