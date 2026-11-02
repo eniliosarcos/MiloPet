@@ -335,7 +335,7 @@ const BUBBLE_FADE_MS = 420;
 const ERROR_MS = 4200;
 const DRAG_MAX_MS = 30_000;
 /** Tope duro de la escucha de una respuesta (D6). */
-const ANSWER_MS = 4000;
+const ANSWER_MS = 8000;
 /** Tope de cada página de la lista: leer tres nombres no cabe en cuatro segundos (D23). */
 const LIST_ANSWER_MS = 10_000;
 
@@ -942,6 +942,35 @@ describe('App', () => {
     expect(fake.executed).toEqual([
       { kind: 'openApp', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' },
     ]);
+  });
+
+  it('deja constancia cuando la pregunta se cierra sin respuesta', async () => {
+    fake.setInstalledApps([installedApp('Steam', 'C:\\Program Files (x86)\\Steam\\steam.exe')]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre stiim');
+    await flush();
+    fixture.detectChanges();
+
+    expect(stateOf(fixture)).toBe('asking');
+
+    // Nadie contesta: la escucha termina sin voz y la pregunta se va sola.
+    voice.silent();
+    await flush();
+    fixture.detectChanges();
+
+    // Sin esta línea, una pregunta que se cierra sola es indistinguible de una
+    // que nunca se hizo (log real del 2026-11-02 06:41: dos preguntas sin rastro).
+    const answers = fake.diagnosed.filter((record) => record.event === 'answer');
+
+    expect(answers.at(-1)).toMatchObject({ outcome: 'unrecognized', failure: 'timeout' });
   });
 
   it('pregunta antes de abrir cuando el recorte apunta a otro juego parecido', async () => {

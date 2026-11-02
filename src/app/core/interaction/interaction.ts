@@ -42,12 +42,13 @@ const ERROR_MS = 4200;
 /**
  * Tope duro de la escucha de una respuesta (D6).
  *
- * Cuatro segundos porque una respuesta son dos palabras: si en cuatro segundos
- * no salió un «sí», no va a salir. Es el único caso en que el micrófono se abre
- * sin que se pulse el atajo, y por eso el tope no se negocia con la actividad de
- * la persona: nadie pidió esta escucha.
+ * Ocho segundos, y no cuatro: medido en la ventana real, cuatro no daban tiempo a
+ * leer «Tengo el juego de Steam Age of Mythology: Retold. ¿Lo abro?» y contestar,
+ * así que la pregunta se cerraba sola y el usuario se quedaba con la palabra en la
+ * boca. Sigue siendo un tope: si en ocho segundos no salió un «sí», no va a salir,
+ * y la escucha se abrió sin que nadie pulsara nada.
  */
-const ANSWER_MS = 4000;
+const ANSWER_MS = 8000;
 
 /**
  * Cuántas filas se enseñan de una vez (D22).
@@ -343,6 +344,9 @@ export class Interaction {
       // se desvanece sola; un error aquí culparía al usuario de no contestar
       // algo que quizá ni quiso.
       if (!capture.heardSpeech) {
+        // Se deja constancia: sin esta línea, una pregunta que se cierra sola es
+        // indistinguible de una que nunca se hizo.
+        this.diagnoseAnswer('', 'timeout');
         this.endQuestion();
         this.startFade();
         return;
@@ -444,6 +448,7 @@ export class Interaction {
       // Ni una palabra en el tope: se abandona en silencio, igual que con una
       // pregunta de sí o no. Culpar al usuario de no elegir sería peor.
       if (!capture.heardSpeech) {
+        this.diagnoseAnswer('', 'timeout');
         this.endQuestion();
         this.startFade();
         return;
