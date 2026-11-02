@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — El error anterior ya no apaga la escucha nueva · fix
+
+**Qué:** el temporizador que devuelve a `idle` tras un error se guarda y se cancela al empezar otra interacción; además, al vencer solo actúa si el estado sigue siendo `error`.
+**Por qué:** `listening` pasaba a `idle` de golpe a los pocos segundos de pulsar. `fail()` programaba un `idle` a 4,2 s sin guardar el temporizador, y ese `idle` caía en medio de la escucha siguiente mientras el micrófono seguía abierto.
+**Tocó:** `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
+**Aprendido:** un temporizador que escribe estado es una interacción diferida; si no se cancela, compite con la siguiente. No basta con cancelar el desvanecido: cada timer que toca el estado necesita su dueño.
+**Commits:** `4547bc2`
+
 ### 2026-11-02 — Ocho segundos para contestar · fix
 
 **Qué:** la escucha de una respuesta pasa de 4 a 8 segundos, y una pregunta que se cierra por silencio deja una línea `{event:'answer', failure:'timeout'}`.
