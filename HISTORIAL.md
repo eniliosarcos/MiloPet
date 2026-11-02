@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — «un bound» encuentra Unbound · fix
+
+**Qué:** al comparar palabras, «artículo + palabra» cuenta como la palabra entera: `bound` y `unbound` vuelven a ser la misma.
+**Por qué:** «abre unbound» llega como «abre un bound», el limpiador se lleva el «un» por ser artículo y queda «bound», que no encontraba _Need for Speed™ Unbound_.
+**Tocó:** `src/shared/grammar.ts` y su spec.
+**Aprendido:** la primera versión aceptaba cualquier sufijo y rompió un test que llevaba días fijando lo contrario: «craft» dentro de «warcraft» no es una palabra del nombre. La regla se estrechó a los artículos que el propio limpiador quita, que es el único sitio donde ese corte es un artefacto conocido.
+**Commits:** `9e48796`
+
 ### 2026-11-02 — El timeout guarda el pico de nivel · feat
 
 **Qué:** la captura devuelve el pico absoluto de lo grabado y el diagnóstico lo guarda cuando una respuesta acaba en `timeout` o en `silent`.
