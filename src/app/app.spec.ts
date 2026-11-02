@@ -973,6 +973,40 @@ describe('App', () => {
     expect(answers.at(-1)).toMatchObject({ outcome: 'unrecognized', failure: 'timeout' });
   });
 
+  it('no vuelve a idle mientras escucha aunque un error anterior siga en el aire', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      // Un fallo deja programado un `idle` a los 4,2 s.
+      fake.pressHotkey();
+      fixture.detectChanges();
+      voice.heard();
+      await flush();
+      fixture.detectChanges();
+      fake.respond('frase que no entiende');
+      await flush();
+      fixture.detectChanges();
+
+      expect(stateOf(fixture)).toBe('error');
+
+      // Antes de que venza, se pulsa otra vez.
+      vi.advanceTimersByTime(3000);
+      fake.pressHotkey();
+      fixture.detectChanges();
+
+      expect(stateOf(fixture)).toBe('listening');
+
+      // El temporizador del error anterior vence aquí: no puede apagar la escucha.
+      vi.advanceTimersByTime(2000);
+      expect(stateOf(fixture)).toBe('listening');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('pregunta antes de abrir cuando el recorte apunta a otro juego parecido', async () => {
     // El caso real del 2026-11-02: el alias corto «need for speed» resolvía a
     // Most Wanted aunque se pidiera Unbound, y abría el juego equivocado.

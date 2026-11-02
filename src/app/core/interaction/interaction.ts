@@ -129,6 +129,14 @@ export class Interaction {
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   /** Timer del desvanecido en curso, para poder cancelarlo si el usuario cierra antes. */
   private fadeTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Timer que devuelve a `idle` tras un mensaje de error.
+   *
+   * Se guarda porque tiene que poder cancelarse: si el usuario pulsa el atajo
+   * antes de que venza, este temporizador apagaría la escucha nueva (medido en la
+   * ventana real: `listening` → `idle` de golpe a los pocos segundos de pulsar).
+   */
+  private errorTimer: ReturnType<typeof setTimeout> | null = null;
   /** Evita que una segunda pulsación del atajo pise una interacción en curso. */
   private busy = false;
   /** Una escucha en vuelo no debe seguir escribiendo estados después de morir. */
@@ -195,8 +203,10 @@ export class Interaction {
     this.clearOptions();
 
     // Una interacción nueva manda: se lleva por delante el mensaje anterior
-    // aunque estuviera a medio desvanecer.
+    // aunque estuviera a medio desvanecer. Y también el `idle` que un error
+    // anterior tuviera programado: si venciera ahora, apagaría esta escucha.
     this.cancelFade();
+    this.cancelErrorTimer();
     this.message.set('');
     this.leaving.set(false);
     this.tone.set('neutral');
@@ -667,12 +677,28 @@ export class Interaction {
     this.tone.set('error');
     this.message.set(message);
     this.state.set('error');
-    this.after(ERROR_MS, () => {
-      this.state.set('idle');
+
+    // Se cancela el anterior: si dos errores se solapan, el primero no puede
+    // apagar el estado del segundo.
+    this.cancelErrorTimer();
+    this.errorTimer = this.after(ERROR_MS, () => {
+      this.errorTimer = null;
+      // Un error viejo no puede pisar una interacción nueva: si ya se está
+      // escuchando o pensando, el `idle` de este temporizador llega tarde.
+      if (this.state() === 'error') this.state.set('idle');
+
       // Sin esto la burbuja se queda en pantalla para siempre. Los mensajes
       // normales se apartan al volver a `idle`; los de error, también.
       this.scheduleDismiss();
     });
+  }
+
+  /** Cancela la vuelta a `idle` de un error anterior, si seguía en el aire. */
+  private cancelErrorTimer(): void {
+    if (this.errorTimer === null) return;
+
+    clearTimeout(this.errorTimer);
+    this.errorTimer = null;
   }
 
   /**
