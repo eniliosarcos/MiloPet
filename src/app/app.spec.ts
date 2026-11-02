@@ -900,6 +900,50 @@ describe('App', () => {
     expect(findBubble(fixture)?.textContent).toContain('Age of Mythology');
   });
 
+  it('dice que no te oyó en vez de reprochar la respuesta', async () => {
+    fake.setInstalledApps([installedApp('Steam', 'C:\\Program Files (x86)\\Steam\\steam.exe')]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('abre stiim');
+    await flush();
+    fixture.detectChanges();
+
+    expect(stateOf(fixture)).toBe('asking');
+
+    // El VAD abrió con un clic y el proveedor devolvió texto vacío: no hubo
+    // respuesta, y decir «¿Sí o no?» sería reprochar algo que no pasó.
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('');
+    await flush();
+    fixture.detectChanges();
+
+    // Lo que importa es que el texto empiece reconociendo el fallo del micro, no
+    // que empiece reprochando la respuesta.
+    expect(findBubble(fixture)?.textContent).toContain('No te oí');
+    expect(findBubble(fixture)?.textContent?.trimStart().startsWith('¿Sí o no?')).toBe(false);
+    expect(fake.executed).toHaveLength(0);
+
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('sí');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([
+      { kind: 'openApp', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' },
+    ]);
+  });
+
   it('pregunta antes de abrir cuando el recorte apunta a otro juego parecido', async () => {
     // El caso real del 2026-11-02: el alias corto «need for speed» resolvía a
     // Most Wanted aunque se pidiera Unbound, y abría el juego equivocado.

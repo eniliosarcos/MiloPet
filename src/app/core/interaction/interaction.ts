@@ -87,6 +87,19 @@ const RETRY_QUESTION = '¿Sí o no?';
 /** Repetición de una lista: aquí no vale «¿sí o no?», que no es lo que se pregunta. */
 const RETRY_LIST = 'Di un número u «otros».';
 
+/**
+ * Cuando no se oyó nada, no se repite la pregunta: se dice la verdad.
+ *
+ * «¿Sí o no?» reprocha una respuesta equivocada, y aquí no hubo respuesta: el VAD
+ * abrió con un clic o una respiración y el proveedor devolvió texto vacío. Medido
+ * en la ventana real: `{"outcome":"unrecognized","heard":""}` seguido de un
+ * «¿Sí o no?» que el usuario no podía leer como un fallo del micro.
+ */
+const NO_HEARD_QUESTION = 'No te oí. ¿Sí o no?';
+
+/** Lo mismo para una lista. */
+const NO_HEARD_LIST = 'No te oí. Di un número u «otros».';
+
 /** Lo que se le pide al micrófono para una respuesta de una palabra. */
 const ANSWER_LISTEN = {
   maxTotalMs: ANSWER_MS,
@@ -307,8 +320,12 @@ export class Interaction {
     this.message.set(question);
     this.state.set('asking');
 
+    // Qué decir si hay que repetir: no es lo mismo no haberte entendido que no
+    // haberte oído, y el usuario merece saber cuál de las dos pasó.
+    let fallbackMessage = RETRY_QUESTION;
+
     for (let attempt = 1; attempt <= ANSWER_ATTEMPTS; attempt += 1) {
-      if (attempt > 1) this.message.set(RETRY_QUESTION);
+      if (attempt > 1) this.message.set(fallbackMessage);
 
       let capture: CaptureResult;
       try {
@@ -345,6 +362,15 @@ export class Interaction {
         this.diagnoseSpeech(result.failure, bubbleMessage(result.failure));
         this.fail(bubbleMessage(result.failure));
         return;
+      }
+
+      // Texto vacío es «no te oí», no «no te entendí»: el VAD abrió con un clic o
+      // una respiración y el proveedor no encontró palabra. Se repite la escucha
+      // diciendo la verdad, en vez de reprochar una respuesta que no existió.
+      if (result.text.trim().length === 0) {
+        this.diagnoseAnswer('', 'silent');
+        fallbackMessage = NO_HEARD_QUESTION;
+        continue;
       }
 
       const answer = parseAnswer(result.text);
@@ -397,6 +423,8 @@ export class Interaction {
     const pages = Math.ceil(all.length / LIST_PAGE_SIZE);
     let page = 0;
     let misses = 0;
+    /** Qué decir al repetir: no es lo mismo no oírte que no entenderte. */
+    let retryMessage: string;
 
     this.paintPage(question, all, page);
 
@@ -433,6 +461,15 @@ export class Interaction {
         this.diagnoseSpeech(result.failure, bubbleMessage(result.failure));
         this.fail(bubbleMessage(result.failure));
         return;
+      }
+
+      // Texto vacío es «no te oí»: misma distinción que en la pregunta de sí o no.
+      if (result.text.trim().length === 0) {
+        this.diagnoseAnswer('', 'silent');
+        retryMessage = NO_HEARD_LIST;
+        misses += 1;
+        if (misses < ANSWER_ATTEMPTS) this.message.set(retryMessage);
+        continue;
       }
 
       const visible = this.pageOf(all, page);
@@ -477,7 +514,8 @@ export class Interaction {
       // Una respuesta que no es número, «otros» ni «no» también se registra: es la
       // misma ceguera que en la pregunta de sí o no.
       this.diagnoseAnswer(result.text);
-      if (misses < ANSWER_ATTEMPTS) this.message.set(RETRY_LIST);
+      retryMessage = RETRY_LIST;
+      if (misses < ANSWER_ATTEMPTS) this.message.set(retryMessage);
     }
 
     this.endQuestion();
@@ -693,13 +731,14 @@ export class Interaction {
    * se rinde con «Lo dejo.» sin dejar rastro. Sin esta línea, «le dije que sí y no
    * entendió» no tiene respuesta posible (log real del 2026-11-01 20:05).
    */
-  private diagnoseAnswer(heard: string): void {
+  private diagnoseAnswer(heard: string, failure?: string): void {
     void this.milo
       .diagnose({
         at: new Date().toISOString(),
         event: 'answer',
         outcome: 'unrecognized',
         heard,
+        failure,
       })
       .catch(() => undefined);
   }
