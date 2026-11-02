@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-02 — La tolerancia de erratas escala con lo dictado · fix
+
+**Qué:** las ediciones permitidas al comparar nombres dependen de la longitud de lo dictado —una hasta cinco letras, dos hasta ocho, tres después— y se miden sobre el texto original, no sobre su forma sonora.
+**Por qué:** «abre aion» preguntaba «¿Era steam?» porque «aion» está a tres ediciones de «stin», y «baul» ofrecía cinco programas sin relación. Con pocas letras, tres ediciones incluyen casi cualquier palabra.
+**Tocó:** `src/shared/grammar.ts` y su spec.
+**Aprendido:** el tope hay que medirlo sobre lo dictado, no sobre la forma fonética: esta colapsa las dobles («stiim» → «stim»), acorta el nombre y endurece el límite sin que nadie lo haya pedido. Fue lo que rompió «abre stiim» al primer intento.
+**Commits:** `2d30655`
+
 ### 2026-11-02 — El error anterior ya no apaga la escucha nueva · fix
 
 **Qué:** el temporizador que devuelve a `idle` tras un error se guarda y se cancela al empezar otra interacción; además, al vencer solo actúa si el estado sigue siendo `error`.
