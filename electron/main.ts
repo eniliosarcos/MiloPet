@@ -4,7 +4,7 @@ import { parseAction } from '../src/shared/actions';
 import type { DiagnosticRecord } from '../src/shared/diagnostics';
 import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import { checkEntry } from '../src/shared/lexicon';
-import { sttKeywords } from '../src/shared/stt-hints';
+import { sttKeywords, sttSimilarNames } from '../src/shared/stt-hints';
 import {
   CHANNELS,
   type ActionResult,
@@ -202,7 +202,13 @@ function registerIpc(): void {
         // léxico— y el refuerzo sube, porque la primera ya falló (D39).
         const learned = (await readLexicon()).map((entry) => entry.canonical);
         const names = clip.retry
-          ? [...learned, ...(await discoverInstalledApps()).map((app) => app.name)]
+          ? [
+              ...learned,
+              ...sttSimilarNames(
+                clip.heard ?? '',
+                (await discoverInstalledApps()).map((app) => app.name),
+              ),
+            ]
           : learned;
 
         return {

@@ -79,3 +79,32 @@ export function sttKeywords(names: readonly string[]): string[] {
 
   return terms;
 }
+
+/**
+ * Qué nombres merecen reforzarse en la segunda pasada.
+ *
+ * Solo los que comparten alguna palabra con lo que ya se transcribió. Medido: el
+ * reintento de «y for speed» llegó a reforzar «Adrenalin» —el panel de AMD del
+ * menú Inicio— y el modelo lo escribió, así que el mensaje hablaba de un nombre
+ * que nadie dijo. El refuerzo útil se queda: «Need for Speed» comparte «speed».
+ *
+ * Las palabras de menos de cuatro letras no cuentan: «for», «the» o «of» las
+ * comparte medio equipo y no dicen nada.
+ */
+export function sttSimilarNames(heard: string, names: readonly string[]): string[] {
+  const words = new Set(
+    heard
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length >= 4),
+  );
+
+  if (words.size === 0) return [];
+
+  return names.filter((name) =>
+    name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .some((word) => words.has(word)),
+  );
+}

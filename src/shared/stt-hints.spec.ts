@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sttKeywords } from './stt-hints';
+import { sttKeywords, sttSimilarNames } from './stt-hints';
 
 describe('sttKeywords', () => {
   it('parte los nombres en palabras sueltas', () => {
@@ -47,5 +47,25 @@ describe('sttKeywords', () => {
 
   it('se queda vacío cuando no hay nada que reforzar', () => {
     expect(sttKeywords(['de la', '123', ''])).toEqual([]);
+  });
+});
+
+describe('sttSimilarNames', () => {
+  it('deja fuera los nombres que no comparten nada con lo dictado', () => {
+    // Medido: el reintento de «y for speed» reforzó «Adrenalin» y el modelo lo
+    // escribió. Un nombre sin palabras en común no tiene por qué entrar.
+    const names = ['AMD Software: Adrenalin Edition', 'Need for Speed™ Unbound'];
+
+    expect(sttSimilarNames('y for speed', names)).toEqual(['Need for Speed™ Unbound']);
+  });
+
+  it('no cuenta palabras cortas como señal', () => {
+    // «for» lo comparte medio menú Inicio: no distingue nada.
+    expect(sttSimilarNames('y for speed', ['Something for Windows'])).toEqual([]);
+  });
+
+  it('se queda vacío si no se oyó nada aprovechable', () => {
+    expect(sttSimilarNames('', ['Need for Speed'])).toEqual([]);
+    expect(sttSimilarNames('y for', ['Need for Speed'])).toEqual([]);
   });
 });

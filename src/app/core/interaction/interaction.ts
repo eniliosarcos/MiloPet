@@ -279,6 +279,8 @@ export class Interaction {
         pcm: capture.pcm,
         sampleRate: capture.sampleRate,
         retry: true,
+        // Lo que ya se oyó, para no reforzar nombres sin relación con la frase.
+        heard: text,
       });
 
       if (!this.alive || round !== this.round) return;

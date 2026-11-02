@@ -149,6 +149,14 @@ export interface SpeechClip {
    * cambia el vocabulario —léxico **y** lo instalado, con más refuerzo— pero el
    * audio es el mismo. No se vuelve a hablar.
    */
+  /**
+   * Lo que se transcribió en la primera pasada.
+   *
+   * Viaja en el reintento para no reforzar nombres que no tienen nada que ver con
+   * lo que se dijo: sin esto, pedir «un juego de velocidad» llegó a reforzar
+   * «Adrenalin» —el panel de AMD del menú Inicio— y el modelo lo escribió.
+   */
+  heard?: string;
   retry?: boolean;
 }
 
