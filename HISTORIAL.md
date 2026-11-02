@@ -14,7 +14,7 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** «abre need for speed unbauund» abrió Most Wanted. El alias corto «need for speed» encajó por recorte y `matchTarget` no mira el índice, así que acertó en el mapa equivocado. Abrir lo que nadie pidió es el fallo que este proyecto no acepta.
 **Tocó:** `src/shared/{grammar.ts,grammar.spec.ts}`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D40).
 **Aprendido:** el recorte existe para «spotify ponme música», y es la única coincidencia que puede estar mirando el mapa equivocado. Los datos del recorte solo viajan cuando lo hubo, así que una acción exacta conserva su forma y sus tests.
-**Commits:** `pendiente`
+**Commits:** `3d8c279`
 
 ### 2026-11-01 — Si no entiende, lo vuelve a escuchar · feat
 
