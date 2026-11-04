@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-03 — El idioma del STT depende de qué se dicta · feat
+
+**Qué:** las órdenes se piden a Deepgram en `multi` y las respuestas siguen en `es`.
+**Por qué:** con `es` fijo, «Vampire Survivors» llegó como «Vampire su divorcio», «Rocket League» como «Roque Lee» y «cursefor» como «curfor»: títulos ingleses con fonética española dentro de una frase española.
+**Tocó:** `electron/stt/transcriber.ts`, `docs/ARQUITECTURA.md` (decisión 11), `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** la decisión 11 hablaba de **entender** otro idioma; deletrear un nombre propio es otra cosa y cabe dentro de ella sin contradecirla.
+**Commits:** `d6752d3`
+
 ### 2026-11-03 — Si el dictado trae dos frases, vale la primera · fix
 
 **Qué:** `parseCommand` corta el dictado en la primera puntuación seguida de espacio o de final, antes de normalizar.

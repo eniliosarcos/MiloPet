@@ -384,6 +384,19 @@ solo cumplen la primera — que es lo que ya pasaba, solo que antes no se cumpl�
 ninguna. El corte no parte dominios: «youtube.com» no lleva espacio detrás del
 punto.
 
+**D47. El idioma del proveedor depende de qué se dicta: `multi` en la orden, `es` en la respuesta.**
+Medido con `language=es` fijo: «Vampire Survivors» llegó como «Vampire su divorcio»,
+«Rocket League» como «Roque Lee», «cursefor» como «curfor» y «Adrenalin» como
+«Adrénale». No son frases inglesas —la orden es española— sino títulos ingleses
+dentro de una frase española, y el modelo español les aplica su fonética. Nova-2
+admite `multi`, así que el camino de la orden lo pide y el de la respuesta sigue en
+`es`: ahí el conjunto es cerrado (sí / no / cancela) y el monolingüe es más preciso.
+No contradice la decisión 11 de `ARQUITECTURA`, que habla de **entender** otro
+idioma; esto es **deletrear un nombre propio**. La contrapartida: `multi` puede ser
+algo más lento y hay que confirmar que la cuenta lo admite —si lo rechaza, el fallo
+llega como error de transcripción, no como silencio— y no hay test posible: al
+proveedor se le mide con el log, no con vitest.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
