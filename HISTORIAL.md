@@ -8,13 +8,13 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
-### 2026-11-03 — El umbral de la respuesta tenía techo de orden · fix
+### 2026-11-03 — El umbral de la respuesta no se mide · fix
 
-**Qué:** la escucha de una respuesta lleva `maxThreshold: 0.03`; el suelo de ruido sigue mandando, pero ya no puede empujar el umbral al techo general de 0.12.
-**Por qué:** «otros» dicho dentro de la ventana se perdió con `failure:"timeout"` y `peak:0.2627`: los tres frames de calibración eran la propia voz, el suelo salió de ella y el umbral quedó por encima de la voz que tenía que oír.
+**Qué:** la escucha de una respuesta lleva el umbral fijo en el mínimo audible (0.012) y ya no lo deriva del suelo de calibración.
+**Por qué:** dos medidas en la ventana real: con el techo general (0.12) se perdió un «otros» con `peak` 0.2627; con un techo propio (0.03) se perdió un «sí», más corto y más flojo que «el dos», que sí abrió. Los 150 ms de calibración de una respuesta son la propia voz de quien contesta.
 **Tocó:** `src/app/core/audio/vad.ts`, `src/app/core/audio/capture.ts`, `src/app/core/interaction/interaction.ts`, `src/app/core/audio/vad.spec.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md`.
-**Aprendido:** `timeout` con `peak` alto no es «no hablaste»: es «hubo señal y el umbral estaba por encima». El pico, otra vez, fue lo que separó los dos casos.
-**Commits:** `aecbdc6`
+**Aprendido:** bajar un número no es medir. El pico del «otros» (0.2627) y el del «sí» bueno (0.0898) son toda la evidencia de nivel que hay, y con eso no se fija un umbral: se decide que no lo haya.
+**Commits:** `aecbdc6..c96b2e5`
 
 ### 2026-11-03 — El mensaje nombra lo dictado, no el trozo partido · fix
 

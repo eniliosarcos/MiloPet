@@ -340,19 +340,24 @@ nombra esa. La contrapartida: el diagnóstico sigue guardando `target: "nalin"`,
 que es lo que de verdad se buscó — a propósito, para que el log diga la verdad de
 la búsqueda y la burbuja la de lo que se dijo.
 
-**D44. La respuesta tiene su propio techo de umbral, porque su calibración puede ser la voz.**
-Medido: «abre warcraft» dejó tres filas, el usuario dijo «otros» dentro de los diez
-segundos y el registro anotó `{"event":"answer","failure":"timeout","peak":0.2627}`.
-`timeout` es VAD sin voz, pero el pico dice que el micrófono entregó señal fuerte —
-el triple del `peak` del «sí» que sí abrió (0.0898)—. La causa: los 150 ms de
-calibración de una respuesta caen sobre la propia voz de quien contesta en el acto,
-el suelo se toma de esos frames y el umbral (`suelo × 3`) se va al techo general de
-0.12, por encima de la voz que tenía que oír. Ahora la escucha de una respuesta
-lleva `maxThreshold: 0.03`: el suelo sigue mandando en una sala callada y el techo
-solo recorta cuando la calibración vino contaminada. La contrapartida: el 0.03 se
-fija con un caso medido, no con una campaña de niveles, y en una sala cuyo ruido
-pase de ese umbral la respuesta abrirá con ruido, gastará una transcripción y
-acabará en «No te oí»; el vocabulario cerrado impide que eso confirme nada.
+**D44. El umbral de una respuesta no se mide: se abre en el mínimo audible.**
+Medido dos veces en la ventana real. Primero: «abre warcraft» dejó tres filas, el
+usuario dijo «otros» dentro de los diez segundos y el registro anotó
+`{"event":"answer","failure":"timeout","peak":0.2627}` — `timeout` es VAD sin voz,
+pero el pico decía que el micrófono había entregado señal—. La causa: los 150 ms
+de calibración de una respuesta son la propia voz de quien contesta en el acto, así
+que el suelo se mide sobre su voz y el umbral (`suelo × 3`) se iba al techo general
+de 0.12. Se probó un techo propio de 0.03 y «el dos» abrió. Segundo: un «sí» no
+abrió con ese techo —es una palabra más corta y más floja—, y el registro no dejó
+ningún intento fallido porque la ventana que oyó el segundo «sí» es la misma, así
+que el primero no cruzó el umbral o no llegó a capturarse. Conclusión: en una
+respuesta el umbral no se deriva del suelo, va fijo en el mínimo audible (0.012) y
+decide la tabla cerrada (D6). La contrapartida: en una sala cuyo ruido pase de ese
+mínimo la respuesta abrirá con ruido, gastará una transcripción y contestará «No te
+oí»; es honesto y no confirma nada, pero cuesta una llamada más. Queda sin
+descartar que aquel «sí» llegara antes de que el micrófono estuviera abierto: si
+vuelve a pasar con el umbral en el mínimo, el siguiente paso es instrumentar el
+pico de cada intento, no bajar otro número.
 
 ---
 
