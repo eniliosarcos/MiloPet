@@ -549,12 +549,14 @@ silencio y «cancela» ya pasaron (2026-11-03 y 2026-11-04). El tope son **8 s**
 **2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
 
-**3. Seguir probando nombres.** Ya abren AION 2, Age of Empires II, el `™` dentro
-del nombre (Need for Speed Unbound, dos veces), el guion de Counter-Strike —es un
-juego de Steam, no un acceso directo, así que ese caso no existía— y un nombre
-inventado (dice que no lo conoce y no abre nada). Falta **el mismo juego dos veces
-seguidas** (la segunda debe resolver sin preguntar: es la prueba de la relectura del
-léxico, D36).
+**3. Nombres: cerrado con voz, salvo un punto.** Ya abren AION 2, Age of Empires II,
+el `™` de Need for Speed Unbound, el guion de Counter-Strike —es un juego de Steam, no
+un acceso directo, así que ese caso no existía— y un nombre inventado (dice que no lo
+conoce y no abre nada). **«El mismo juego dos veces» queda cubierto por tests y sin
+verificar con voz**, por decisión del 2026-11-04: el aviso del main al cambiar el
+léxico (`orders.ts:239`) y la relectura antes de preguntar (D36, `orders.ts:310`)
+tienen test; lo que no se hizo fue decirlo dos veces con micrófono. Si alguna vez
+falla, el log dirá `entries` y `known` en la misma línea.
 
 **4. Leer `log-errors.log` después de cada prueba.** Vive **junto al léxico**, en
 la carpeta que el usuario eligió para él (en este equipo, `D:\MiloMemoria`); no se
@@ -572,11 +574,18 @@ vivo cómo Milo lo está oyendo y ajuste la ganancia —como hacen las apps de v
 la primera pieza de la fase 5 y la condición para que las pruebas con voz dejen de
 depender de la suerte.
 
-**6. Darle a cada pasada su idioma — hecho, falta la ventana.** La primera en `es`
-para el verbo; el reintento en `multi` para el nombre, conservando el verbo de la
-primera (D48). Medido el 2026-11-03: `multi` en las dos pasadas rompe el verbo en la
-mitad de las frases (D47), y `es` en las dos rompe los nombres. Lo que falta es
-comprobarlo con voz: «abre vampire survivors» debe entenderlo a la segunda.
+**6. Darle a cada pasada su idioma — hecho y verificado.** La primera en `es` para el
+verbo; el reintento en `multi` para el nombre, conservando el verbo de la primera
+(D48). Medido el 2026-11-03: `multi` en las dos pasadas rompe el verbo en la mitad de
+las frases (D47), y `es` en las dos rompe los nombres. En la ventana rescató dos
+frases el 2026-11-04: «Abre Rocket Need» → reintento → _Rocket League_, y «Abre Net
+FOR Steam» → reintento → _Need for Speed_.
+
+**7. Decidir el «2005» del canónico de NFS.** El léxico guarda
+`need for speed most wanted 2005`. El «2005» sobra para dictarlo y para leerlo: nadie
+dice el año. Se dejó así porque distingue esta entrega de otras, pero conviene
+decidir si se renombra a `need for speed most wanted` y qué pasa con la entrada que
+ya está guardada en el equipo.
 
 ---
 
