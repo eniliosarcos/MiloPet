@@ -962,6 +962,40 @@ describe('App', () => {
     expect(findBubble(fixture)?.textContent).toContain('Age of Mythology');
   });
 
+  it('el reintento conserva el verbo que ya se entendió', async () => {
+    fake.setInstalledApps([installedApp('Vampire Survivors', 'C:\\Juegos\\Vampire Survivors.lnk')]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+
+    // Primera pasada: el verbo se entiende y el nombre llega destrozado.
+    fake.respondOnce('abre vampire su divorcio');
+    await flush();
+    fixture.detectChanges();
+
+    // La segunda pasada se pide cuando la primera ya falló: hay que esperar a que
+    // esté pendiente antes de contestarla.
+    for (let tick = 0; tick < 20 && !fake.transcribing; tick += 1) await flush();
+    expect(fake.transcribing).toBe(true);
+
+    // Segunda pasada, en otro idioma: el nombre llega entero y el verbo se pierde.
+    // El verbo ya se entendió en la primera, así que no hay que volver a pedirlo.
+    fake.respondOnce('vampire survivors');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.transcriptions).toBe(2);
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('Vampire Survivors');
+  });
+
   it('dice que no te oyó en vez de reprochar la respuesta', async () => {
     fake.setInstalledApps([installedApp('Steam', 'C:\\Program Files (x86)\\Steam\\steam.exe')]);
     const fixture = TestBed.createComponent(App);

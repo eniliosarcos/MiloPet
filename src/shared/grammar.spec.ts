@@ -43,6 +43,24 @@ describe('normalizePhrase', () => {
       action: { kind: 'openUrl', url: 'https://youtube.com' },
     });
   });
+
+  it('toma el verbo de la primera pasada cuando el reintento lo pierde', () => {
+    // Medido en la ventana real: la primera pasada acierta el verbo y destroza el
+    // nombre; el reintento, en otro idioma, escribe el nombre entero y pierde el
+    // verbo. El verbo ya se entendió: no se vuelve a pedir (D48).
+    expect(parseCommand('spotify', destinations, 'abre spotyfy')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+  });
+
+  it('el verbo del reintento manda sobre el de la primera pasada', () => {
+    // Si la segunda pasada trae verbo, es el que vale: se dijo dos veces y la
+    // última es la que el usuario acaba de repetir.
+    expect(parseCommand('cierra spotify', destinations, 'abre spotyfy').kind).toBe(
+      'unsupported-verb',
+    );
+  });
 });
 
 describe('parseAnswer', () => {

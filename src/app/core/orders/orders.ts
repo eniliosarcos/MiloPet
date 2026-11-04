@@ -240,11 +240,11 @@ export class Orders {
   }
 
   /** Interpreta la frase, ejecuta lo que entendió y devuelve qué decir. */
-  async run(heard: string): Promise<OrderReport> {
+  async run(heard: string, verbFrom?: string): Promise<OrderReport> {
     await this.ready;
 
     const detail: Detail = {};
-    const report = await this.decide(heard, detail);
+    const report = await this.decide(heard, detail, verbFrom);
 
     await this.diagnose({
       event: 'order',
@@ -262,9 +262,11 @@ export class Orders {
   }
 
   /** El camino de siempre, anotando por dónde pasó para el diagnóstico. */
-  private async decide(heard: string, detail: Detail): Promise<OrderReport> {
+  private async decide(heard: string, detail: Detail, verbFrom?: string): Promise<OrderReport> {
     const destinations = this.destinations();
-    const parsed = parseCommand(heard, destinations);
+    // El reintento cambia de idioma para acertar el nombre y puede perder el
+    // verbo; el de la pasada anterior ya se entendió (D48).
+    const parsed = parseCommand(heard, destinations, verbFrom);
     detail.parsed = parsed.kind;
     detail.known = Object.keys(destinations).length;
     detail.entries = this.learned().length;

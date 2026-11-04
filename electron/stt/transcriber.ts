@@ -75,6 +75,18 @@ const MODEL = 'nova-2';
  */
 const LANGUAGE = 'es';
 
+/**
+ * El idioma del reintento.
+ *
+ * Medido el 2026-11-03 (D47): con `multi` en todas las pasadas los nombres propios
+ * llegan enteros —«Rocket League», «CurseForge», «Adrenalin»— y el verbo se rompe en
+ * la mitad de las frases. Con `es` pasa lo contrario. Así que cada pasada hace lo
+ * suyo: la primera, en español, para entender el verbo; el reintento, multilingüe,
+ * para acertar el nombre. El verbo de la primera no se pierde: `parseCommand` lo
+ * recibe como `verbFrom` (D48).
+ */
+const RETRY_LANGUAGE = 'multi';
+
 /** Una frase de 15 s no tarda esto ni de lejos; si tarda, algo se rompió. */
 const TIMEOUT_MS = 20_000;
 
@@ -121,7 +133,7 @@ export class DeepgramTranscriber implements Transcriber {
 
     const query = new URLSearchParams({
       model: MODEL,
-      language: LANGUAGE,
+      language: clip.retry === true ? RETRY_LANGUAGE : LANGUAGE,
       // Puntuación y formato: sin esto la burbuja enseña "hola que tal" y
       // "veintitres" en vez de "Hola, ¿qué tal?" y "23".
       smart_format: 'true',

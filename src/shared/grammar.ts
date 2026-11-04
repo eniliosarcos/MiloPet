@@ -281,12 +281,32 @@ function firstSentence(text: string): string {
 }
 
 /**
+ * El verbo de un dictado anterior, si lo tenía.
+ *
+ * La primera pasada pide el idioma español y acierta el verbo; el reintento pide
+ * otro idioma para acertar el nombre y puede perder el verbo. Ese verbo ya está
+ * entendido y no se vuelve a pedir (D48).
+ */
+function verbOf(text: string): CommandVerb | undefined {
+  const first = normalizePhrase(firstSentence(text)).split(' ')[0];
+  return first === undefined ? undefined : matchVerb(first);
+}
+
+/**
  * Interpreta una frase contra un mapa de destinos.
  *
  * No valida las URLs ni las rutas: eso es trabajo del catálogo, que es una sola
  * puerta. Aquí solo se decide **qué** se quiso hacer.
+ *
+ * `verbFrom` es el dictado de la pasada anterior, cuando esta es un reintento: si
+ * esta frase no trae verbo, se usa el de aquella y todo lo dictado pasa a ser el
+ * objeto.
  */
-export function parseCommand(heard: string, destinations: DestinationMap): ParsedCommand {
+export function parseCommand(
+  heard: string,
+  destinations: DestinationMap,
+  verbFrom?: string,
+): ParsedCommand {
   const tokens = stripCalls(normalizePhrase(firstSentence(heard)).split(' ').filter(Boolean));
 
   let verb = tokens.length > 0 ? matchVerb(tokens[0]) : undefined;
@@ -302,6 +322,13 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
       rest = [glued.rest, ...tokens.slice(1)];
       spoken = tokens[0];
     }
+  }
+
+  // El reintento puede llegar sin verbo, y el verbo ya se entendió antes. En ese
+  // caso todo lo dictado es el objeto: no hay nada que recortar.
+  if (!verb && verbFrom !== undefined) {
+    verb = verbOf(verbFrom);
+    if (verb) rest = tokens;
   }
 
   if (!verb) return { kind: 'unknown-verb' };

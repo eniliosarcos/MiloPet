@@ -317,7 +317,7 @@ export class Interaction {
         this.diagnoseRetry(retried, 'same');
       } else {
         this.diagnoseRetry(retried);
-        report = await this.orders.run(retried);
+        report = await this.orders.run(retried, text);
       }
 
       if (!this.alive || round !== this.round) return;
