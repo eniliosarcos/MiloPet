@@ -411,9 +411,9 @@ registro se quedó atrás, así que la historia de la sesión quedó partida en 
 archivos que había que leer juntos. Ahora `carryDiagnostics` mueve `log-errors.log` y
 su copia `.old` a la carpeta nueva, después de apuntar la ruta, y sin ruido: si el
 archivo no existe o el renombrado falla —otro volumen— se queda donde estaba y la
-mudanza del léxico no falla por un diagnóstico. La contrapartida: si en la carpeta
-destino ya había un registro, el que llega lo reemplaza; se acepta porque el registro
-es de la sesión de pruebas y rota por tamaño, no es un archivo que se guarde.
+mudanza del léxico no falla por un diagnóstico. Si en la carpeta destino ya había un
+registro, el que llega se **añade al final**: la sesión nueva no puede borrar la
+anterior, y todo queda en orden cronológico en un solo archivo.
 
 ---
 
