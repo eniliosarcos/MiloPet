@@ -503,7 +503,14 @@ export class Orders {
     return {
       message: `Tengo ${candidates.length} parecidos. ¿Cuál abro?`,
       state: 'asking',
-      options: candidates.map((candidate) => candidate.option),
+      // Elegir de una lista decide esta vez, no define el nombre (D45). La palabra
+      // que se buscó era ambigua por definición —«world of warcraft» nombra cuatro
+      // programas— y guardarla convierte una pregunta en un dato que mañana abre el
+      // equivocado. Es D25c aplicada a lo que ya sabíamos: un nombre que significa
+      // dos cosas es una pregunta, no un dato. Se sigue aprendiendo con el «sí» de
+      // una pregunta de una sola pista, que es cuando se dijo un nombre y se
+      // confirmó.
+      options: candidates.map((candidate) => ({ ...candidate.option, learn: undefined })),
     };
   }
 

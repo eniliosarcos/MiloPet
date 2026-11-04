@@ -1287,7 +1287,7 @@ describe('App', () => {
     expect(fake.executed).toHaveLength(1);
   });
 
-  it('abre el segundo con «el dos» y lo aprende con su nombre real', async () => {
+  it('abre el segundo con «el dos» y no aprende la palabra ambigua', async () => {
     fake.setInstalledApps(warcrafts);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -1297,13 +1297,10 @@ describe('App', () => {
     await answerList(fixture, 'el dos');
 
     expect(fake.executed).toEqual([{ kind: 'openApp', path: pathOf(warcrafts[1]) }]);
-    expect(fake.learned).toEqual([
-      {
-        alias: 'world of warcraft',
-        canonical: 'world of warcraft beta',
-        path: pathOf(warcrafts[1]),
-      },
-    ]);
+    // Elegir de una lista decide esta vez, no define el nombre: «world of warcraft»
+    // nombra cuatro programas, y guardarlo convertiría una pregunta en un dato que
+    // mañana abriría el equivocado (D25c, D45).
+    expect(fake.learned).toEqual([]);
   });
 
   it('pagina con «otros» y estrena reloj en cada página', async () => {
@@ -1371,10 +1368,8 @@ describe('App', () => {
     await answerList(fixture, 'el dos');
 
     expect(fake.executed).toEqual([{ kind: 'openApp', path: 'B' }]);
-    expect(fake.learned[0]).toMatchObject({
-      alias: 'warcraft',
-      canonical: 'world of warcraft classic',
-    });
+    // Y no aprende: «warcraft» sigue significando dos cosas (D45).
+    expect(fake.learned).toEqual([]);
   });
 
   it('un alias repetido a mano en dos programas pide la lista', async () => {
