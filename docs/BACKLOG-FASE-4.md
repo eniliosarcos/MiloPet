@@ -328,6 +328,18 @@ número.» sin gastar intento. La contrapartida: al no gastar intento, repetir
 «otros» no cierra la pregunta por sí solo; la cierran el reloj de cada escucha,
 la (x), «no»/«cancela» o una orden nueva (D6.5).
 
+**D43. El mensaje nombra lo que se dictó, no el trozo que quedó al partir el verbo.**
+Medido: «Adrenalin» —una palabra sola, inyectada por el reintento del STT— se
+partía en «adre» + «nalin» porque «adre» está a una edición de «abre», y Milo
+contestaba «No conozco «nalin»», un nombre que nadie dijo. La separación se queda
+como está a propósito: es la que recupera «avrestin» → «stim» cuando el nombre
+está instalado y no en el léxico, y endurecerla rompe ese caso medido; decidir si
+el trozo vale exige el índice del equipo, que la gramática no tiene. Lo que cambia
+es el mensaje: `unknown-target` viaja con `spoken` (la palabra dictada) y el texto
+nombra esa. La contrapartida: el diagnóstico sigue guardando `target: "nalin"`,
+que es lo que de verdad se buscó — a propósito, para que el log diga la verdad de
+la búsqueda y la burbuja la de lo que se dijo.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)

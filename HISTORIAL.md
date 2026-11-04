@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-03 — El mensaje nombra lo dictado, no el trozo partido · fix
+
+**Qué:** `unknown-target` viaja con `spoken` cuando hubo que partir un verbo pegado, y el mensaje nombra esa palabra; la búsqueda sigue usando el trozo.
+**Por qué:** «Adrenalin» se partía en «adre» + «nalin» y Milo decía «No conozco «nalin»», algo que nadie dijo.
+**Tocó:** `src/shared/grammar.ts`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** la separación difusa no se puede endurecer sin romper «avrestin» → «stim», un caso medido que depende del índice del equipo. Se arregla el mensaje, no la gramática.
+**Commits:** `fb29277`
+
 ### 2026-11-03 — «Otros» sin segunda página no gasta el intento · fix
 
 **Qué:** la pista de la burbuja y la petición de repetir solo ofrecen «otros» cuando hay otra página; decir «otros» sin ella contesta «No hay más. Di un número.» y no cuenta como fallo.
