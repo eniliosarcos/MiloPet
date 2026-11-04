@@ -391,8 +391,19 @@ nombres propios mejoraron de golpe —«Rocket League», «CurseForge», «Adren
 «Adrénale»— y el verbo se rompió en la mitad: «Abre» llegó como «Average»,
 «Aubrey», «Open», «How are they», o no llegó. El verbo es el contrato: sin él no hay
 orden, y el nombre perfecto no ejecuta nada. Revertido en `3c1c029`. La idea que
-queda no es elegir idioma sino darle uno a cada pasada (punto 6 de «Para la próxima
-sesión»).
+queda no es elegir idioma sino darle uno a cada pasada (D48).
+
+**D48. Cada pasada del STT tiene su idioma, y el reintento conserva el verbo.**
+Medido en D47: con `multi` en las dos pasadas los nombres llegan enteros y el verbo
+se rompe; con `es`, al revés. Así que la primera pasada sigue en `es` —entiende el
+verbo, que es lo único que la gramática necesita— y el reintento pide `multi`, que es
+donde el nombre tiene que llegar entero. Y como el reintento solo tiene que arreglar
+el objeto, `parseCommand` recibe el dictado anterior como `verbFrom`: si la segunda
+pasada no trae verbo, se usa el de la primera y todo lo dictado pasa a ser el objeto.
+La contrapartida: si la primera pasada también falló en el verbo —«How are they
+vampire survivors»— no hay nada que conservar, y el reintento sigue dependiendo de
+que `multi` acierte el verbo; y cuesta una llamada más, como ya pasaba (D39). El
+idioma no tiene test —al proveedor se le mide con el log—; el verbo conservado sí.
 
 ---
 
@@ -561,11 +572,11 @@ vivo cómo Milo lo está oyendo y ajuste la ganancia —como hacen las apps de v
 la primera pieza de la fase 5 y la condición para que las pruebas con voz dejen de
 depender de la suerte.
 
-**6. Darle a cada pasada su idioma.** La primera en `es`, para que el verbo se
-entienda; el reintento en `multi`, para que el nombre llegue entero, conservando el
-verbo de la primera —el reintento solo tiene que arreglar el objeto—. Medido el
-2026-11-03: `multi` en las dos pasadas rompe el verbo en la mitad de las frases
-(D47), y `es` en las dos rompe los nombres.
+**6. Darle a cada pasada su idioma — hecho, falta la ventana.** La primera en `es`
+para el verbo; el reintento en `multi` para el nombre, conservando el verbo de la
+primera (D48). Medido el 2026-11-03: `multi` en las dos pasadas rompe el verbo en la
+mitad de las frases (D47), y `es` en las dos rompe los nombres. Lo que falta es
+comprobarlo con voz: «abre vampire survivors» debe entenderlo a la segunda.
 
 ---
 

@@ -392,9 +392,9 @@ ejecuta nada. Revertido en `3c1c029`.
 El precio de antes sigue en pie: quien dicte en inglés recibe un "no te entendí".
 Se paga a gusto mientras Milo sea personal y su dueño hable español. El día que
 exista una tabla por idioma, el STT pedirá el mismo idioma que la tabla activa,
-y ambas cosas viajarán juntas o no viajarán. Lo que queda por probar no es otro
-idioma sino **dos pasadas con dos idiomas**: la primera en `es` para el verbo, y el
-reintento en `multi` conservando el verbo que ya se entendió.
+y ambas cosas viajarán juntas o no viajarán. Mientras tanto, cada pasada tiene su
+idioma (D48): la primera en `es` para entender el verbo, y el reintento en `multi`
+conservando el verbo que ya se entendió.
 
 ## La fase 3: de la frase a lo que pasó
 
