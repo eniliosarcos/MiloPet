@@ -12,7 +12,7 @@ de toda acción privilegiada. **El renderer nunca toca Node.**
 > [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md). El registro de cambios está en
 > [`HISTORIAL.md`](HISTORIAL.md).
 
-## Estado: fase 3 cerrada, fase 4 en planificación
+## Estado: fase 4 cerrada, fase 5 en marcha
 
 Lo que ya funciona:
 
@@ -28,28 +28,37 @@ Lo que ya funciona:
   que dijo. La clave la pone cada usuario y se guarda cifrada.
 - **Órdenes.** Se le habla en imperativo y hace una cosa: abrir una web, abrir un
   programa instalado o moverse a otra pantalla. Si no entiende, lo dice.
+- **Busca en el equipo.** Indexa el menú Inicio y las bibliotecas de Steam, así que
+  encuentra lo que está instalado aunque nunca se lo hayas enseñado.
+- **Lista de candidatos.** Si hay varios parecidos, tres filas por página: un número
+  elige, «otros» pasa la página. Los juegos de Steam se abren por su `appid`.
 - **Léxico.** Aprende nombres en Ajustes, los enseña, los borra y se puede elegir
   dónde vive el archivo.
 - **Confirmación hablada.** Cuando duda, Milo pregunta y escucha un «sí», un «no»
   o un «cancela» sin que toques nada.
+- **Registro de diagnóstico.** Un `log-errors.log` junto al léxico guarda lo que oyó
+  y qué hizo con ello, para poder revisar una prueba en frío.
 
 Lo que **todavía no** hace:
 
 - No conversa: no hay LLM. Todo lo que entiende sale de una gramática verbo +
   objeto, y lo que no entiende lo dice con el eco de lo oído.
-- No busca en el equipo lo que no le hayas enseñado (fase 4).
-- No cierra programas ni apaga el equipo.
+- No cierra programas ni apaga el equipo (fase 5).
 - No habla: no hay voz de salida.
+- No ajusta la ganancia del micrófono: si tu micro entrega muy bajo, algunas
+  respuestas cortas se pierden (fase 5, con el alta de la persona).
 
 ## Qué le puedes pedir
 
-| Le dices                      | Qué hace                                      |
-| ----------------------------- | --------------------------------------------- |
-| «abre youtube», «abre github» | Abre la web en el navegador del sistema.      |
-| «abre spotify»                | Lanza un programa que le hayas enseñado.      |
-| «sierra spotify»              | Igual: con seseo el dictado escribe «sierra». |
-| «muévete a la pantalla 2»     | Mueve su ventana y dice dónde acabó.          |
-| «abre mi banco»               | Un alias que aprendiste en Ajustes.           |
+| Le dices                      | Qué hace                                               |
+| ----------------------------- | ------------------------------------------------------ |
+| «abre youtube», «abre github» | Abre la web en el navegador del sistema.               |
+| «abre spotify»                | Lanza un programa que le hayas enseñado.               |
+| «sierra spotify»              | Igual: con seseo el dictado escribe «sierra».          |
+| «abre warcraft»               | Si hay varios, lista: «el dos» abre el segundo.        |
+| «abre need for speed»         | Encuentra lo instalado y pregunta entre los parecidos. |
+| «muévete a la pantalla 2»     | Mueve su ventana y dice dónde acabó.                   |
+| «abre mi banco»               | Un alias que aprendiste en Ajustes.                    |
 
 Solo abre `http` y `https`, y solo lanza `.exe` o `.lnk` que existan en este
 equipo: el catálogo es cerrado y no hay shell por medio.
@@ -62,6 +71,10 @@ No es un secreto, así que no va cifrado; la clave de voz sí, y sigue en
 `userData\secrets\`. Si lo mueves a mano, el puntero de `config.json` deja de
 encontrar el archivo y Milo arranca con la semilla: se cambia de carpeta desde
 Ajustes, que escribe el archivo nuevo, lo relee y recién entonces borra el viejo.
+
+Junto al léxico vive `log-errors.log`, el registro de diagnóstico: qué oyó y qué
+hizo con ello. Se muda con el léxico cuando cambias de carpeta, y si en el destino ya
+había uno, se añade al final para no borrar la sesión anterior.
 
 ## Configurar la voz
 

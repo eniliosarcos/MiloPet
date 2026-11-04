@@ -13,9 +13,11 @@ decisiones están en `docs/ARQUITECTURA.md`.
 - No afirmes que algo funciona porque lo dice un documento: abre el archivo o ejecuta la comprobación.
 - Lo simulado se marca `SIMULADO` en el código y se dice en la respuesta. Hoy no
   hay cerebro conversacional —no hay LLM—, pero sí manos: Milo abre webs,
-  `http`/`https` y solo eso, abre programas instalados del usuario, se mueve entre
-  pantallas y aprende nombres en un léxico que, por defecto, vive en
-  `Documentos\Milo\lexicon.json`.
+  `http`/`https` y solo eso, abre programas instalados del usuario —los busca en el
+  menú Inicio y en las bibliotecas de Steam, y ofrece una lista cuando hay varios
+  parecidos—, se mueve entre pantallas y aprende nombres en un léxico que, por
+  defecto, vive en `Documentos\Milo\lexicon.json`. Al lado de ese léxico vive
+  `log-errors.log`, el registro de lo que oyó y lo que hizo.
 
 ## Límites de seguridad (no negociables)
 

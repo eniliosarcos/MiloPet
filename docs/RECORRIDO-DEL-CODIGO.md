@@ -111,7 +111,7 @@ tres cosas:
 idle ──(atajo)──► listening ──► thinking ──► idle
                      │              │
                      │              └──► asking ──(sí)──► ejecuta ──► idle
-                     │                        └──(no, cancela o 4 s)──► idle
+                     │                        └──(no, cancela o 8 s)──► idle
                      └──(silencio)──► idle
 
 error ──► 4,2 s ──► idle   (micrófono, atajo ocupado o fallo del proveedor)
@@ -144,12 +144,15 @@ cerebro conversacional, no el oído ni las manos.
 
 ### De una frase a algo que pasó: `core/orders/`
 
-`Orders.run(heard)` es el pegamento de tres piezas que se prueban solas:
+`Orders.run(heard, verbFrom?)` es el pegamento de tres piezas que se prueban solas:
 
 1. **`shared/grammar.ts`** convierte la frase en verbo + objeto. Normaliza
-   (minúsculas, sin acentos, sin "milo"/"oye"/"por favor"), busca el verbo —con
-   una edición de tolerancia, porque con seseo el dictado escribe "sierra" por
-   "cierra"— y resuelve el objeto contra la semilla más lo aprendido.
+   (minúsculas, sin acentos, sin "milo"/"oye"/"por favor"), se queda con la
+   **primera frase** —repetir la orden dentro de la misma escucha llega como dos
+   frases pegadas (D46)—, busca el verbo —con una edición de tolerancia, porque con
+   seseo el dictado escribe "sierra" por "cierra"— y resuelve el objeto contra la
+   semilla más lo aprendido. `verbFrom` es el dictado de la pasada anterior: si el
+   reintento llega sin verbo, se usa el de la primera (D48).
 2. **`shared/actions.ts`** valida el resultado. No arregla nada: una URL sin
    esquema o un `.bat` no se convierten en acción.
 3. **`milo.execute(action)`** cruza al main, donde `electron/executor.ts` abre la
@@ -157,9 +160,13 @@ cerebro conversacional, no el oído ni las manos.
 
 Cuando la gramática no llega a una acción, el objeto devuelto no es un error sino
 un motivo (`unknown-target`, `missing-target`, `unsupported-verb`,
-`unknown-verb`) y `orders.ts` decide qué decir. Si hay una pista clara
-("¿Era spotify?"), el estado es `asking` y la acción viaja en
-`OrderReport.confirm`; si no, es un fallo con el eco de lo oído, que es el único
+`unknown-verb`) y `orders.ts` decide qué decir. Ahí empieza la búsqueda: junta lo
+aprendido y lo instalado, y **un solo candidato** se pregunta con sí/no, **dos o
+más** se ofrecen como lista con páginas (D22–D25c). Elegir de una lista **no
+enseña** el nombre: la palabra que se buscó era ambigua por definición, y guardarla
+convertiría una pregunta en un dato que mañana abre lo equivocado (D45). El «sí» de
+una sola pista sí aprende, y el main avisa al renderer para que el alias sirva en la
+frase siguiente. Si nada encaja, el fallo lleva el eco de lo oído, que es el único
 diagnóstico que le queda al usuario cuando el dictado falla.
 
 ### La respuesta: pregunta → micrófono corto → tabla cerrada
@@ -168,29 +175,40 @@ diagnóstico que le queda al usuario cuando el dictado falla.
 pulses el atajo. Lo que lo hace aceptable son los límites, y ninguno es
 negociable:
 
-| Límite              | Valor                   | Por qué                                                |
-| ------------------- | ----------------------- | ------------------------------------------------------ |
-| Tope total          | 4 s (`ANSWER_MS`)       | Una respuesta son dos palabras; no se alarga.          |
-| Silencio que cierra | 600 ms                  | No hay frase que dictar.                               |
-| Calibración         | 150 ms y un frame       | Con 300 ms se comía un "sí" dicho enseguida.           |
-| Respuestas válidas  | `sí` / `no` / `cancela` | Por la primera palabra; "vale" no confirma nada.       |
-| Intentos            | 2                       | El reintento pregunta "¿Sí o no?" y después "Lo dejo." |
+| Límite              | Valor                   | Por qué                                                  |
+| ------------------- | ----------------------- | -------------------------------------------------------- |
+| Tope total          | 8 s (`ANSWER_MS`)       | Nadie pidió esta escucha: no puede alargarse más.        |
+| Silencio que cierra | 600 ms                  | No hay frase que dictar.                                 |
+| Calibración         | 150 ms y un frame       | Con 300 ms se comía un "sí" dicho enseguida.             |
+| Umbral              | fijo en 0,012           | Los 150 ms de calibración son la propia voz que contesta |
+| Respuestas válidas  | `sí` / `no` / `cancela` | Por la primera palabra; "vale" no confirma nada.         |
+| Intentos            | 2                       | El reintento pregunta "¿Sí o no?" y después "Lo dejo."   |
 
-El tope es **total**, no de la espera: quien empieza a hablar a los 3,9 s se queda
+El umbral de una respuesta **no se deriva del suelo**: quien contesta en el acto
+habla durante la calibración, así que el suelo medido es su propia voz y el umbral
+quedaba por encima de lo que tenía que oír. Se abre en el mínimo audible y decide la
+tabla cerrada (D44).
+
+El tope es **total**, no de la espera: quien empieza a hablar a los 7,9 s se queda
 sin terminar, y eso es correcto, porque nadie pidió esa escucha. La acción no se
 recalcula al contestar: se guardó con la pregunta, y el léxico puede haber
 cambiado entre una cosa y otra.
+
+La lista se contesta parecido, con dos diferencias: cada página tiene **10 s**
+(leer tres nombres no cabe en ocho) y se acepta un número, «otros» o «no»/«cancela».
+«Otros» sin segunda página no es un fallo del usuario: se dice «No hay más. Di un
+número.» y no gasta intento (D42).
 
 ### El oído: `src/app/core/audio/` y `electron/stt/`
 
 Del micrófono al texto hay cuatro paradas, y cada una vive donde puede probarse:
 
-| Parada               | Dónde    | Qué hace                                                         |
-| -------------------- | -------- | ---------------------------------------------------------------- |
-| `vad.ts`             | renderer | Máquina de tiempos: entra un nivel RMS, sale `open`/`close`.     |
-| `capture.ts`         | renderer | `getUserMedia`, analizador para el VAD y PCM de la frase.        |
-| `ipc.ts`             | contrato | `transcribe({ pcm, sampleRate })` → `{ ok, text }`.              |
-| `stt/transcriber.ts` | main     | WAV y `fetch` a Deepgram en el cuerpo. La clave no sale de aquí. |
+| Parada               | Dónde    | Qué hace                                                                     |
+| -------------------- | -------- | ---------------------------------------------------------------------------- |
+| `vad.ts`             | renderer | Máquina de tiempos: entra un nivel RMS, sale `open`/`close`.                 |
+| `capture.ts`         | renderer | `getUserMedia`, analizador para el VAD y PCM de la frase.                    |
+| `ipc.ts`             | contrato | `transcribe({ pcm, sampleRate, answer?, retry?, heard? })` → `{ ok, text }`. |
+| `stt/transcriber.ts` | main     | WAV y `fetch` a Deepgram en el cuerpo. La clave no sale de aquí.             |
 
 `vad.ts` no sabe que existe un micrófono, así que se prueba con números en CI
 (`vad.spec.ts`), donde no hay dispositivo. `capture.ts` no decide nada: mide el
@@ -209,13 +227,23 @@ Está obsoleto, pero sigue vivo y no obliga a servir un `AudioWorklet` aparte ni
 tocar el CSP. Si algún día desaparece, el sustituto es un worklet como archivo
 estático, no como `blob:`.
 
-El umbral no es fijo: los primeros 300 ms se usan para medir el ruido de fondo
-(mediana, para que un golpe de teclado no lo arruine) y el umbral sale de ahí,
-acotado entre 0,012 y 0,12. En una habitación en silencio el suelo mide ≈0,0055,
-así que el umbral queda en 0,0165.
+El umbral de una **orden** no es fijo: los primeros 300 ms miden el ruido de fondo
+(percentil 25, no mediana: quien habla en el acto mete su voz en la calibración y la
+mediana subiría el umbral por encima de su propia voz, D38) y el umbral sale de ahí,
+acotado entre 0,012 y 0,12. En una habitación en silencio el suelo mide ≈0,0055, así
+que el umbral queda en 0,0165. El de una **respuesta** es distinto a propósito: va
+fijo en el mínimo audible, porque su calibración es la voz de quien contesta (D44).
 
 Y el VAD **no es opcional**: `globalShortcut` no avisa cuando sueltas la tecla,
 así que el silencio es el único botón de parar que existe (decisión 5).
+
+El idioma que se le pide a Deepgram depende de qué se dicta (D47, D48): la primera
+pasada de una orden va en `es` —es la que acierta el verbo— y el reintento en
+`multi`, que es el que escribe bien un título inglés. Con `multi` en las dos
+pasadas, «Abre» llegó como «Average», «Aubrey» u «Open» en la mitad de las frases.
+Las respuestas van siempre en `es`. Y las órdenes llevan `keywords` con los nombres
+del léxico: sin ellas, un título inglés se transcribe con fonética española
+(«need for speed» → «y for espimos guantes»).
 
 ### La clave y la ventana de ajustes
 
@@ -579,6 +607,23 @@ Tres decisiones que viven aquí:
 Y `broadcastLexicon()` emite `lexicon:changed` a la mascota y a ajustes: con dos
 renderers, un alias añadido en una ventana no lo vería la otra hasta reiniciar.
 
+### `diagnostics.ts` — el registro de lo que pasó
+
+`log-errors.log` vive **junto al léxico**, en la carpeta que la persona eligió: un
+log en `AppData` no se consulta nunca. Se escribe solo desde el main, con una línea
+JSON por evento (`order`, `answer`, `retry`, `speech`) y rota a los 512 KB dejando
+una copia `.old`.
+
+Dos cosas que se aprendieron usándolo: `timeout` y `silent` no son lo mismo
+—`timeout` es VAD sin voz, `silent` es VAD que abrió y transcripción vacía— y el
+campo `peak` es lo que separa un micrófono que no entrega de un umbral que quedó
+demasiado alto.
+
+Cuando el léxico se muda, el registro **se muda con él** y, si en la carpeta destino
+ya había uno, el que llega se añade al final: la sesión nueva no borra la anterior
+(D49). Todo eso es best-effort: un diagnóstico no puede hacer fallar una mudanza de
+datos del usuario.
+
 ---
 
 ## 9. El viaje completo de una pulsación
@@ -630,38 +675,48 @@ renderers, un alias añadido en una ventana no lo vería la otra hasta reiniciar
 Ese es todo el sistema. La gramática sustituyó el paso donde antes la burbuja
 repetía lo transcrito, y no hay modelo de lenguaje en ningún punto del camino.
 
+Entre los pasos 9 y 10 hay un desvío que solo se paga cuando algo ya falló: si la
+orden no produjo ni acción ni pregunta, el audio que sigue en memoria se transcribe
+**otra vez** con otro idioma y más vocabulario, y esa segunda pasada conserva el
+verbo de la primera. Es el reintento (D39, D48), y es lo que convierte «Abre Rocket
+Need» en _Rocket League_ sin volver a hablar.
+
 Si en el paso 8 no hay clave guardada, el main responde `no-key` y la burbuja
 dice dónde configurarla. Ese es el otro camino, y el único que necesita al
 usuario haciendo algo antes de hablar.
 
 Y si en el paso 9 Milo pregunta, el viaje continúa sin atajo: `ask()` abre el
-micrófono 4 s, transcribe la respuesta, `parseAnswer()` la reduce a `yes` / `no` /
-`cancel` y solo el `yes` ejecuta la acción guardada. El `no` y la (x) no ejecutan
-nada; una orden nueva mata la pregunta.
+micrófono hasta 8 s, transcribe la respuesta, `parseAnswer()` la reduce a `yes` /
+`no` / `cancel` y solo el `yes` ejecuta la acción guardada. El `no` y la (x) no
+ejecutan nada; una orden nueva mata la pregunta. Cuando lo que se ofreció es una
+lista, el viaje es el mismo pero se contesta con un número o «otros», y cada página
+tiene su propio reloj de 10 s.
 
 ---
 
 ## 10. Glosario mínimo
 
-| Término      | Traducción mental                                                 |
-| ------------ | ----------------------------------------------------------------- |
-| **Renderer** | La parte visual: Angular dentro de Chromium.                      |
-| **Main**     | La parte con permisos: Node dentro de Electron.                   |
-| **Preload**  | El portero entre ambos.                                           |
-| **IPC**      | El "tubo" por donde viajan mensajes entre main y renderer.        |
-| **Signal**   | Una variable que avisa cuando cambia.                             |
-| **Effect**   | Código que se ejecuta solo cuando cambia un signal.               |
-| **OnPush**   | "No revises mi vista si no cambió nada".                          |
-| **CSP**      | Lista de qué puede cargar la página.                              |
-| **VAD**      | Detección de voz: saber cuándo hablas y cuándo callas.            |
-| **STT**      | Voz a texto: el modelo que convierte audio en palabras.           |
-| **BYOK**     | "Trae tu propia clave": cada usuario configura la suya.           |
-| **DPAPI**    | El cifrado de Windows; lo que usa `safeStorage` por debajo.       |
-| **Hotspot**  | La zona cliqueable y arrastrable: el personaje y la burbuja.      |
-| **Léxico**   | Lo que Milo aprendió en este equipo: `alias → destino`.           |
-| **Catálogo** | Las acciones que existen. Si no está, no se ejecuta.              |
-| **Difuso**   | Parecido por edición (Levenshtein): tolera un nombre mal dictado. |
-| **`asking`** | Estado de espera: Milo preguntó y escucha un sí/no/cancela.       |
+| Término       | Traducción mental                                                            |
+| ------------- | ---------------------------------------------------------------------------- |
+| **Renderer**  | La parte visual: Angular dentro de Chromium.                                 |
+| **Main**      | La parte con permisos: Node dentro de Electron.                              |
+| **Preload**   | El portero entre ambos.                                                      |
+| **IPC**       | El "tubo" por donde viajan mensajes entre main y renderer.                   |
+| **Signal**    | Una variable que avisa cuando cambia.                                        |
+| **Effect**    | Código que se ejecuta solo cuando cambia un signal.                          |
+| **OnPush**    | "No revises mi vista si no cambió nada".                                     |
+| **CSP**       | Lista de qué puede cargar la página.                                         |
+| **VAD**       | Detección de voz: saber cuándo hablas y cuándo callas.                       |
+| **STT**       | Voz a texto: el modelo que convierte audio en palabras.                      |
+| **BYOK**      | "Trae tu propia clave": cada usuario configura la suya.                      |
+| **DPAPI**     | El cifrado de Windows; lo que usa `safeStorage` por debajo.                  |
+| **Hotspot**   | La zona cliqueable y arrastrable: el personaje y la burbuja.                 |
+| **Léxico**    | Lo que Milo aprendió en este equipo: `alias → destino`.                      |
+| **Catálogo**  | Las acciones que existen. Si no está, no se ejecuta.                         |
+| **Difuso**    | Parecido por edición (Levenshtein): tolera un nombre mal dictado.            |
+| **Candidato** | Un destino que podría ser lo dictado; uno solo se pregunta, dos van a lista. |
+| **Reintento** | Segunda transcripción del mismo audio, con otro idioma y más vocabulario.    |
+| **`asking`**  | Estado de espera: Milo preguntó y escucha un sí/no/cancela.                  |
 
 ---
 

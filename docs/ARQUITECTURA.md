@@ -12,7 +12,7 @@ que necesitas leer antes de tocar código.
 Angular dibuja al personaje; Electron es dueño de la ventana, del atajo global y
 de todo lo que requiere permisos. **El renderer nunca toca Node.**
 
-## Estado actual: fase 3 cerrada, fase 4 a medias (corte 3 hecho, sin probar en ventana)
+## Estado actual: fase 4 cerrada, fase 5 en marcha
 
 | Fase | Qué añade                                                         | Estado    |
 | ---- | ----------------------------------------------------------------- | --------- |
@@ -45,7 +45,7 @@ flowchart TD
   C --> D["main → Deepgram<br/>texto transcrito"]
   D --> E["parseCommand(heard, destinos)<br/>shared/grammar"]
   E -->|"action"| X["milo:execute<br/>openUrl · openApp · moveMilo"]
-  E -->|"unknown-target con pista única"| G["¿Era X?<br/>sí / no / cancela · 4 s"]
+  E -->|"unknown-target con pista única"| G["¿Era X?<br/>sí / no / cancela · 8 s"]
   E -->|"sin pista única"| H["candidatesFor(target)"]
   H --> I["léxico: nameScore<br/>canónico + alias"]
   H --> J["instalado: rankInstalled<br/>menú Inicio"]
@@ -435,24 +435,27 @@ extraíble), Milo sigue con la semilla y lo dice; no se auto-cura.
 
 **La pregunta se contesta hablando.** `asking` no es un fallo: es el estado en el
 que Milo espera. Para eso el micrófono se abre sin que pulses el atajo, con tope
-duro de 4 s, y solo acepta `sí` / `no` / `cancela` por la primera palabra. La
-acción viaja dentro de la pregunta (`OrderReport.confirm`), no se recalcula al
-contestar: entre pregunta y respuesta el léxico puede cambiar. Una orden nueva
-mata la pregunta; un `sí` no puede confirmar algo que ya no se preguntó.
+duro de 8 s (10 s por página de una lista), y solo acepta `sí` / `no` / `cancela`
+por la primera palabra. La acción viaja dentro de la pregunta
+(`OrderReport.confirm`), no se recalcula al contestar: entre pregunta y respuesta el
+léxico puede cambiar. Una orden nueva mata la pregunta; un `sí` no puede confirmar
+algo que ya no se preguntó.
 
 ## Qué está simulado (no confundir con real)
 
-| Parece               | Realidad                                                                        |
-| -------------------- | ------------------------------------------------------------------------------- |
-| Milo "escucha"       | Real: `getUserMedia` + VAD + Deepgram. El audio de la frase sale a Deepgram.    |
-| Milo "piensa"        | No hay LLM. `thinking` es la latencia real de la transcripción.                 |
-| Milo "responde"      | Dice lo que hizo o lo que no entendió. No conversa: no hay generación de texto. |
-| Milo hace cosas      | Real: abre `http`/`https`, lanza un `.exe`/`.lnk` y mueve su ventana.           |
-| Lo que Milo aprende  | Real: `lexicon.json`, por defecto en `Documentos\Milo\`.                        |
-| La clave de voz      | Real: cifrada con `safeStorage` en `userData/secrets/`, nunca en `config.json`. |
-| Ajustes persistentes | Sí es real: `config.json` en `userData`.                                        |
-| Milo se arrastra     | Sí es real: el renderer avisa y el main mueve la ventana.                       |
-| Milo recuerda dónde  | Sí es real: `position` en `config.json`, validada al arrancar.                  |
+| Parece                  | Realidad                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Milo "escucha"          | Real: `getUserMedia` + VAD + Deepgram. El audio de la frase sale a Deepgram.                                 |
+| Milo "piensa"           | No hay LLM. `thinking` es la latencia real de la transcripción.                                              |
+| Milo "responde"         | Dice lo que hizo o lo que no entendió. No conversa: no hay generación de texto.                              |
+| Milo hace cosas         | Real: abre `http`/`https`, lanza un `.exe`/`.lnk`, abre un juego de Steam por su `appid` y mueve su ventana. |
+| Milo busca en el equipo | Real: índice del menú Inicio y bibliotecas de Steam; lo instalado se pregunta, no se abre a ciegas.          |
+| Lo que Milo aprende     | Real: `lexicon.json`, por defecto en `Documentos\Milo\`; solo se guarda lo que se confirma con un «sí».      |
+| El registro             | Real: `log-errors.log` junto al léxico, con lo que oyó y qué hizo. Se muda con el léxico.                    |
+| La clave de voz         | Real: cifrada con `safeStorage` en `userData/secrets/`, nunca en `config.json`.                              |
+| Ajustes persistentes    | Sí es real: `config.json` en `userData`.                                                                     |
+| Milo se arrastra        | Sí es real: el renderer avisa y el main mueve la ventana.                                                    |
+| Milo recuerda dónde     | Sí es real: `position` en `config.json`, validada al arrancar.                                               |
 
 ## Cómo verificar que sigue vivo
 
@@ -466,33 +469,33 @@ npm run dev:web      # solo Chrome, para pulir el personaje
 
 ## Si quieres cambiar algo, toca aquí
 
-| Quiero…                                   | Archivo                                                                |
-| ----------------------------------------- | ---------------------------------------------------------------------- |
-| Cambiar el color o la forma del personaje | `features/mascot/mascot.html`                                          |
-| Que reaccione distinto en un estado       | `features/mascot/mascot.scss`                                          |
-| Añadir un estado nuevo                    | `src/shared/ipc.ts` (`MascotState`) + `mascot.scss`                    |
-| Cambiar el atajo por defecto              | `src/shared/ipc.ts` (`DEFAULT_HOTKEY`)                                 |
-| Añadir una operación privilegiada         | `src/shared/ipc.ts` → `preload.ts` → handler en `main.ts`              |
-| Mover o redimensionar la ventana          | `electron/window.ts`                                                   |
-| Cambiar el área cliqueable y de arrastre  | `.hotspot` en `src/app/app.scss`                                       |
-| Cuándo se descarta una posición guardada  | `MIN_VISIBLE` en `electron/window.ts`                                  |
-| Cambiar el estilo de la burbuja           | `features/bubble/bubble.scss`                                          |
-| Cuánto dura el mensaje en pantalla        | `BUBBLE_VISIBLE_MS` en `src/app/core/interaction/interaction.ts`       |
-| Cuánto silencio corta la frase            | `HANGOVER_MS` en `src/app/core/audio/capture.ts`                       |
-| Cuánto hay que hablar para abrirla        | `ONSET_MS` en `capture.ts`; umbral en `vad.ts`                         |
-| Cambiar el permiso que se concede         | `ALLOWED_PERMISSIONS` en `electron/window.ts`                          |
-| Cuánto tarda en "pensar"                  | Ya no: dura lo que tarde el proveedor de voz                           |
-| Cambiar de proveedor de voz               | `electron/stt/transcriber.ts` (interfaz `Transcriber`)                 |
-| Cambiar el modelo de transcripción        | `MODEL` en `electron/stt/transcriber.ts`                               |
-| Que Milo entienda otro idioma             | `LANGUAGE` allí **y** `VERBS` en `src/shared/grammar.ts` (decisión 11) |
-| Qué webs y apps conoce de fábrica         | `SEED_DESTINATIONS` en `src/shared/destinations.ts`                    |
-| Qué acciones existen                      | `MiloAction` y `parseAction` en `src/shared/actions.ts`                |
-| Cuánto se tolera un nombre mal dictado    | umbral de `editDistance` en `src/shared/grammar.ts`                    |
-| Dónde vive lo aprendido por defecto       | `defaultLexiconFile()` en `electron/lexicon-store.ts`                  |
-| Cuánto espera Milo un sí/no               | `ANSWER_*` en `src/app/core/interaction/interaction.ts`                |
-| Qué número es cada pantalla               | `src/shared/displays.ts`                                               |
-| Dónde se guarda la clave                  | `electron/secrets.ts`; nunca en `config.json`                          |
-| Cuánto y hasta dónde sigue al cursor      | `features/mascot/gaze.ts`                                              |
+| Quiero…                                   | Archivo                                                                                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Cambiar el color o la forma del personaje | `features/mascot/mascot.html`                                                             |
+| Que reaccione distinto en un estado       | `features/mascot/mascot.scss`                                                             |
+| Añadir un estado nuevo                    | `src/shared/ipc.ts` (`MascotState`) + `mascot.scss`                                       |
+| Cambiar el atajo por defecto              | `src/shared/ipc.ts` (`DEFAULT_HOTKEY`)                                                    |
+| Añadir una operación privilegiada         | `src/shared/ipc.ts` → `preload.ts` → handler en `main.ts`                                 |
+| Mover o redimensionar la ventana          | `electron/window.ts`                                                                      |
+| Cambiar el área cliqueable y de arrastre  | `.hotspot` en `src/app/app.scss`                                                          |
+| Cuándo se descarta una posición guardada  | `MIN_VISIBLE` en `electron/window.ts`                                                     |
+| Cambiar el estilo de la burbuja           | `features/bubble/bubble.scss`                                                             |
+| Cuánto dura el mensaje en pantalla        | `BUBBLE_VISIBLE_MS` en `src/app/core/interaction/interaction.ts`                          |
+| Cuánto silencio corta la frase            | `HANGOVER_MS` en `src/app/core/audio/capture.ts`                                          |
+| Cuánto hay que hablar para abrirla        | `ONSET_MS` en `capture.ts`; umbral en `vad.ts`                                            |
+| Cambiar el permiso que se concede         | `ALLOWED_PERMISSIONS` en `electron/window.ts`                                             |
+| Cuánto tarda en "pensar"                  | Ya no: dura lo que tarde el proveedor de voz                                              |
+| Cambiar de proveedor de voz               | `electron/stt/transcriber.ts` (interfaz `Transcriber`)                                    |
+| Cambiar el modelo de transcripción        | `MODEL` en `electron/stt/transcriber.ts`                                                  |
+| Que Milo entienda otro idioma             | `LANGUAGE` y `RETRY_LANGUAGE` allí **y** `VERBS` en `src/shared/grammar.ts` (decisión 11) |
+| Qué webs y apps conoce de fábrica         | `SEED_DESTINATIONS` en `src/shared/destinations.ts`                                       |
+| Qué acciones existen                      | `MiloAction` y `parseAction` en `src/shared/actions.ts`                                   |
+| Cuánto se tolera un nombre mal dictado    | umbral de `editDistance` en `src/shared/grammar.ts`                                       |
+| Dónde vive lo aprendido por defecto       | `defaultLexiconFile()` en `electron/lexicon-store.ts`                                     |
+| Cuánto espera Milo un sí/no               | `ANSWER_*` en `src/app/core/interaction/interaction.ts`                                   |
+| Qué número es cada pantalla               | `src/shared/displays.ts`                                                                  |
+| Dónde se guarda la clave                  | `electron/secrets.ts`; nunca en `config.json`                                             |
+| Cuánto y hasta dónde sigue al cursor      | `features/mascot/gaze.ts`                                                                 |
 
 ## Reglas que no se negocian
 
