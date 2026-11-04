@@ -521,10 +521,10 @@ se pueden automatizar**.
 
 Sigue pendiente, de la fase 3, lo que solo se puede probar con voz:
 
-**1. Probar con voz lo que solo está probado con micrófono falso:** «no»,
-«cancela», el tope de 4 s y el reintento «¿Sí o no?». El «sí» ya se probó, y salió
-una cosa: cuando se dice justo al pulsar el atajo, cae en la ventana sorda y no se
-oye (ver corte 5).
+**1. Probar con voz lo que solo está probado con micrófono falso:** «no» ya pasó
+(2026-11-03) y el silencio también —el tope son **8 s**, no 4: `ANSWER_MS`—. Falta
+«cancela»: en la prueba se perdió con la captura vacía y el reintento acabó en un
+«sí», así que sigue sin verificarse.
 
 **2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
@@ -539,6 +539,17 @@ sin preguntar: es la prueba de la relectura del léxico, D36).
 la carpeta que el usuario eligió para él (en este equipo, `D:\MiloMemoria`); no se
 da una ruta fija porque el archivo acompaña al léxico cuando se mueve. Con
 `npm run dev` guarda también los aciertos; con la app instalada, solo los fallos.
+
+**5. El ajuste de ganancia del micrófono, con su tutorial — aplazado a propósito.**
+Medido el 2026-11-03: tres respuestas volvieron con texto vacío (`silent`) con picos
+de 0.0216, 0.0477 y 0.0681, mientras el «sí» que sí se transcribió tenía 0.0898. El
+micrófono entrega, pero tan flojo que el proveedor no encuentra palabra. No se
+arregla normalizando el clip en el código: cada micro y cada habitación tienen su
+ganancia, y ampliar a ciegas en una sala ruidosa hace que el proveedor «oiga» lo que
+nadie dijo. Va con el alta de la persona: una pantalla donde lea un párrafo, vea en
+vivo cómo Milo lo está oyendo y ajuste la ganancia —como hacen las apps de voz—. Es
+la primera pieza de la fase 5 y la condición para que las pruebas con voz dejen de
+depender de la suerte.
 
 ---
 
