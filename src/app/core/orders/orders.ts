@@ -616,10 +616,12 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
   switch (parsed.kind) {
     case 'unknown-target':
       // Con una pista, la pregunta es útil y no hace falta abrir nada; sin ella,
-      // lo único honesto es decir que no lo conoce y dónde se añade.
+      // lo único honesto es decir que no lo conoce y dónde se añade. Se nombra lo
+      // dictado y no el trozo que quedó al partir un verbo pegado: «nalin» no lo
+      // dijo nadie (D43).
       return parsed.suggestion
-        ? `No conozco «${parsed.target}». ¿Era ${canonical ?? parsed.suggestion}?`
-        : `No conozco «${parsed.target}». Añádelo en Ajustes.`;
+        ? `No conozco «${parsed.spoken ?? parsed.target}». ¿Era ${canonical ?? parsed.suggestion}?`
+        : `No conozco «${parsed.spoken ?? parsed.target}». Añádelo en Ajustes.`;
 
     case 'missing-target':
       return parsed.verb === 'move' ? '¿A qué pantalla?' : '¿Qué abro?';

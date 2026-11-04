@@ -40,6 +40,16 @@ export type ParsedCommand =
       readonly kind: 'unknown-target';
       readonly verb: CommandVerb;
       readonly target: string;
+      /**
+       * La palabra tal como se dictó, cuando el verbo venía pegado a ella.
+       *
+       * `target` es lo que se buscó —«stim» en «abrestim»—, y eso es lo que hay
+       * que consultar. Pero cuando el verbo solo encajó a una edición, el trozo
+       * que queda no es una palabra que nadie dijera: «adrenalin» se partía en
+       * «adre» + «nalin» y el mensaje nombraba «nalin». Quien habla usa esto
+       * para nombrar lo dictado.
+       */
+      readonly spoken?: string;
       /** El nombre conocido más parecido, si lo hay y es único. */
       readonly suggestion?: string;
     }
@@ -267,6 +277,8 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
 
   let verb = tokens.length > 0 ? matchVerb(tokens[0]) : undefined;
   let rest: readonly string[] = tokens.slice(1);
+  /** La palabra dictada, cuando hubo que partirla para encontrar el verbo. */
+  let spoken: string | undefined;
 
   // Sin verbo al principio, puede que venga pegado al objeto.
   if (!verb && tokens.length > 0) {
@@ -274,6 +286,7 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
     if (glued) {
       verb = glued.verb;
       rest = [glued.rest, ...tokens.slice(1)];
+      spoken = tokens[0];
     }
   }
 
@@ -313,7 +326,13 @@ export function parseCommand(heard: string, destinations: DestinationMap): Parse
     return match.trimmed ? { ...base, target, name: match.name, trimmed: true } : base;
   }
 
-  return { kind: 'unknown-target', verb, target, suggestion: nearestName(target, destinations) };
+  return {
+    kind: 'unknown-target',
+    verb,
+    target,
+    ...(spoken === undefined ? {} : { spoken }),
+    suggestion: nearestName(target, destinations),
+  };
 }
 
 /**

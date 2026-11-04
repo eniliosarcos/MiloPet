@@ -518,6 +518,29 @@ describe('App', () => {
     expect(fake.executed).toEqual([]);
   });
 
+  it('un verbo pegado que solo encaja a una letra no inventa un objeto', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('adrenalin');
+    await flush();
+    await flush();
+    fixture.detectChanges();
+
+    // «adre» está a una letra de «abre», así que el separador partía la palabra y
+    // el mensaje nombraba «nalin»: algo que nadie dijo. Se busca igual —el objeto
+    // puede ser un nombre instalado— pero se nombra lo que se dictó.
+    const bubble = findBubble(fixture);
+    expect(bubble?.textContent).toContain('adrenalin');
+    expect(bubble?.textContent).not.toContain('«nalin»');
+    expect(fake.executed).toEqual([]);
+  });
+
   it('no responde si no se oyó nada', async () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(App);
