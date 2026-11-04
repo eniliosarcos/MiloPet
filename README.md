@@ -60,8 +60,9 @@ Lo que **todavía no** hace:
 | «muévete a la pantalla 2»     | Mueve su ventana y dice dónde acabó.                   |
 | «abre mi banco»               | Un alias que aprendiste en Ajustes.                    |
 
-Solo abre `http` y `https`, y solo lanza `.exe` o `.lnk` que existan en este
-equipo: el catálogo es cerrado y no hay shell por medio.
+Solo abre `http` y `https`, solo lanza `.exe` o `.lnk` que existan en este equipo y
+solo abre juegos de Steam que estén instalados: el catálogo es cerrado y no hay shell
+por medio.
 
 ## Dónde vive lo que aprende
 
