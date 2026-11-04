@@ -542,18 +542,17 @@ se pueden automatizar**.
 
 Sigue pendiente, de la fase 3, lo que solo se puede probar con voz:
 
-**1. Probar con voz lo que solo está probado con micrófono falso:** «no» ya pasó
-(2026-11-03) y el silencio también —el tope son **8 s**, no 4: `ANSWER_MS`—. Falta
-«cancela»: en la prueba se perdió con la captura vacía y el reintento acabó en un
-«sí», así que sigue sin verificarse.
+**1. Probar con voz lo que solo está probado con micrófono falso:** «no», el
+silencio y «cancela» ya pasaron (2026-11-03 y 2026-11-04). El tope son **8 s**, no
+4: `ANSWER_MS`. Queda el reintento «¿Sí o no?» con voz real.
 
 **2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
 pudo automatizar (un script no pulsa un diálogo nativo).
 
-**3. Seguir probando nombres.** Ya abren AION 2 y Age of Empires II. Faltan los
-que ejercitan otra cosa: `™` dentro del nombre (Need for Speed), guion y acceso
-directo a la vez (Counter-Strike), nombre inventado (debe decir que no lo conoce y
-no abrir nada) y **el mismo juego dos veces seguidas** (la segunda debe resolver
+**3. Seguir probando nombres.** Ya abren AION 2, Age of Empires II, el `™` dentro
+del nombre (Need for Speed Unbound, dos veces) y un nombre inventado (dice que no lo
+conoce y no abre nada). Faltan el guion y el acceso directo a la vez
+(Counter-Strike) y **el mismo juego dos veces seguidas** (la segunda debe resolver
 sin preguntar: es la prueba de la relectura del léxico, D36).
 
 **4. Leer `log-errors.log` después de cada prueba.** Vive **junto al léxico**, en
