@@ -158,6 +158,16 @@ export interface SpeechClip {
    */
   heard?: string;
   retry?: boolean;
+  /**
+   * La transcripción es una respuesta, no una orden (D41).
+   *
+   * Vale para el sí/no y para el número de una lista: las dos son tablas
+   * cerradas. El main lo usa para **no** mandar el vocabulario de los nombres,
+   * porque en una respuesta no hay nada que reforzar y el refuerzo sesga el
+   * decodificador hacia otro sitio. Medido en la ventana real: un «sí» con señal
+   * (peak 0.09) volvió como texto vacío y la pregunta tuvo que repetirse.
+   */
+  answer?: boolean;
 }
 
 /** Resultado de una transcripción. El fallo viaja, no se lanza. */

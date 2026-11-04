@@ -3,7 +3,13 @@ import { vi } from 'vitest';
 
 import type { MiloAction } from '../shared/actions';
 import type { DiagnosticRecord } from '../shared/diagnostics';
-import type { HotkeyRegistration, MiloBridge, SttFailure, TranscribeResult } from '../shared/ipc';
+import type {
+  HotkeyRegistration,
+  MiloBridge,
+  SpeechClip,
+  SttFailure,
+  TranscribeResult,
+} from '../shared/ipc';
 import type { InstalledApp } from '../shared/installed';
 import type { LexiconEntry } from '../shared/lexicon';
 import { applyEntry, checkEntry, undoLearn } from '../shared/lexicon';
@@ -49,6 +55,8 @@ function createFakeBridge() {
   const pendingAnswers: ((result: TranscribeResult) => void)[] = [];
   /** Cuántas veces se pidió transcribir: la segunda pasada se ve aquí. */
   let transcriptionCount = 0;
+  /** Los audios que se mandaron a transcribir, en orden: interesa qué vocabulario llevan. */
+  const clips: SpeechClip[] = [];
   /** Si la segunda pasada se cierra sola (tests que no la prueban). */
   let autoEmptyRetries = true;
   /** Cómo quedó el atajo de arranque; `null` es "se registró bien". */
@@ -111,6 +119,7 @@ function createFakeBridge() {
     },
     transcribe(clip) {
       transcriptionCount += 1;
+      clips.push(clip);
 
       // La segunda pasada (D39) se cierra vacía salvo que el test la controle:
       // los tests que no la prueban así siguen viendo el resultado de la primera.
@@ -204,6 +213,9 @@ function createFakeBridge() {
     },
     get transcriptions() {
       return transcriptionCount;
+    },
+    get clips() {
+      return clips;
     },
     respond(text: string) {
       pendingAnswers.shift()?.({ ok: true, text });
@@ -582,6 +594,27 @@ describe('App', () => {
     ]);
     expect(stateOf(fixture)).toBe('idle');
     expect(findBubble(fixture)?.textContent).toContain('Abriendo google.com.');
+  });
+
+  it('la respuesta a una pregunta no se transcribe con el vocabulario de los nombres', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+
+    // La orden sí lo lleva: es donde el modelo destroza un título en inglés (D37).
+    expect(fake.clips[0]?.answer).toBeUndefined();
+
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('sí');
+    await flush();
+
+    // La respuesta es una palabra de una tabla cerrada (D6). Reforzar nombres ahí
+    // no ayuda a oírla: medido en la ventana real, un «sí» con señal (peak 0.09)
+    // volvió como texto vacío y la pregunta tuvo que repetirse.
+    expect(fake.clips[1]?.answer).toBe(true);
   });
 
   it('con un no no ejecuta nada y lo dice', async () => {
@@ -1192,6 +1225,39 @@ describe('App', () => {
     // Ofrecer no es hacer: ni se abrió ni se guardó nada.
     expect(fake.executed).toHaveLength(0);
     expect(fake.learned).toHaveLength(0);
+  });
+
+  it('con una sola página, «otros» no gasta el intento ni promete más', async () => {
+    // Dos candidatos caben en una página: «otros» no tiene adónde ir.
+    fake.setInstalledApps([
+      installedApp('World of Warcraft Beta', 'C:\\Juegos\\World of Warcraft Beta.lnk'),
+      installedApp('World of Warcraft Classic', 'C:\\Juegos\\World of Warcraft Classic.lnk'),
+    ]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture);
+    expect(rowsOf(fixture)).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.bubble__more')).toBeNull();
+    // La pista de la burbuja tampoco puede ofrecer lo que no existe.
+    expect(fixture.nativeElement.querySelector('.bubble__hint')?.textContent).not.toContain(
+      'otros',
+    );
+
+    // Sin segunda página, la petición de repetir no puede ofrecer «otros».
+    await answerList(fixture, 'mmm');
+    expect(findBubble(fixture)?.textContent).toContain('Di un número.');
+
+    // Y si lo dice igual, se dice la verdad: entendió, no había más. No es un
+    // fallo del usuario, así que no gasta intento y las filas siguen en pie.
+    await answerList(fixture, 'otros');
+    expect(findBubble(fixture)?.textContent).toContain('No hay más');
+    expect(stateOf(fixture)).toBe('asking');
+    expect(rowsOf(fixture)).toHaveLength(2);
+
+    await answerList(fixture, 'el dos');
+    expect(fake.executed).toHaveLength(1);
   });
 
   it('abre el segundo con «el dos» y lo aprende con su nombre real', async () => {

@@ -201,15 +201,21 @@ function registerIpc(): void {
         // pasada se suma lo instalado —un juego que nunca se abrió no está en el
         // léxico— y el refuerzo sube, porque la primera ya falló (D39).
         const learned = (await readLexicon()).map((entry) => entry.canonical);
-        const names = clip.retry
-          ? [
-              ...learned,
-              ...sttSimilarNames(
-                clip.heard ?? '',
-                (await discoverInstalledApps()).map((app) => app.name),
-              ),
-            ]
-          : learned;
+        // Una respuesta de una tabla cerrada no refuerza ningún nombre (D41):
+        // no hay nada que el modelo pueda destrozar y el refuerzo sesga la
+        // decodificación hacia otro sitio. Medido: un «sí» con señal volvió vacío.
+        const names =
+          clip.answer === true
+            ? []
+            : clip.retry
+              ? [
+                  ...learned,
+                  ...sttSimilarNames(
+                    clip.heard ?? '',
+                    (await discoverInstalledApps()).map((app) => app.name),
+                  ),
+                ]
+              : learned;
 
         return {
           ok: true,

@@ -27,7 +27,11 @@
     }
     @if (awaiting()) {
       <span class="bubble__hint">{{
-        options().length ? 'Escuchando… di un número u «otros»' : 'Escuchando… di «sí» o «no»'
+        options().length
+          ? more() > 0
+            ? 'Escuchando… di un número u «otros»'
+            : 'Escuchando… di un número'
+          : 'Escuchando… di «sí» o «no»'
       }}</span>
     }
     @if (learning(); as learned) {

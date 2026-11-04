@@ -89,6 +89,18 @@ const RETRY_QUESTION = '¿Sí o no?';
 const RETRY_LIST = 'Di un número u «otros».';
 
 /**
+ * La misma repetición cuando todo cabe en una página.
+ *
+ * Ofrecer «otros» sin segunda página es mandar al usuario a decir una palabra que
+ * Milo no va a aceptar (medido en la ventana real: pidió «otros», lo dijo, y se
+ * rindió con «Lo dejo.»).
+ */
+const RETRY_LIST_ONE_PAGE = 'Di un número.';
+
+/** «Otros» cuando no hay otra página: se dice la verdad y no se gasta intento. */
+const NO_MORE_PAGES = 'No hay más. Di un número.';
+
+/**
  * Cuando no se oyó nada, no se repite la pregunta: se dice la verdad.
  *
  * «¿Sí o no?» reprocha una respuesta equivocada, y aquí no hubo respuesta: el VAD
@@ -364,9 +376,13 @@ export class Interaction {
         return;
       }
 
+      // Una respuesta no lleva el vocabulario de los nombres: es una tabla
+      // cerrada (sí / no / cancela) y el refuerzo solo puede sesgar el
+      // decodificador hacia otro sitio (D41).
       const result = await this.milo.transcribe({
         pcm: capture.pcm,
         sampleRate: capture.sampleRate,
+        answer: true,
       });
 
       if (!this.alive || round !== this.round) return;
@@ -466,9 +482,13 @@ export class Interaction {
         return;
       }
 
+      // Una respuesta no lleva el vocabulario de los nombres: es una tabla
+      // cerrada (sí / no / cancela) y el refuerzo solo puede sesgar el
+      // decodificador hacia otro sitio (D41).
       const result = await this.milo.transcribe({
         pcm: capture.pcm,
         sampleRate: capture.sampleRate,
+        answer: true,
       });
 
       if (!this.alive || round !== this.round) return;
@@ -513,11 +533,18 @@ export class Interaction {
         continue;
       }
 
-      if (answer?.kind === 'more' && pages > 1) {
-        // Se vuelve a la primera página después de la última: un «otros» de más
-        // no puede dejar al usuario en un callejón sin salida.
-        page = (page + 1) % pages;
-        this.paintPage(question, all, page);
+      if (answer?.kind === 'more') {
+        if (pages > 1) {
+          // Se vuelve a la primera página después de la última: un «otros» de más
+          // no puede dejar al usuario en un callejón sin salida.
+          page = (page + 1) % pages;
+          this.paintPage(question, all, page);
+        } else {
+          // No hay otra página. Se dice y no se gasta intento: Milo acaba de pedir
+          // «otros» al repetir, así que contar esto como un fallo del usuario
+          // sería culparlo de seguir una instrucción que él mismo recibió.
+          this.message.set(NO_MORE_PAGES);
+        }
         continue;
       }
 
@@ -531,7 +558,7 @@ export class Interaction {
       // Una respuesta que no es número, «otros» ni «no» también se registra: es la
       // misma ceguera que en la pregunta de sí o no.
       this.diagnoseAnswer(result.text);
-      retryMessage = RETRY_LIST;
+      retryMessage = pages > 1 ? RETRY_LIST : RETRY_LIST_ONE_PAGE;
       if (misses < ANSWER_ATTEMPTS) this.message.set(retryMessage);
     }
 
