@@ -373,24 +373,28 @@ Cuidado con el endpoint de validación: `/v1/models` de Deepgram es **público**
 responde 200 sin token. Se usó primero y una clave inventada se guardaba como
 buena; el fallo aparecía en la primera frase. `/v1/auth/token` sí es autenticado.
 
-**11. Milo entiende un idioma, y es el español — con los nombres propios aparte.**
-La gramática (`VERBS` en `src/shared/grammar.ts`) solo conoce imperativos en
-español, y entender otro idioma sería una tabla de verbos, artículos y números
-propia —una feature con su plan—, no una bandera. Eso sigue igual.
+**11. Milo entiende un idioma, y es el español.**
+`LANGUAGE = 'es'` en `electron/stt/transcriber.ts` no es una limitación a medio
+hacer: es la mitad del contrato, y la otra mitad es la tabla `VERBS` de
+`src/shared/grammar.ts`, que solo conoce imperativos en español. Poner la
+detección de idioma en Deepgram no arreglaría nada: cambiaría una orden inglesa
+transcrita por fonética española por una frase inglesa que la gramática rechaza
+igual, solo que más tarde. Entender otro idioma es una tabla de verbos,
+artículos y números propia —una feature con su plan—, no una bandera.
 
-Lo que cambió el 2026-11-03 es el idioma que se le pide al proveedor, y no para
-entender inglés sino para **deletrear nombres propios**. Medido en la ventana real
-con `language=es`: «Vampire Survivors» llegó como «Vampire su divorcio», «Rocket
-League» como «Roque Lee» y «cursefor» como «curfor». Son títulos ingleses dentro de
-una frase española, no frases inglesas. Por eso el camino de la **orden** pide
-`multi` —un modelo multilingüe mantiene la frase en español y escribe el nombre como
-es— y el de la **respuesta** sigue en `es`, donde no hay nombres que salvar y el
-monolingüe es más preciso.
+**Se probó y se descartó (2026-11-03).** Con `language=multi` en las órdenes, los
+nombres propios mejoraron de golpe —«Rocket League», «CurseForge», «Adrenalin» y
+«Vampire Survivors» llegaron enteros por primera vez— y el verbo se rompió en la
+mitad de las frases: «Abre» llegó como «Average», «Aubrey», «Open», «How are they»,
+o no llegó. El verbo es el contrato: sin él no hay orden, y un nombre perfecto no
+ejecuta nada. Revertido en `3c1c029`.
 
-La contrapartida: `multi` puede ser algo más lento y hay que confirmar que la cuenta
-lo admite; si el proveedor lo rechaza, el fallo aparece como error de transcripción,
-no como silencio. Y el precio de antes sigue en pie: una orden dictada entera en
-inglés se rechaza, porque los verbos son españoles.
+El precio de antes sigue en pie: quien dicte en inglés recibe un "no te entendí".
+Se paga a gusto mientras Milo sea personal y su dueño hable español. El día que
+exista una tabla por idioma, el STT pedirá el mismo idioma que la tabla activa,
+y ambas cosas viajarán juntas o no viajarán. Lo que queda por probar no es otro
+idioma sino **dos pasadas con dos idiomas**: la primera en `es` para el verbo, y el
+reintento en `multi` conservando el verbo que ya se entendió.
 
 ## La fase 3: de la frase a lo que pasó
 

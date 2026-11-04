@@ -384,18 +384,15 @@ solo cumplen la primera — que es lo que ya pasaba, solo que antes no se cumpl�
 ninguna. El corte no parte dominios: «youtube.com» no lleva espacio detrás del
 punto.
 
-**D47. El idioma del proveedor depende de qué se dicta: `multi` en la orden, `es` en la respuesta.**
-Medido con `language=es` fijo: «Vampire Survivors» llegó como «Vampire su divorcio»,
-«Rocket League» como «Roque Lee», «cursefor» como «curfor» y «Adrenalin» como
-«Adrénale». No son frases inglesas —la orden es española— sino títulos ingleses
-dentro de una frase española, y el modelo español les aplica su fonética. Nova-2
-admite `multi`, así que el camino de la orden lo pide y el de la respuesta sigue en
-`es`: ahí el conjunto es cerrado (sí / no / cancela) y el monolingüe es más preciso.
-No contradice la decisión 11 de `ARQUITECTURA`, que habla de **entender** otro
-idioma; esto es **deletrear un nombre propio**. La contrapartida: `multi` puede ser
-algo más lento y hay que confirmar que la cuenta lo admite —si lo rechaza, el fallo
-llega como error de transcripción, no como silencio— y no hay test posible: al
-proveedor se le mide con el log, no con vitest.
+**D47. `multi` arregla los nombres y rompe el verbo — probado y descartado.**
+Medido el 2026-11-03 con `language=multi` en las órdenes, sobre 13 dictados: los
+nombres propios mejoraron de golpe —«Rocket League», «CurseForge», «Adrenalin» y
+«Vampire Survivors» llegaron enteros, cuando con `es` eran «Roque Lee», «curfor» y
+«Adrénale»— y el verbo se rompió en la mitad: «Abre» llegó como «Average»,
+«Aubrey», «Open», «How are they», o no llegó. El verbo es el contrato: sin él no hay
+orden, y el nombre perfecto no ejecuta nada. Revertido en `3c1c029`. La idea que
+queda no es elegir idioma sino darle uno a cada pasada (punto 6 de «Para la próxima
+sesión»).
 
 ---
 
@@ -563,6 +560,12 @@ nadie dijo. Va con el alta de la persona: una pantalla donde lea un párrafo, ve
 vivo cómo Milo lo está oyendo y ajuste la ganancia —como hacen las apps de voz—. Es
 la primera pieza de la fase 5 y la condición para que las pruebas con voz dejen de
 depender de la suerte.
+
+**6. Darle a cada pasada su idioma.** La primera en `es`, para que el verbo se
+entienda; el reintento en `multi`, para que el nombre llegue entero, conservando el
+verbo de la primera —el reintento solo tiene que arreglar el objeto—. Medido el
+2026-11-03: `multi` en las dos pasadas rompe el verbo en la mitad de las frases
+(D47), y `es` en las dos rompe los nombres.
 
 ---
 

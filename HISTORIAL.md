@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-03 — Se probó `multi` y se descartó: rompe el verbo · revert
+
+**Qué:** revertido el idioma por camino; las órdenes vuelven a pedirse en `es`.
+**Por qué:** con `multi`, sobre 13 dictados, los nombres propios llegaron enteros («Rocket League», «CurseForge», «Adrenalin») y «Abre» se rompió en la mitad: «Average», «Aubrey», «Open», «How are they». El verbo es el contrato; el nombre perfecto no ejecuta nada.
+**Tocó:** `electron/stt/transcriber.ts`, `docs/ARQUITECTURA.md` (decisión 11), `docs/BACKLOG-FASE-4.md` (D47).
+**Aprendido:** la decisión 11 tenía razón por un motivo que no estaba escrito: el multilingüe no falla en el nombre, falla en el verbo. Se midió en una noche en vez de suponerlo.
+**Commits:** `d6752d3` + `3c1c029`
+
 ### 2026-11-03 — El idioma del STT depende de qué se dicta · feat
 
 **Qué:** las órdenes se piden a Deepgram en `multi` y las respuestas siguen en `es`.
