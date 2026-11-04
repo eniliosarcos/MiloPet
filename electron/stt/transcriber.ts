@@ -65,23 +65,15 @@ const AUTH_ENDPOINT = 'https://api.deepgram.com/v1/auth/token';
 const MODEL = 'nova-2';
 
 /**
- * El idioma de una orden: español con nombres en inglés dentro.
+ * Idioma fijo por ahora. Dárselo al modelo baja la latencia y los errores: sin
+ * él tiene que adivinar entre decenas de idiomas en cada frase corta.
  *
- * `multi` y no `es` a propósito, y sin contradecir la decisión 11 de
- * `docs/ARQUITECTURA.md`: los verbos siguen siendo españoles y la gramática sigue
- * siendo española, pero un título como «Vampire Survivors» no es inglés dictado, es
- * un nombre propio dentro de una frase española. Con `es`, el modelo le aplica
- * fonética española y llega «Vampire su divorcio», «Roque Lee» o «curfor».
+ * No es deuda: es la decisión 11 de `docs/ARQUITECTURA.md`. La gramática solo
+ * conoce verbos en español, así que cambiar este valor sin cambiar `VERBS` en
+ * `src/shared/grammar.ts` convierte una frase que no se entiende en otra que
+ * tampoco. Los dos viajan juntos o no viajan.
  */
-const ORDER_LANGUAGE = 'multi';
-
-/**
- * El idioma de una respuesta: español puro.
- *
- * Aquí no hay nombres propios que salvar y el conjunto es cerrado (sí / no /
- * cancela), así que el modelo monolingüe es más preciso y más rápido.
- */
-const ANSWER_LANGUAGE = 'es';
+const LANGUAGE = 'es';
 
 /** Una frase de 15 s no tarda esto ni de lejos; si tarda, algo se rompió. */
 const TIMEOUT_MS = 20_000;
@@ -129,9 +121,7 @@ export class DeepgramTranscriber implements Transcriber {
 
     const query = new URLSearchParams({
       model: MODEL,
-      // Qué se dicta decide el idioma: una orden trae nombres propios en inglés
-      // dentro de una frase española; una respuesta es español puro (D47).
-      language: clip.answer === true ? ANSWER_LANGUAGE : ORDER_LANGUAGE,
+      language: LANGUAGE,
       // Puntuación y formato: sin esto la burbuja enseña "hola que tal" y
       // "veintitres" en vez de "Hola, ¿qué tal?" y "23".
       smart_format: 'true',
