@@ -75,7 +75,8 @@ clásico: desinstalas Spotify, el índice deja de verlo y el léxico se queda co
 nombre que abre un fantasma. Con dos listas, el fantasma se ve y se borra.
 
 **D18. Nada se guarda por descubrir.**
-Solo se guarda lo que el usuario elige: con un «sí» o con un número. Motivo
+Solo se guarda lo que el usuario elige: con un «sí». (D45 quitó el número: elegir
+de una lista no define el nombre.) Motivo
 medido: los 106 accesos del menú Inicio de este equipo incluyen «Uninstall
 Node.js», «Readme» y «Navegación privada con Firefox». Guardar al descubrir
 convierte el léxico en un basurero y le quita al usuario la única propiedad que
@@ -358,6 +359,19 @@ oí»; es honesto y no confirma nada, pero cuesta una llamada más. Queda sin
 descartar que aquel «sí» llegara antes de que el micrófono estuviera abierto: si
 vuelve a pasar con el umbral en el mínimo, el siguiente paso es instrumentar el
 pico de cada intento, no bajar otro número.
+
+**D45. Elegir de una lista no enseña el nombre.**
+Medido en la ventana real: «abre warcraft» ofreció tres juegos, el usuario eligió
+«el dos» y el léxico guardó «warcraft» como alias de _World of Warcraft Public
+Test_. La siguiente «abre warcraft» habría abierto ese sin preguntar, con otros dos
+instalados. La palabra que se busca en una lista es ambigua por definición, así que
+guardarla contradice D25c —«un nombre que significa dos cosas es una pregunta, no un
+dato»— y convierte una pregunta en una respuesta fija. Ahora las opciones de la
+lista viajan sin `learn`: elegir decide esta vez y nada más. Se sigue aprendiendo
+con el «sí» de una pregunta de una sola pista, que es cuando el usuario dijo un
+nombre y lo confirmó. La contrapartida: «abre warcraft» preguntará siempre las tres;
+para fijar el atajo queda Ajustes, o decir el nombre completo, que ya resuelve por
+exacto.
 
 ---
 

@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-03 — Elegir de una lista no enseña el nombre · fix
+
+**Qué:** las opciones de la lista viajan sin `learn`: elegir con un número abre pero no escribe en el léxico. La pregunta de una sola pista sigue aprendiendo con el «sí».
+**Por qué:** «abre warcraft» ofreció tres juegos, se eligió «el dos» y quedó guardado «warcraft» → _World of Warcraft Public Test_; la próxima vez habría abierto ese sin preguntar. Un nombre que significa tres cosas es una pregunta, no un dato (D25c).
+**Tocó:** `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D18 y D45).
+**Aprendido:** el aprendizaje por lista era fiel a D18 y contrario a D25c a la vez. Cuando dos decisiones se contradicen, gana la que protege al usuario de abrir lo que no pidió.
+**Commits:** `d4f22f4`
+
 ### 2026-11-03 — El umbral de la respuesta no se mide · fix
 
 **Qué:** la escucha de una respuesta lleva el umbral fijo en el mínimo audible (0.012) y ya no lo deriva del suelo de calibración.
