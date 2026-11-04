@@ -19,16 +19,16 @@ de todo lo que requiere permisos. **El renderer nunca toca Node.**
 | 1    | Ventana + atajo global + máquina de estados + personaje           | ✅ hecho  |
 | 2    | Micrófono, VAD, transcripción (STT)                               | ✅ hecho  |
 | 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación       | ✅ hecho  |
-| 4    | Encontrar y elegir: índice del equipo, lista de candidatos, Steam | en curso  |
-| 5    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)         | pendiente |
+| 4    | Encontrar y elegir: índice del equipo, lista de candidatos, Steam | ✅ hecho  |
+| 5    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)         | en curso  |
 | 6    | Contexto (ventana activa, resumen de pantalla)                    | pendiente |
 
-La fase 4 está planificada en `docs/BACKLOG-FASE-4.md`. Hechos los cortes 1
-(descubrir en el menú Inicio), 1b (canónico + alias), 2 (lista de candidatos,
-elegir por voz y nombres disputados) y 3 (juegos de Steam: se leen
-`libraryfolders.vdf` y los `appmanifest_*.acf`, y se abren por `appid`). Falta
-probar el corte 3 en la ventana real y cerrar los documentos. Nada se aprende sin
-que el usuario lo confirme.
+La fase 4 está cerrada y su plan vive en
+[`docs/archivo/BACKLOG-FASE-4.md`](archivo/BACKLOG-FASE-4.md): cortes 1 (descubrir en
+el menú Inicio), 1b (canónico + alias), 2 (lista de candidatos, elegir por voz y
+nombres disputados), 3 (juegos de Steam por `appid`), 4 (registro de diagnóstico) y 5
+(verificado con voz, con D34–D49). La fase 5 arranca en `docs/BACKLOG-FASE-5.md` con
+multimedia y el alta de la persona. Nada se aprende sin que el usuario lo confirme.
 
 La fase 3 **no lleva LLM**, y eso es una decisión, no un aplazamiento. El
 producto no es un compañero que conversa: es un ejecutor de órdenes al que se le

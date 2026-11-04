@@ -556,8 +556,11 @@ Sigue pendiente, de la fase 3, lo que solo se puede probar con voz:
 silencio y «cancela» ya pasaron (2026-11-03 y 2026-11-04). El tope son **8 s**, no
 4: `ANSWER_MS`. Queda el reintento «¿Sí o no?» con voz real.
 
-**2. Probar a mano el diálogo de carpetas**: es lo único del léxico que no se
-pudo automatizar (un script no pulsa un diálogo nativo).
+**2. El diálogo de carpetas — hecho el 2026-11-04.** Se movió el léxico de
+`D:\MiloMemoria` a `D:\miloMemoriaTest`: las 9 entradas viajaron, el archivo viejo se
+borró, el error de «esa carpeta ya tiene un lexicon.json» saltó, y una orden por voz
+después abrió Spotify leyendo el léxico nuevo. Encontró una cosa: el registro se
+quedaba atrás, arreglado en D49.
 
 **3. Nombres: cerrado con voz, salvo un punto.** Ya abren AION 2, Age of Empires II,
 el `™` de Need for Speed Unbound, el guion de Counter-Strike —es un juego de Steam, no
@@ -591,11 +594,12 @@ las frases (D47), y `es` en las dos rompe los nombres. En la ventana rescató do
 frases el 2026-11-04: «Abre Rocket Need» → reintento → _Rocket League_, y «Abre Net
 FOR Steam» → reintento → _Need for Speed_.
 
-**7. Decidir el «2005» del canónico de NFS.** El léxico guarda
-`need for speed most wanted 2005`. El «2005» sobra para dictarlo y para leerlo: nadie
-dice el año. Se dejó así porque distingue esta entrega de otras, pero conviene
-decidir si se renombra a `need for speed most wanted` y qué pasa con la entrada que
-ya está guardada en el equipo.
+**7. El «2005» del canónico de NFS — decidido el 2026-11-04: se queda.** El léxico
+guarda `need for speed most wanted 2005`. El año no se dicta, pero hace trabajo útil:
+en la lista distingue esa entrada de `need for speed unbound` de un vistazo, y es la
+verdad del juego (Black Edition de 2005). Renombrarlo daría una pregunta de sí/no al
+decir el título completo, a cambio de que un futuro _Most Wanted_ de 2012 tuviera el
+mismo nombre en la lista. No compensa.
 
 ---
 
@@ -606,3 +610,23 @@ ya está guardada en el equipo.
 | 2026-10-31 | La fase 4 tocaba multimedia y sistema                 | Primero hay que cerrar «encontrar y elegir»; multimedia pasa a la fase 5 | Se reordena el roadmap y esta fase se llama `BACKLOG-FASE-4`      |
 | 2026-10-31 | Para «buscar si lo tengo instalado» hace falta un LLM | El disco lo sabe con certeza; un modelo solo lo supone                   | El descubrimiento es determinista (D19); el LLM queda para frases |
 | 2026-10-31 | Descubrir algo basta para aprenderlo                  | Aprender es una decisión del usuario, no un efecto del descubrimiento    | Solo se guarda lo que se elige (D18)                              |
+
+---
+
+## Cierre de la fase 4 (2026-11-04)
+
+La fase se cierra con el corte 5 verificado con voz y nueve decisiones nuevas
+(D41–D49). Lo entregado: encontrar y elegir por voz sobre el léxico y el índice del
+equipo, lista de candidatos con páginas, juegos de Steam por `appid`, aprendizaje con
+canónico y alias, registro de diagnóstico junto al léxico, y un STT que reparte
+idioma entre pasadas.
+
+Lo que pasa a la fase 5, sin urgencia y con su razón escrita:
+
+- **La ganancia del micrófono, con su tutorial** (punto 5). Es la pieza que falta
+  para que las pruebas con voz dejen de depender de la suerte.
+- **El reintento «¿Sí o no?» con voz real** (punto 1). Es lo único del vocabulario de
+  respuestas que sigue probado solo con micrófono falso.
+- **La decisión del «2005»** queda cerrada como está, sin tocar el léxico.
+- El registro de diagnóstico se muda con el léxico (D49), así que las pruebas de la
+  fase 5 se leen donde viva el archivo.

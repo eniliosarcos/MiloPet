@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-04 — Cierre de la fase 4 · docs
+
+**Qué:** la fase 4 se cierra: `docs/BACKLOG-FASE-4.md` pasa a `docs/archivo/` y la fase 5 arranca en `docs/BACKLOG-FASE-5.md` con multimedia y el alta de la persona.
+**Por qué:** el corte 5 quedó verificado con voz, las nueve decisiones de la noche (D41–D49) están cerradas, el diálogo de carpetas pasó a mano y el «2005» se queda como está.
+**Tocó:** `docs/BACKLOG-FASE-4.md` (movido), `docs/BACKLOG-FASE-5.md`, `docs/ARQUITECTURA.md`, `AGENTS.md`.
+**Aprendido:** cerrar una fase es moverla, no borrarla: el plan entero viaja a `docs/archivo/` para que la próxima no tenga que adivinar por qué se decidió lo que se decidió.
+**Commits:** `PENDIENTE`
+
 ### 2026-11-04 — Mudar el léxico se lleva el registro · fix
 
 **Qué:** al cambiar la carpeta del léxico, `carryDiagnostics` mueve `log-errors.log` y su copia `.old` a la carpeta nueva; si allí ya había uno, el que llega se añade al final.
