@@ -125,6 +125,11 @@ const ANSWER_LISTEN = {
   // tabla cerrada, no el VAD, así que un ruido que abra la frase no confirma.
   calibrationFrames: 3,
   onsetMs: 50,
+  // Y el techo del umbral también baja, por lo mismo pero al revés: esos 150 ms
+  // de calibración pueden ser la propia voz de quien contesta en el acto, y con
+  // el techo general (0.12) el umbral quedaba por encima de la voz y el VAD no
+  // abría ni una vez. Medido: `peak` 0.2627 y la respuesta perdida por `timeout`.
+  maxThreshold: 0.03,
 } as const;
 
 /** La misma escucha, con el reloj de una página de la lista (D23). */

@@ -166,6 +166,6 @@ export function medianLevel(levels: readonly number[]): number {
 }
 
 /** Umbral de voz a partir del ruido de fondo medido, acotado por los dos lados. */
-export function thresholdForFloor(floor: number): number {
-  return Math.min(MAX_THRESHOLD, Math.max(MIN_THRESHOLD, floor * FLOOR_MULTIPLIER));
+export function thresholdForFloor(floor: number, ceiling = MAX_THRESHOLD): number {
+  return Math.min(ceiling, Math.max(MIN_THRESHOLD, floor * FLOOR_MULTIPLIER));
 }

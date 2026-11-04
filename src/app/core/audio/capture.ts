@@ -97,6 +97,16 @@ export interface ListenOptions {
   readonly calibrationFrames?: number;
   /** Voz seguida para dar la frase por empezada. */
   readonly onsetMs?: number;
+  /**
+   * Techo propio del umbral, por debajo del general de 0.12.
+   *
+   * Existe para las respuestas: si quien contesta habla en el acto, los frames de
+   * calibración son su propia voz, el suelo sale alto y el umbral se iba al techo
+   * general —por encima de la voz que tenía que oír—. Con un techo más bajo, la
+   * respuesta abre; el vocabulario cerrado decide después, así que abrir de más es
+   * barato (D6).
+   */
+  readonly maxThreshold?: number;
 }
 
 /**
@@ -221,7 +231,7 @@ export class MicrophoneCapture implements VoiceCapture {
           if (calibration.length < calibrationFrames) return;
 
           vad = new Vad({
-            threshold: thresholdForFloor(floorLevel(calibration)),
+            threshold: thresholdForFloor(floorLevel(calibration), options.maxThreshold),
             onsetMs: options.onsetMs ?? ONSET_MS,
             hangoverMs: options.hangoverMs ?? HANGOVER_MS,
             maxSpeechMs: options.maxSpeechMs ?? MAX_SPEECH_MS,
