@@ -405,6 +405,16 @@ vampire survivors»— no hay nada que conservar, y el reintento sigue dependien
 que `multi` acierte el verbo; y cuesta una llamada más, como ya pasaba (D39). El
 idioma no tiene test —al proveedor se le mide con el log—; el verbo conservado sí.
 
+**D49. Mudar el léxico se lleva el registro, y el que llega reemplaza al que hubiera.**
+Medido el 2026-11-04 al probar el diálogo de carpetas: el léxico se mudó y el
+registro se quedó atrás, así que la historia de la sesión quedó partida en dos
+archivos que había que leer juntos. Ahora `carryDiagnostics` mueve `log-errors.log` y
+su copia `.old` a la carpeta nueva, después de apuntar la ruta, y sin ruido: si el
+archivo no existe o el renombrado falla —otro volumen— se queda donde estaba y la
+mudanza del léxico no falla por un diagnóstico. La contrapartida: si en la carpeta
+destino ya había un registro, el que llega lo reemplaza; se acepta porque el registro
+es de la sesión de pruebas y rota por tamaño, no es un archivo que se guarde.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
@@ -558,10 +568,10 @@ léxico (`orders.ts:239`) y la relectura antes de preguntar (D36, `orders.ts:310
 tienen test; lo que no se hizo fue decirlo dos veces con micrófono. Si alguna vez
 falla, el log dirá `entries` y `known` en la misma línea.
 
-**4. Leer `log-errors.log` después de cada prueba.** Vive **junto al léxico**, en
-la carpeta que el usuario eligió para él (en este equipo, `D:\MiloMemoria`); no se
-da una ruta fija porque el archivo acompaña al léxico cuando se mueve. Con
-`npm run dev` guarda también los aciertos; con la app instalada, solo los fallos.
+**4. Leer `log-errors.log` después de cada prueba.** Vive **junto al léxico** y se
+muda con él (D49), así que no se da una ruta fija. En este equipo, el 2026-11-04:
+`D:\miloMemoriaTest\log-errors.log`. Con `npm run dev` guarda también los aciertos;
+con la app instalada, solo los fallos.
 
 **5. El ajuste de ganancia del micrófono, con su tutorial — aplazado a propósito.**
 Medido el 2026-11-03: tres respuestas volvieron con texto vacío (`silent`) con picos

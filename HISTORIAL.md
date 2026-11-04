@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-04 — Mudar el léxico se lleva el registro · fix
+
+**Qué:** al cambiar la carpeta del léxico, `carryDiagnostics` mueve `log-errors.log` y su copia `.old` a la carpeta nueva, después de apuntar la ruta.
+**Por qué:** probando el diálogo de carpetas el léxico se mudó y el registro se quedó atrás: la sesión quedó partida en dos archivos que había que leer juntos, y el documento decía que el registro acompañaba al léxico.
+**Tocó:** `electron/diagnostics.ts`, `electron/main.ts`, `docs/BACKLOG-FASE-4.md` (D49).
+**Aprendido:** el registro es diagnóstico, así que se mueve sin ruido —si falla el renombrado, se queda donde estaba y la mudanza no falla— y el que llega reemplaza al que hubiera en el destino. Nunca puede tumbar una operación que toca datos del usuario.
+**Commits:** `8877aa9`
+
 ### 2026-11-03 — Cada pasada del STT tiene su idioma · feat
 
 **Qué:** la primera transcripción sigue en `es`; el reintento pide `multi`, y `parseCommand` recibe el dictado anterior como `verbFrom`: si la segunda pasada llega sin verbo, se usa el de la primera y todo lo dictado es el objeto.
