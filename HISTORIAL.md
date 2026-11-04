@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-03 — El umbral de la respuesta tenía techo de orden · fix
+
+**Qué:** la escucha de una respuesta lleva `maxThreshold: 0.03`; el suelo de ruido sigue mandando, pero ya no puede empujar el umbral al techo general de 0.12.
+**Por qué:** «otros» dicho dentro de la ventana se perdió con `failure:"timeout"` y `peak:0.2627`: los tres frames de calibración eran la propia voz, el suelo salió de ella y el umbral quedó por encima de la voz que tenía que oír.
+**Tocó:** `src/app/core/audio/vad.ts`, `src/app/core/audio/capture.ts`, `src/app/core/interaction/interaction.ts`, `src/app/core/audio/vad.spec.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** `timeout` con `peak` alto no es «no hablaste»: es «hubo señal y el umbral estaba por encima». El pico, otra vez, fue lo que separó los dos casos.
+**Commits:** `aecbdc6`
+
 ### 2026-11-03 — El mensaje nombra lo dictado, no el trozo partido · fix
 
 **Qué:** `unknown-target` viaja con `spoken` cuando hubo que partir un verbo pegado, y el mensaje nombra esa palabra; la búsqueda sigue usando el trozo.
