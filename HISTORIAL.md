@@ -8,6 +8,22 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-03 — «Otros» sin segunda página no gasta el intento · fix
+
+**Qué:** la pista de la burbuja y la petición de repetir solo ofrecen «otros» cuando hay otra página; decir «otros» sin ella contesta «No hay más. Di un número.» y no cuenta como fallo.
+**Por qué:** log real: con 3 candidatos en una sola página, Milo pidió «otros», el usuario lo dijo, y `choose()` lo trató como no entendido hasta rendirse con «Lo dejo.».
+**Tocó:** `src/app/core/interaction/interaction.ts`, `src/app/features/bubble/bubble.html`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** una instrucción que el programa acaba de dar no puede convertirse en un fallo del usuario. La condición `pages > 1` estaba en el manejador pero no en los textos.
+**Commits:** `6e6fb97`
+
+### 2026-11-03 — La respuesta no lleva el vocabulario de los nombres · fix
+
+**Qué:** el clip de una respuesta (sí/no/cancela o el número de una lista) viaja con `answer: true`, y el main no le manda las `keywords` del léxico.
+**Por qué:** en la ventana real el «sí» volvió como texto vacío con `peak: 0.0898`: el VAD abrió, había señal, y aun así no hubo transcripción. La respuesta recibía el mismo refuerzo que una orden, y en una tabla cerrada no hay ningún nombre que reforzar.
+**Tocó:** `src/shared/ipc.ts`, `electron/main.ts`, `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** el `peak` añadido ayer fue lo que separó «no te oí» de «te oí y el proveedor no devolvió nada». Sin ese número, este arreglo habría ido al micrófono.
+**Commits:** `6e6fb97`
+
 ### 2026-11-02 — «un bound» encuentra Unbound · fix
 
 **Qué:** al comparar palabras, «artículo + palabra» cuenta como la palabra entera: `bound` y `unbound` vuelven a ser la misma.

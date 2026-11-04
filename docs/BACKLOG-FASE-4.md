@@ -306,6 +306,28 @@ ejecutar: si hay algo que no es lo resuelto, pregunta. La contrapartida: alguna
 frase que abría directo pasa a preguntar; se acepta porque el fallo que evita es
 abrir lo que nadie pidió (D29).
 
+**D41. Una respuesta no se transcribe con el vocabulario de los nombres.**
+Medido en la ventana real: el «sí» de una pregunta volvió como texto vacío con
+`peak: 0.0898` —el VAD abrió, así que había señal— y la pregunta tuvo que
+repetirse. La respuesta cruzaba el mismo camino que una orden y recibía las
+`keywords` del léxico (`spotify`, `steam`, `need`, `speed`…). En una tabla
+cerrada (sí / no / cancela, D6) no hay ningún nombre que reforzar y el refuerzo
+sesga el decodificador hacia otro sitio. Ahora el clip de una respuesta viaja con
+`answer: true` y el main no manda `keywords`. La contrapartida: si el proveedor
+necesitaba contexto para una palabra suelta, ya no lo tiene; el registro dirá si
+era eso y no el micro.
+
+**D42. «Otros» sin segunda página no es un fallo del usuario.**
+Medido en la ventana real: con tres «World of Warcraft» en pantalla —una sola
+página— Milo pidió «Di un número u «otros»», el usuario dijo «Otros.» y la
+respuesta se contó como no entendida hasta rendirse con «Lo dejo.». `choose()`
+solo atendía `more` si `pages > 1`, y la pista de la burbuja nombraba «otros»
+siempre que hubiera filas. Ahora la pista y la petición de repetir solo lo
+nombran cuando hay otra página, y decirlo sin ella contesta «No hay más. Di un
+número.» sin gastar intento. La contrapartida: al no gastar intento, repetir
+«otros» no cierra la pregunta por sí solo; la cierran el reloj de cada escucha,
+la (x), «no»/«cancela» o una orden nueva (D6.5).
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
