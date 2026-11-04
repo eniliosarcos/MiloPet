@@ -267,13 +267,27 @@ function splitGluedVerb(token: string): { verb: CommandVerb; rest: string } | nu
 }
 
 /**
+ * La primera frase de lo dictado.
+ *
+ * Medido en la ventana real: quien cree que no le oyeron repite la orden dentro de
+ * la misma escucha, y llega «abre curseforge. abre curse forge.» — dos frases
+ * pegadas, ningún nombre que encaje y un eco sin sentido. Milo hace una acción por
+ * dictado, así que vale la primera. El corte exige puntuación seguida de espacio o
+ * de final: «youtube.com» no tiene espacio detrás del punto y no se rompe.
+ */
+function firstSentence(text: string): string {
+  const boundary = text.search(/[.!?](\s|$)/);
+  return boundary === -1 ? text : text.slice(0, boundary);
+}
+
+/**
  * Interpreta una frase contra un mapa de destinos.
  *
  * No valida las URLs ni las rutas: eso es trabajo del catálogo, que es una sola
  * puerta. Aquí solo se decide **qué** se quiso hacer.
  */
 export function parseCommand(heard: string, destinations: DestinationMap): ParsedCommand {
-  const tokens = stripCalls(normalizePhrase(heard).split(' ').filter(Boolean));
+  const tokens = stripCalls(normalizePhrase(firstSentence(heard)).split(' ').filter(Boolean));
 
   let verb = tokens.length > 0 ? matchVerb(tokens[0]) : undefined;
   let rest: readonly string[] = tokens.slice(1);

@@ -24,6 +24,25 @@ describe('normalizePhrase', () => {
   it('conserva el punto de un dominio y se come el final', () => {
     expect(normalizePhrase('Abre youtube.com.')).toBe('abre youtube.com');
   });
+
+  it('se queda con la primera frase cuando la orden se repite', () => {
+    // Medido en la ventana real: quien cree que no le oyeron repite dentro de la
+    // misma escucha y llega «abre curseforge. abre curse forge.» — dos frases
+    // pegadas, ningún nombre que encaje y un eco sin sentido. Milo hace una acción
+    // por dictado, así que vale la primera.
+    expect(parse('abre spotify. abre spotify')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+  });
+
+  it('no parte un dominio por su punto', () => {
+    // El corte exige punto seguido de espacio: «youtube.com» no lo tiene.
+    expect(parse('abre youtube.com')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+  });
 });
 
 describe('parseAnswer', () => {
