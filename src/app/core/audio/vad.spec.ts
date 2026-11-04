@@ -175,17 +175,4 @@ describe('thresholdForFloor', () => {
   it('no sube del techo: en una sala ruidosa todavía se puede hablar', () => {
     expect(thresholdForFloor(0.5)).toBeCloseTo(0.12);
   });
-
-  it('un techo propio deja abrir una respuesta aunque el suelo sea voz', () => {
-    // Medido en la ventana real: los tres frames de calibración de una respuesta
-    // son la propia voz de quien contesta en el acto, así que el suelo sale alto y
-    // el umbral se iba al techo de 0.12. Con `peak` en 0.2627 el VAD no abrió ni
-    // una vez y la respuesta se perdió por `timeout`.
-    expect(thresholdForFloor(0.06, 0.03)).toBeCloseTo(0.03);
-  });
-
-  it('el techo propio no sube el umbral cuando el suelo es silencio', () => {
-    // Sigue mandando el suelo: en una sala callada se abre igual de pronto que antes.
-    expect(thresholdForFloor(0.004, 0.03)).toBeCloseTo(0.012);
-  });
 });

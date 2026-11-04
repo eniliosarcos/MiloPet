@@ -125,7 +125,13 @@ export class Vad {
  * sala ruidosa donde nadie hablaría lo bastante fuerte (techo).
  */
 const FLOOR_MULTIPLIER = 3;
-const MIN_THRESHOLD = 0.012;
+/**
+ * El mínimo audible.
+ *
+ * Es el umbral de una respuesta: su calibración es la voz de quien contesta, así
+ * que no sirve para medir la sala y el umbral no se deriva de ella.
+ */
+export const MIN_THRESHOLD = 0.012;
 const MAX_THRESHOLD = 0.12;
 
 /**
@@ -166,6 +172,6 @@ export function medianLevel(levels: readonly number[]): number {
 }
 
 /** Umbral de voz a partir del ruido de fondo medido, acotado por los dos lados. */
-export function thresholdForFloor(floor: number, ceiling = MAX_THRESHOLD): number {
-  return Math.min(ceiling, Math.max(MIN_THRESHOLD, floor * FLOOR_MULTIPLIER));
+export function thresholdForFloor(floor: number): number {
+  return Math.min(MAX_THRESHOLD, Math.max(MIN_THRESHOLD, floor * FLOOR_MULTIPLIER));
 }

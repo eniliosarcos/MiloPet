@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { HotkeyRegistration, MascotState } from '../../../shared/ipc';
 import { parseAnswer } from '../../../shared/grammar';
 import { VOICE, type CaptureResult } from '../audio/capture';
+import { MIN_THRESHOLD } from '../audio/vad';
 import { MILO } from '../milo/milo-bridge';
 import type { OrderReport, Option } from '../orders/orders';
 import { Orders } from '../orders/orders';
@@ -125,11 +126,13 @@ const ANSWER_LISTEN = {
   // tabla cerrada, no el VAD, así que un ruido que abra la frase no confirma.
   calibrationFrames: 3,
   onsetMs: 50,
-  // Y el techo del umbral también baja, por lo mismo pero al revés: esos 150 ms
-  // de calibración pueden ser la propia voz de quien contesta en el acto, y con
-  // el techo general (0.12) el umbral quedaba por encima de la voz y el VAD no
-  // abría ni una vez. Medido: `peak` 0.2627 y la respuesta perdida por `timeout`.
-  maxThreshold: 0.03,
+  // Y el umbral no se mide: esos 150 ms de calibración son la propia voz de quien
+  // contesta en el acto, así que el suelo sale de su voz y el umbral queda por
+  // encima de lo que tenía que oír. Medido dos veces: con el techo general (0.12)
+  // se perdió un «otros» con `peak` 0.2627, y con un techo de 0.03 se perdió un
+  // «sí» —más corto y más flojo que «el dos», que sí abrió—. Se abre en el mínimo
+  // audible y decide la tabla cerrada.
+  threshold: MIN_THRESHOLD,
 } as const;
 
 /** La misma escucha, con el reloj de una página de la lista (D23). */

@@ -601,10 +601,10 @@ describe('App', () => {
     // oía nada.
     expect(voice.lastOptions?.calibrationFrames).toBe(3);
     expect(voice.lastOptions?.onsetMs).toBe(50);
-    // Y el umbral tiene su propio techo: si la calibración cae sobre la voz de
-    // quien contesta en el acto, el techo general deja al VAD sordo (peak 0.2627
-    // y `timeout` en la ventana real).
-    expect(voice.lastOptions?.maxThreshold).toBe(0.03);
+    // Y el umbral es el mínimo audible: la calibración de una respuesta es la voz
+    // de quien contesta, no la sala. Medido: con 0.12 se perdió un «otros» y con
+    // 0.03 un «sí» más corto que «el dos», que sí abrió.
+    expect(voice.lastOptions?.threshold).toBe(0.012);
 
     voice.heard(400);
     await flush();
