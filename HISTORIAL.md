@@ -8,6 +8,14 @@ Hasta el 2026-10-29 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-03 — Si el dictado trae dos frases, vale la primera · fix
+
+**Qué:** `parseCommand` corta el dictado en la primera puntuación seguida de espacio o de final, antes de normalizar.
+**Por qué:** repetir la orden dentro de la misma escucha llegó como «abre curseforge. abre curse forge» y Milo contestó «No conozco «curseforge. abre curse forge»»: ni abrió ni entendió, y el eco nombraba algo que nadie dijo.
+**Tocó:** `src/shared/grammar.ts`, `src/shared/grammar.spec.ts`, `docs/BACKLOG-FASE-4.md`.
+**Aprendido:** el eco de un fallo es la peor respuesta posible: quien repite por miedo a no ser oído recibe una frase que no dijo. Cortar por frase es más honesto que adivinar cuál de las dos quiso.
+**Commits:** `0b39cc5`
+
 ### 2026-11-03 — Elegir de una lista no enseña el nombre · fix
 
 **Qué:** las opciones de la lista viajan sin `learn`: elegir con un número abre pero no escribe en el léxico. La pregunta de una sola pista sigue aprendiendo con el «sí».

@@ -373,6 +373,17 @@ nombre y lo confirmó. La contrapartida: «abre warcraft» preguntará siempre l
 para fijar el atajo queda Ajustes, o decir el nombre completo, que ya resuelve por
 exacto.
 
+**D46. Si el dictado trae dos frases, vale la primera.**
+Medido en la ventana real: «abre curseforge. abre curse forge» —repetir la orden
+cuando uno cree que no le oyeron— llegó como una sola transcripción de dos frases,
+el objetivo quedó en «curseforge. abre curse forge» y Milo contestó «No conozco
+«curseforge. abre curse forge»»: ni abrió ni entendió, y el eco nombraba algo que
+nadie dijo. Ahora `parseCommand` corta en la primera puntuación seguida de espacio o
+de final, antes de normalizar. La contrapartida: dos órdenes en un mismo dictado
+solo cumplen la primera — que es lo que ya pasaba, solo que antes no se cumplía
+ninguna. El corte no parte dominios: «youtube.com» no lleva espacio detrás del
+punto.
+
 ---
 
 ## Lo que rompe el cambio (auditoría del código real)
