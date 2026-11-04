@@ -1,4 +1,4 @@
-import { appendFile, rename, stat, writeFile } from 'node:fs/promises';
+import { access, appendFile, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 
 import { diagnosticLine, shouldPersist, type DiagnosticRecord } from '../src/shared/diagnostics';
@@ -35,12 +35,45 @@ export async function carryDiagnostics(fromFolder: string, toFolder: string): Pr
 
   for (const suffix of ['', '.old']) {
     const name = `log-errors.log${suffix}`;
+    await moveLog(path.join(fromFolder, name), path.join(toFolder, name));
+  }
+}
 
-    try {
-      await rename(path.join(fromFolder, name), path.join(toFolder, name));
-    } catch {
-      // No estaba, o no se pudo mover: el registro es descartable.
+/**
+ * Mueve un archivo de registro, sin pisar el que ya hubiera.
+ *
+ * Si el destino existe se **añade al final**: el registro de la sesión nueva no
+ * puede borrar el de la anterior, y así queda en orden cronológico en un solo
+ * archivo. Cualquier fallo —no existe, el destino está abierto por otro programa,
+ * otro volumen— deja el archivo donde estaba: es diagnóstico, no un dato.
+ */
+async function moveLog(from: string, to: string): Promise<void> {
+  try {
+    await access(from);
+  } catch {
+    return;
+  }
+
+  try {
+    if (await exists(to)) {
+      await appendFile(to, await readFile(from, 'utf8'), 'utf8');
+      await rm(from, { force: true });
+      return;
     }
+
+    await rename(from, to);
+  } catch {
+    // Se queda donde estaba: el registro es descartable.
+  }
+}
+
+/** ¿Hay algo en esa ruta? Cualquier error se lee como «no». */
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
   }
 }
 
