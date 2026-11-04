@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, type OpenDialogOptions } from 'electron';
+import * as path from 'node:path';
 
 import { parseAction } from '../src/shared/actions';
 import type { DiagnosticRecord } from '../src/shared/diagnostics';
@@ -19,7 +20,7 @@ import {
 } from '../src/shared/ipc';
 import { discoverInstalledApps } from './app-index';
 import { readConfig, writeConfig } from './config';
-import { recordDiagnostic } from './diagnostics';
+import { carryDiagnostics, recordDiagnostic } from './diagnostics';
 import { executeAction } from './executor';
 import { disposeHotkeys, registerHotkey } from './hotkey';
 import {
@@ -360,7 +361,16 @@ function registerLexiconIpc(): void {
         return { ok: false, failure: 'unreachable' };
       }
 
-      return setLexiconFolder(folder.trim());
+      // El registro de diagnóstico vive junto al léxico: se captura la carpeta de
+      // antes para llevárselo, o la historia quedaría partida en dos.
+      const before = await lexiconLocation();
+      const result = await setLexiconFolder(folder.trim());
+
+      if (result.ok) {
+        await carryDiagnostics(path.dirname(before.file), path.dirname(result.location.file));
+      }
+
+      return result;
     },
   );
 

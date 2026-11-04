@@ -21,6 +21,30 @@ export function diagnosticsFile(): string {
 }
 
 /**
+ * Se lleva el registro a la carpeta nueva cuando el léxico se muda.
+ *
+ * El registro vive junto al léxico, así que mudarlo sin él deja la historia en la
+ * carpeta vieja y lo nuevo en la nueva: dos archivos que hay que leer juntos para
+ * entender una sesión de pruebas. Se mueve también su copia rotada, y sin ruido:
+ * un registro de diagnóstico no puede hacer fallar una mudanza de datos del
+ * usuario. Si no existe, o si el destino está en otro volumen y el renombrado no
+ * vale, se queda donde estaba.
+ */
+export async function carryDiagnostics(fromFolder: string, toFolder: string): Promise<void> {
+  if (path.resolve(fromFolder) === path.resolve(toFolder)) return;
+
+  for (const suffix of ['', '.old']) {
+    const name = `log-errors.log${suffix}`;
+
+    try {
+      await rename(path.join(fromFolder, name), path.join(toFolder, name));
+    } catch {
+      // No estaba, o no se pudo mover: el registro es descartable.
+    }
+  }
+}
+
+/**
  * Tope del archivo.
  *
  * Pasado el tope se guarda una copia como `log-errors.old.log` y se empieza de
