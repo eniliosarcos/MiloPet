@@ -550,10 +550,11 @@ silencio y «cancela» ya pasaron (2026-11-03 y 2026-11-04). El tope son **8 s**
 pudo automatizar (un script no pulsa un diálogo nativo).
 
 **3. Seguir probando nombres.** Ya abren AION 2, Age of Empires II, el `™` dentro
-del nombre (Need for Speed Unbound, dos veces) y un nombre inventado (dice que no lo
-conoce y no abre nada). Faltan el guion y el acceso directo a la vez
-(Counter-Strike) y **el mismo juego dos veces seguidas** (la segunda debe resolver
-sin preguntar: es la prueba de la relectura del léxico, D36).
+del nombre (Need for Speed Unbound, dos veces), el guion de Counter-Strike —es un
+juego de Steam, no un acceso directo, así que ese caso no existía— y un nombre
+inventado (dice que no lo conoce y no abre nada). Falta **el mismo juego dos veces
+seguidas** (la segunda debe resolver sin preguntar: es la prueba de la relectura del
+léxico, D36).
 
 **4. Leer `log-errors.log` después de cada prueba.** Vive **junto al léxico**, en
 la carpeta que el usuario eligió para él (en este equipo, `D:\MiloMemoria`); no se
