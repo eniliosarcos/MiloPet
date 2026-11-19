@@ -283,18 +283,31 @@ contesta. Se cierra con el log, no con la impresión.
 
 ### Qué se prueba, en tres casos
 
-1. **Pregunta y «sí».** «Abre Firefox» (con dos navegadores parecidos) → Milo
-   pregunta → «sí» → abre y aprende el alias.
+1. **Pregunta y «sí».** «Abre Visual Studio Code» produce una sola pista
+   («Tengo Visual Studio Code instalado. ¿Lo abro?») → contestar **«sí»** → abre.
 2. **Una respuesta que no es sí ni no.** La misma pregunta y contestar «mañana» →
-   Milo dice «¿Sí o no?» y **vuelve a escuchar una vez**. Dos respuestas que no
-   entiende y se acaba con «Lo dejo.», sin ejecutar nada.
+   Milo repregunta y **vuelve a escuchar una vez**. Dos respuestas que no entiende y
+   se acaba sin ejecutar nada.
 3. **Silencio puro.** La misma pregunta y no decir nada: el VAD no abre y la
    pregunta **se desvanece sin mensaje** (D6.2) — no hay reintento, porque no hubo
-   respuesta que repreguntar. Deja un `answer` con `failure: timeout` en el registro.
+   respuesta que repreguntar.
 
-Un cuarto caso, si sale solo: **voz sin palabra** (una respiración o un clic que abre
-el VAD y el proveedor devuelve vacío). Ahí sí reintenta con la verdad por delante:
-«No te oí. ¿Sí o no?».
+Un cuarto caso, si sale solo: **voz sin palabra** (una respiración que abre el VAD y
+el proveedor devuelve vacío). Ahí sí reintenta con la verdad por delante: «No te oí.
+¿Sí o no?».
+
+### Qué se probó el 2026-11-19, en la ventana real
+
+- **Silencio (caso 3): correcto.** Tres veces: `answer` con `failure: timeout`,
+  `peak` 0,001 y ninguna burbuja de error. La pregunta se fue sola.
+- **Respuesta que no es sí ni no (caso 2): correcta.** «Mañana.» se oyó entera y no
+  se tomó por un sí; Milo repreguntó y, sin respuesta, cerró.
+- **Pregunta de una sola pista: correcta.** «Tengo Visual Studio Code instalado.
+  ¿Lo abro?» — antes no se había llegado a este camino porque con dos navegadores
+  parecidos Milo ofrece lista, no pregunta.
+- **Falta el testigo del «sí» literal.** La confirmación abrió Visual Studio Code,
+  pero el registro dice `heard: "visual studio code"`: se contestó **repitiendo el
+  nombre**, no con un «sí». Hay que decirlo así para saber qué se probó y qué no.
 
 ### Qué mira el registro
 

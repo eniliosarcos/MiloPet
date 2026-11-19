@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — El sí/no llega a la ventana real, pero el «sí» no se dijo · docs
+
+**Qué:** el 5.2 se probó con voz real: el silencio cierra sin mensaje, una respuesta que no es sí ni no repregunta, y la pregunta de una sola pista («¿Lo abro?») aparece y abre. El «sí» literal sigue sin probarse: el registro dice que se contestó repitiendo el nombre.
+**Por qué:** es lo único del vocabulario de respuestas que solo estaba probado con micrófono falso, y hacía falta saber qué casos pasan de verdad.
+**Tocó:** `docs/BACKLOG-FASE-5.md`, `HISTORIAL.md` (entradas del 2026-11-01 movidas a `docs/archivo/2026.md`).
+**Aprendido:** «abre Firefox» no prueba el sí/no: con dos parecidos Milo ofrece lista. Hace falta un nombre con un solo candidato. Y el registro hay que leerlo entero: un «abrió» no distingue un sí de una repetición del nombre.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — Corte 5.1 cerrado y 5.2 abierto · docs
 
 **Qué:** el 5.1 queda cerrado con evidencia de la ventana real (19 dictados sin un solo `timeout`, nivel de salida constante), con dos deudas anotadas: probar con un segundo micrófono y los tests de `capture`/`monitor`. El 5.2 se abre como sesión de ventana, con sus tres casos y lo que hay que mirar en el registro.
