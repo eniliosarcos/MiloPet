@@ -243,7 +243,8 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | `src/shared/destinations.ts` | Los diez destinos de fábrica y el tipo `Destination`.               |
 | `src/shared/lexicon.ts`      | Lo aprendido: alias → destino, y su validación, pura y sin disco.   |
 | `src/shared/displays.ts`     | Numeración estable de pantallas para el verbo «mover».              |
-| `src/shared/audio.ts`        | WAV y remuestreo: puro, sin Electron, probado con el resto.         |
+| `src/shared/audio.ts`        | WAV, remuestreo, recorte y normalización: puro, sin Electron.       |
+| `src/shared/storage.ts`      | Dónde vive todo: puntero de la carpeta y decisión de la ruta.       |
 
 ### Renderer (Angular)
 
@@ -253,7 +254,8 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | `src/app/core/interaction/interaction.ts` | El bucle: atajo → escuchar → pensar → responder, y el ciclo de vida del mensaje. |
 | `src/app/core/orders/orders.ts`           | De una frase a algo que pasó: gramática, catálogo, ejecución y la burbuja.       |
 | `src/app/core/audio/vad.ts`               | Máquina de tiempos del VAD, sin Web Audio ni timers: se prueba con números.      |
-| `src/app/core/audio/capture.ts`           | Micrófono real: `getUserMedia` + `AnalyserNode` + calibración + PCM.             |
+| `src/app/core/audio/capture.ts`           | Micrófono real: `getUserMedia`, VAD por frame, recorte y normalización.          |
+| `src/app/core/audio/monitor.ts`           | El medidor de Ajustes: abre el micro con la pestaña delante y mide voz y ruido.  |
 | `src/app/core/stt/failure.ts`             | Los fallos de transcripción dichos en la burbuja y en los ajustes.               |
 | `src/app/features/settings/`              | Clave, léxico y ubicación del léxico.                                            |
 | `src/app/core/milo/milo-bridge.ts`        | Token `MILO`; si no hay Electron, devuelve un sustituto que funciona en Chrome.  |
