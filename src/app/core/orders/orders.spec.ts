@@ -332,9 +332,9 @@ describe('Orders.run al cerrar', () => {
     expect(report.confirm?.action).toEqual({ kind: 'closeElement', window: 0 });
   });
 
-  it('cuenta qué pregunta el aviso cuando se pudo leer', async () => {
-    // Paint titula su aviso «¿Quieres guardar tu trabajo?» y ofrece tres botones.
-    // Milo lo cuenta y no pulsa nada: la decisión es del usuario.
+  it('cuenta que pide confirmación y ofrece mostrar la ventana', async () => {
+    // El mensaje es general a propósito: el aviso puede ser de guardar, de
+    // permisos o de lo que la app quiera. Lo que se ofrece es verlo, no adivinar.
     const executed: MiloAction[] = [];
     testbed(
       bridgeWithWindows(executed, [chromeWindow('Sin título - Paint')], {
@@ -349,9 +349,11 @@ describe('Orders.run al cerrar', () => {
 
     const report = await TestBed.inject(Orders).run('cierra paint');
 
+    expect(report.state).toBe('asking');
     expect(report.message).toBe(
-      'No se cerró: está pidiendo confirmación. Pregunta «¿Quieres guardar tu trabajo?» y tiene Guardar, No guardar y Cancelar.',
+      'No se cerró: está pidiendo confirmación o esperando algo de ti. ¿Quieres que te muestre la ventana?',
     );
+    expect(report.confirm?.action).toEqual({ kind: 'showWindow', window: 0 });
     expect(executed).toHaveLength(1);
   });
 

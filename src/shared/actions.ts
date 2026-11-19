@@ -87,6 +87,19 @@ export interface CloseElementsAction {
   readonly elements: readonly CloseTarget[];
 }
 
+/**
+ * Traer una ventana al frente (5.3e).
+ *
+ * No cambia nada dentro: mueve el foco. Existe porque avisar de un aviso que el
+ * usuario no ve a medias es peor que no avisar, y porque traerla sin preguntar
+ * es brusco — se hace solo si el usuario dice que sí.
+ */
+export interface ShowWindowAction {
+  readonly kind: 'showWindow';
+  /** Posición de la ventana en la última foto del escritorio. */
+  readonly window: number;
+}
+
 /** Tope de cierres en una sola orden: más que eso es limpiar el escritorio. */
 const MAX_CLOSES = 12;
 
@@ -97,7 +110,8 @@ export type MiloAction =
   | MoveMiloAction
   | OpenSteamGameAction
   | CloseElementAction
-  | CloseElementsAction;
+  | CloseElementsAction
+  | ShowWindowAction;
 
 /**
  * Por qué se rechazó algo que decía ser una acción.
@@ -245,6 +259,13 @@ export function parseAction(value: unknown): ParsedAction {
       }
 
       return { ok: true, action: { kind: 'closeElements', elements: targets } };
+    }
+
+    case 'showWindow': {
+      const window = candidate['window'];
+      return isIndex(window)
+        ? { ok: true, action: { kind: 'showWindow', window: window as number } }
+        : { ok: false, rejection: 'element' };
     }
 
     // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no

@@ -262,6 +262,24 @@ try {
 }
 `;
 
+/**
+ * Trae la ventana al frente.
+ *
+ * `SetFocus()` es lo más cerca que hay de «mírame» en accesibilidad: no cambia
+ * nada dentro y no pulsa nada. Si el sistema no deja robarte el foco, no pasa
+ * nada grave — se contesta que sí y la ventana sigue donde estaba.
+ */
+const SHOW_WINDOW = String.raw`
+${PREAMBLE}
+${WINDOWS}
+try {
+  $list[__WINDOW__].SetFocus()
+  '{"ok":true}'
+} catch {
+  '{"ok":false,"reason":"unsupported"}'
+}
+`;
+
 /** Cuánto se espera antes de comprobar que el cierre surtió efecto. */
 const CLOSE_GRACE_MS = 600;
 
@@ -352,6 +370,22 @@ export async function closeElements(
   }
 
   return { ok: true };
+}
+
+/**
+ * Trae una ventana al frente, sin tocar nada dentro.
+ *
+ * No comprueba si el foco cambió: el sistema puede negarlo y no hay una lectura
+ * fiable de «quedó delante». Se contesta que se pidió, que es lo que pasó.
+ */
+export async function showWindow(window: number): Promise<ActionResult> {
+  try {
+    const raw = await runScript(SHOW_WINDOW.replaceAll('__WINDOW__', String(window)));
+    const outcome = JSON.parse(raw) as { ok?: boolean };
+    return outcome.ok === true ? { ok: true } : { ok: false, failure: 'unsupported' };
+  } catch {
+    return { ok: false, failure: 'unsupported' };
+  }
 }
 
 /**

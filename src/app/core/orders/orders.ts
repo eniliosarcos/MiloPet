@@ -183,6 +183,8 @@ interface Detail {
   candidates?: readonly string[];
   action?: string;
   failure?: string;
+  /** El aviso que impidió cerrar, para el registro: pregunta y botones. */
+  dialog?: string;
   known?: number;
   entries?: number;
 }
@@ -570,6 +572,9 @@ export class Orders {
     }
 
     if (!result.ok) detail.failure = result.failure;
+    if (!result.ok && result.dialog !== undefined) {
+      detail.dialog = `${result.dialog.question} [${result.dialog.buttons.join('|')}]`;
+    }
 
     if (result.ok) return { message: 'Cerrado.', state: 'done' };
 
@@ -589,6 +594,24 @@ export class Orders {
           confirm: {
             label: `La ventana entera: ${window.title}`,
             action: { kind: 'closeElement', window: only.action.window },
+          },
+        };
+      }
+    }
+
+    // Se quedó pidiendo algo: se dice en general —el aviso puede ser de guardar,
+    // de permisos o de lo que la app quiera— y se ofrece mostrarla. Traerla sin
+    // preguntar sería brusco; el usuario decide.
+    if (result.failure === 'blocked' && only.action.kind === 'closeElement') {
+      const window = windows[only.action.window];
+
+      if (window !== undefined) {
+        return {
+          message: `${describeBlocked(result)} ¿Quieres que te muestre la ventana?`,
+          state: 'asking',
+          confirm: {
+            label: `Ver ${window.title}`,
+            action: { kind: 'showWindow', window: only.action.window },
           },
         };
       }
@@ -956,6 +979,9 @@ function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: tr
 
     case 'closeElements':
       return action.elements.length === 1 ? 'Cerrado.' : `Cerradas ${action.elements.length}.`;
+
+    case 'showWindow':
+      return 'Ahí la tienes.';
   }
 }
 
@@ -990,27 +1016,17 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
 }
 
 /**
- * Qué decir cuando un cierre se quedó pidiendo confirmación.
- *
- * Si el aviso se pudo leer, se cuenta **qué** pregunta y qué botones tiene: el
- * usuario está delante de la pantalla y decide él. Si no se pudo leer, se dice
- * solo que pide confirmación — que sigue siendo verdad.
+ * "No se cerró" no distingue el motivo, a propósito (decidido el 2026-11-19): el
+ * aviso puede ser de guardar, de permisos o de lo que la app quiera, y una frase
+ * que acierte en todos es mejor que tres que fallen en dos. Lo que sí se ofrece
+ * es verlo: la ventana se trae al frente **solo** si el usuario dice que sí.
  */
 function describeBlocked(result: Extract<ActionResult, { ok: false }>): string {
-  const started =
-    result.closed !== undefined && result.closed > 0
-      ? `Se cerraron ${result.closed}; el resto está pidiendo confirmación.`
-      : 'No se cerró: está pidiendo confirmación.';
+  if (result.closed !== undefined && result.closed > 0) {
+    return `Se cerraron ${result.closed}; el resto está pidiendo confirmación.`;
+  }
 
-  if (result.dialog === undefined) return started;
-
-  const buttons = result.dialog.buttons;
-  const list =
-    buttons.length === 1
-      ? buttons[0]
-      : `${buttons.slice(0, -1).join(', ')} y ${buttons[buttons.length - 1]}`;
-
-  return `${started} Pregunta «${result.dialog.question}» y tiene ${list}.`;
+  return 'No se cerró: está pidiendo confirmación o esperando algo de ti.';
 }
 
 /** El nombre corto de una web: `www.youtube.com` se lee mejor como `youtube.com`. */

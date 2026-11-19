@@ -41,6 +41,13 @@ export interface DiagnosticRecord {
   readonly said?: string;
   /** Lo que se leyó en la burbuja. */
   readonly message?: string;
+  /**
+   * El aviso que impidió una acción, si se pudo leer: pregunta y botones.
+   *
+   * No se dice al usuario —el mensaje es general a propósito—, pero queda en el
+   * archivo: es la única forma de saber mañana qué preguntaba esa app.
+   */
+  readonly dialog?: string;
   /** La acción que se ejecutó, si se ejecutó alguna. */
   readonly action?: string;
   /** El código del fallo, tal cual. */
@@ -146,6 +153,8 @@ export function describeAction(action: MiloAction): string {
         : `closeElement ${action.window}/${action.tab}`;
     case 'closeElements':
       return `closeElements ${action.elements.length}`;
+    case 'showWindow':
+      return `showWindow ${action.window}`;
   }
 }
 
