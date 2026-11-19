@@ -14,7 +14,7 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** en la ventana real la lista de dos candidatos aparecía encabezada por «Te escucho…», así que parecía que la pregunta había vuelto a salir y la persona la repetía.
 **Tocó:** `core/interaction/interaction.ts`, `app.spec.ts`.
 **Aprendido:** la señal de «te estoy oyendo» sirve para una orden, donde no hay nada más en pantalla, y estorba en una respuesta, donde el texto **es** la pregunta.
-**Commits:** pendiente de commit
+**Commits:** `aa28f25`
 
 ### 2026-11-19 — «No conozco» de algo que iba a abrir · fix
 
