@@ -18,10 +18,10 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ### 2026-11-18 — El micrófono sin ajustar se explica la primera vez · feature
 
-**Qué:** cuando el recorte no se aplica —nunca se calibró, o el micro activo no es el calibrado— y además Milo no te oyó, la burbuja lo dice y nombra Ajustes → Micrófono. `micPrompt` guarda a qué micro se avisó, así que se dice una vez por micrófono y no en cada dictado.
+**Qué:** cuando el recorte no se aplica —nunca se calibró, o el micro activo no es el calibrado— y además Milo no te oyó, la burbuja lo dice y nombra Ajustes → Micrófono. Se dice siempre que ocurre: no hay marca guardada, porque callarse después del primer aviso dejaba al usuario repitiendo una orden imposible.
 **Por qué:** era un fallo mudo: el ajuste no se aplicaba, el dictado entendía peor y ningún mensaje lo explicaba.
 **Tocó:** `shared/{ipc,audio}`, `electron/{main,preload}`, `core/audio/capture`, `core/interaction/interaction`, `core/milo/milo-bridge`, `docs/{ARQUITECTURA,BACKLOG-FASE-5}.md`.
-**Aprendido:** la identidad del micrófono no existe antes de abrir un stream —las etiquetas llegan con el permiso—, así que el aviso no puede ser de arranque; y la marca no cabe dentro de `micCalibration`, que es justo lo que falta cuando nunca se calibró.
+**Aprendido:** la identidad del micrófono no existe antes de abrir un stream —las etiquetas llegan con el permiso—, así que el aviso no puede ser de arranque. Y un aviso que se calla tras la primera vez asume que la persona lo leyó en cuatro segundos.
 **Commits:** `0b66fb5`
 
 ### 2026-11-17 — Calibración del micrófono · feature

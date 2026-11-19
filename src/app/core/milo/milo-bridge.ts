@@ -62,10 +62,6 @@ function createBrowserBridge(): MiloBridge {
       for (const handler of calibrationHandlers) handler(config.micCalibration);
       return config;
     },
-    async setMicPrompt(prompt) {
-      config = { ...config, micPrompt: prompt };
-      return config;
-    },
     onMicCalibrationChanged(handler) {
       calibrationHandlers.add(handler);
       return () => {

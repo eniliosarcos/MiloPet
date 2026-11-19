@@ -81,9 +81,9 @@ otro PC no, y hay que escribirla otra vez.
 
 ### El aviso del micrófono sin ajustar (2026-11-18)
 
-`micPrompt` en `config.json` guarda a qué micrófono se le avisó y cuándo. El aviso
-sale **en el dictado, no al arrancar**, y solo cuando las dos cosas son verdad: el
-recorte guardado no se aplicó y Milo no entendió la frase.
+El aviso sale **en el dictado, no al arrancar**, y solo cuando las dos cosas son
+verdad: el recorte guardado no se aplicó y Milo no entendió la frase. Se dice
+**siempre** que ocurre; no se guarda ninguna marca de «ya avisé».
 
 Al arrancar no se podía: la identidad del micrófono solo existe al abrir un stream
 (`getSettings()` y `label` del track) y Chromium no nombra el dispositivo antes del
@@ -94,11 +94,16 @@ Tampoco compite con el resultado: la burbuja dura cuatro segundos y el flujo la
 sobrescribe con lo que de verdad pasó. Por eso el aviso sustituye al «no te oí» en
 vez de añadirse a él: es el momento en que el dato explica algo.
 
-La marca vive fuera de `micCalibration` porque «nunca se calibró» no tiene
-calibración donde colgarla, y porque una etiqueta por aviso distingue un micro de
-otro (`shouldWarnMic`). Al revés que la puerta del recorte, aquí la etiqueta vacía es
-un micrófono propio: no hay ningún número que proteger y repetir el aviso en cada
-dictado sería peor que no darlo.
+**Repetirlo no es insistir de más.** La primera versión avisaba una vez por micrófono
+y guardaba `micPrompt` en el `config.json`; se retiró el 2026-11-18 porque dejaba al
+usuario repitiendo una orden que no podía funcionar: la burbuja dura cuatro segundos
+y, si no la leyó, el silencio se parece demasiado a «Milo está roto». Y no puede
+acusar a la calibración de un fallo ajeno: el mensaje solo existe cuando el ajuste
+**no** se aplicó, que es un hecho medido en la captura (`sameMicrophone`), no una
+sospecha.
+
+El precio aceptado: quien decida no calibrar verá el aviso en cada dictado fallido de
+ese micrófono. Es el mal menor frente a dejarle perdido.
 
 No lleva botón: nombra el camino, igual que el aviso de la clave
 (`src/app/core/stt/failure.ts`). La burbuja solo sabe cerrar y deshacer, y añadir una

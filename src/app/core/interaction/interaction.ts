@@ -1,13 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
-import type {
-  HotkeyRegistration,
-  MascotState,
-  MicCalibration,
-  MicPrompt,
-} from '../../../shared/ipc';
+import type { HotkeyRegistration, MascotState, MicCalibration } from '../../../shared/ipc';
 import { parseAnswer } from '../../../shared/grammar';
-import { shouldWarnMic } from '../../../shared/audio';
 import type { MicIdentity } from '../../../shared/audio';
 import { VOICE, type CaptureResult, type ListenOptions } from '../audio/capture';
 import { MIN_THRESHOLD } from '../audio/vad';
@@ -184,13 +178,6 @@ export class Interaction {
    */
   private calibration: MicCalibration | undefined;
   /**
-   * El último aviso de «este micro no está ajustado», tal como está guardado.
-   *
-   * Se lee al arrancar y se escribe al avisar. No se refresca con ningún evento: la
-   * única ventana que avisa es esta, y la de ajustes no lo toca.
-   */
-  private micPrompt: MicPrompt | undefined;
-  /**
    * El micrófono de la escucha en curso, cuando su recorte **no** se aplicó.
    *
    * Se guarda aquí porque la captura lo sabe al abrir el stream y el mensaje hay que
@@ -230,7 +217,6 @@ export class Interaction {
     // sin reiniciar, y de que no haya un viaje al main por cada pulsación.
     void this.milo.getConfig().then((config) => {
       this.calibration = config.micCalibration;
-      this.micPrompt = config.micPrompt;
     });
     this.destroyRef.onDestroy(
       this.milo.onMicCalibrationChanged((calibration) => {
@@ -271,20 +257,14 @@ export class Interaction {
    * la hay.
    *
    * Este es el momento en que el dato sirve: el recorte no se aplicó **y** Milo no
-   * entendió. Se dice una vez por micrófono —la marca va al `config.json`— porque
-   * repetirlo en cada dictado convertiría un aviso en un estribillo. La calibración
-   * sigue siempre a mano en Ajustes → Micrófono.
+   * entendió. Se dice **siempre** que ocurre, no una vez: la burbuja dura cuatro
+   * segundos y el usuario puede no haberla leído, así que callarse después del primer
+   * aviso le deja repitiendo una orden que no puede funcionar. Y no puede acusar a la
+   * calibración de un fallo ajeno: este mensaje solo existe cuando el ajuste **no** se
+   * aplicó, que es un hecho medido en la captura, no una sospecha.
    */
   private notHeardText(fallback: string): string {
-    const identity = this.micMiss;
-    if (!identity) return fallback;
-    if (!shouldWarnMic(this.micPrompt, identity.deviceLabel)) return fallback;
-
-    this.micPrompt = {
-      deviceLabel: identity.deviceLabel?.trim() ?? '',
-      promptedAt: new Date().toISOString(),
-    };
-    void this.milo.setMicPrompt(this.micPrompt);
+    if (!this.micMiss) return fallback;
 
     return 'No te oí bien. Este micrófono no está calibrado: Ajustes → Micrófono.';
   }

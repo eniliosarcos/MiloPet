@@ -29,11 +29,11 @@ silencio en 2,3–6 s.
 
 **Lo que queda del 5.1**, en orden:
 
-**Hecho el 2026-11-18:** el aviso de micrófono sin ajustar (pieza 8), pero **en el
-dictado y no al arrancar**: la identidad del micro no existe antes de abrir el
-stream, así que al arrancar solo se podría avisar de «nunca calibraste». Guarda
-`micPrompt` con el micro y la fecha, avisa una vez por micrófono y solo cuando
-además no te oyó. Ver `docs/ARQUITECTURA.md`.
+**Hecho el 2026-11-18:** el aviso de micrófono sin ajustar, pero **en el dictado y no
+al arrancar**: la identidad del micro no existe antes de abrir el stream, así que al
+arrancar solo se podría avisar de «nunca calibraste». Sale siempre que el ajuste no se
+aplique y además Milo no te oiga —sin marca guardada, porque callarse dejaba al
+usuario repitiendo una orden imposible—. Ver `docs/ARQUITECTURA.md`.
 
 1. **Normalizar cada clip antes de mandarlo.** Hallazgo del 2026-11-17: dentro de
    una misma sesión la voz del usuario varió **30 veces** (0.023 a 0.72) y el ruido
@@ -217,15 +217,17 @@ Evidencia, no planes. En la ventana real, con el micrófono de verdad:
    y en el log el `threshold` de la misma habitación no cambia.
 6. Con otro micrófono activo, Milo **no aplica** el factor guardado y vuelve a avisar
    una sola vez; al volver al micro calibrado, el factor vuelve con él.
-7. Descartar el aviso en un micro no lo repite en el siguiente arranque.
+7. El aviso se repite mientras el ajuste no se aplique en ese micrófono: no hay
+   marca que lo calle, y no debe haberla.
 
 **Medido en la ventana real el 2026-11-18** (esta comprobación no es un plan):
 
 - Mover el deslizante sin medir conserva `deviceLabel`, `calibratedAt`, `floor` y
   `voice`: `gain` pasó de 2 a 5 y nada más cambió.
-- Dos dictados vacíos con `gain: 1` (sin calibración). El primero dejó
-  `micPrompt` con la etiqueta del Razer 56 ms después de la escucha; el segundo,
-  igual de fallido, **no** lo reescribió. Punto 7 cubierto.
+- Dos dictados vacíos con `gain: 1` (sin calibración): los dos mostraron el aviso y
+  los dos lo dejaron en el registro. Al principio el segundo se callaba (marca
+  `micPrompt`), y se retiró por la razón contraria: callarse deja al usuario
+  repitiendo una orden que no puede funcionar.
 - Falta el punto 6 con hardware real: aquí solo hay un micrófono. Se prueba
   cambiando el predeterminado de Windows a otro dispositivo.
 

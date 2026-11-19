@@ -40,7 +40,6 @@ const CH = {
   getConfig: 'milo:get-config',
   setMicCalibration: 'milo:set-mic-calibration',
   micCalibrationChanged: 'milo:mic-calibration-changed',
-  setMicPrompt: 'milo:set-mic-prompt',
   setHotkey: 'milo:set-hotkey',
   hotkeyStatus: 'milo:hotkey-status',
   installedApps: 'milo:installed-apps',
@@ -93,8 +92,6 @@ const bridge: MiloBridge = {
 
   onMicCalibrationChanged: (handler) =>
     subscribe<MicCalibration | undefined>(CH.micCalibrationChanged, handler),
-
-  setMicPrompt: (prompt) => ipcRenderer.invoke(CH.setMicPrompt, prompt) as Promise<MiloConfig>,
 
   setHotkey: (accelerator) =>
     ipcRenderer.invoke(CH.setHotkey, accelerator) as Promise<HotkeyRegistration>,

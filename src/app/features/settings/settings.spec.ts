@@ -8,7 +8,6 @@ import type {
   LexiconLocation,
   LexiconLocationFailure,
   MicCalibration,
-  MicPrompt,
   MiloBridge,
   MiloConfig,
   SttStatus,
@@ -48,10 +47,6 @@ function createBridge(initial: SttStatus) {
         calibrationHandler = null;
       };
     },
-    setMicPrompt: vi.fn(async (prompt: MicPrompt) => {
-      config = { ...config, micPrompt: prompt };
-      return config;
-    }),
     getSttStatus: vi.fn(async () => status),
     setSttKey: vi.fn(async (key: string) => {
       if (key === 'mala') return { ok: false as const, failure: 'auth' as const };

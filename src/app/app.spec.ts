@@ -5,7 +5,6 @@ import type { MiloAction } from '../shared/actions';
 import type { DiagnosticRecord } from '../shared/diagnostics';
 import type {
   HotkeyRegistration,
-  MicPrompt,
   MiloBridge,
   SpeechClip,
   SttFailure,
@@ -72,8 +71,6 @@ function createFakeBridge() {
   let lexiconSeed: LexiconEntry[] = [];
   /** Lo que el renderer mandó al archivo de diagnóstico, en orden. */
   const diagnosed: DiagnosticRecord[] = [];
-  /** Los avisos de micrófono sin ajustar que se guardaron, en orden. */
-  const prompts: MicPrompt[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -93,10 +90,6 @@ function createFakeBridge() {
     },
     async setMicCalibration(calibration) {
       return { hotkey: 'CommandOrControl+Shift+Space', micCalibration: calibration };
-    },
-    async setMicPrompt(prompt) {
-      prompts.push(prompt);
-      return { hotkey: 'CommandOrControl+Shift+Space', micPrompt: prompt };
     },
     onMicCalibrationChanged() {
       return () => undefined;
@@ -217,9 +210,6 @@ function createFakeBridge() {
     learned,
     get lexicon() {
       return lexicon;
-    },
-    get prompts() {
-      return prompts;
     },
     get settingsOpened() {
       return settingsOpened;
@@ -618,7 +608,6 @@ describe('App', () => {
 
     // El aviso explica el fallo en vez de dejarlo en un «prueba otra vez».
     expect(findBubble(fixture)?.textContent).toContain('no está calibrado');
-    expect(fake.prompts).toHaveLength(1);
     // Y el registro guarda lo que se dijo de verdad: si guardara el mensaje sin el
     // aviso, el log mentiría sobre lo que vio el usuario.
     expect(fake.diagnosed.at(-1)).toMatchObject({
@@ -627,7 +616,8 @@ describe('App', () => {
       message: expect.stringContaining('no está calibrado'),
     });
 
-    // Mismo micrófono y mismo fallo: ya se avisó, así que no se repite.
+    // Mismo micrófono y mismo fallo: el aviso se repite, porque callarse deja al
+    // usuario repitiendo una orden que no puede funcionar.
     fake.pressHotkey();
     fixture.detectChanges();
     voice.lastOptions?.onGainMiss?.(razer);
@@ -638,14 +628,11 @@ describe('App', () => {
     await flush();
     fixture.detectChanges();
 
-    expect(findBubble(fixture)?.textContent).toContain('No te oí bien');
-    expect(findBubble(fixture)?.textContent).not.toContain('no está calibrado');
-    expect(fake.prompts).toHaveLength(1);
-    // El segundo registro vuelve al texto de siempre: el aviso ya se dio.
+    expect(findBubble(fixture)?.textContent).toContain('no está calibrado');
     expect(fake.diagnosed.at(-1)).toMatchObject({
       event: 'speech',
       failure: 'empty',
-      message: expect.not.stringContaining('no está calibrado'),
+      message: expect.stringContaining('no está calibrado'),
     });
   });
 
