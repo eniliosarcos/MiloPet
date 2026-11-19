@@ -14,7 +14,7 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** el mensaje contradecía el flujo: decía que no lo conocía y enseguida pedía confirmación para abrirlo (medido en la ventana real).
 **Tocó:** `core/orders/orders.ts`, `docs/BACKLOG-FASE-5.md`.
 **Aprendido:** el arreglo va sin test y así queda anotado: en jsdom la gramática sugiere en cuanto el léxico tiene un nombre parecido, y la rama rota exige un léxico desincronizado. Se documenta el hueco en vez de dejar un test que no prueba la rama.
-**Commits:** pendiente de commit
+**Commits:** `ea9770d`
 
 ### 2026-11-19 — El registro de la respuesta guarda lo que se dijo · fix
 
