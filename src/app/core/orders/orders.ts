@@ -545,7 +545,16 @@ export class Orders {
     const [only] = candidates;
     detail.action = describeAction(only.action);
 
-    const result = await this.milo.execute(only.action);
+    let result: ActionResult;
+    try {
+      result = await this.milo.execute(only.action);
+    } catch {
+      // Un rechazo del puente no es una respuesta. Si escapara, el bucle del
+      // renderer se quedaría esperando y Milo seguiría «escuchando» para siempre
+      // (medido el 2026-11-19).
+      return { message: `No pude cerrar «${only.label}».`, state: 'failed' };
+    }
+
     if (!result.ok) detail.failure = result.failure;
 
     if (result.ok) return { message: 'Cerrado.', state: 'done' };
@@ -689,7 +698,15 @@ export class Orders {
   private async act(action: MiloAction, detail: Detail = {}): Promise<OrderReport> {
     detail.action = describeAction(action);
 
-    const result = await this.milo.execute(action);
+    let result: ActionResult;
+    try {
+      result = await this.milo.execute(action);
+    } catch {
+      // Igual que al cerrar: un puente que rechaza tiene que convertirse en un
+      // mensaje, no en una promesa que nadie atrapa.
+      return { message: describeFailure({ ok: false, failure: 'unknown' }), state: 'failed' };
+    }
+
     if (!result.ok) detail.failure = result.failure;
 
     return result.ok
@@ -745,6 +762,19 @@ function closeCandidates(
 
       if (tabs.length > 0) {
         candidates.push(...tabs);
+
+        // Varias pestañas de la misma ventana: se ofrece también la ventana
+        // entera, con nombre explícito. Es la decisión del 2026-11-19 —cerrar
+        // una pestaña no puede obligar a cerrarlas de una en una si lo que se
+        // quería era la ventana— y no es «subir de nivel en silencio»: la opción
+        // lo dice en su etiqueta.
+        if (tabs.length > 1) {
+          candidates.push({
+            label: `La ventana entera: ${window.title}`,
+            action: { kind: 'closeElement', window: index },
+          });
+        }
+
         return;
       }
     }
@@ -758,15 +788,20 @@ function closeCandidates(
 }
 
 /**
- * ¿Aparecen todas las palabras dictadas como palabras del nombre?
+ * ¿Aparecen todas las palabras dictadas entre las palabras del nombre?
  *
- * Por palabra entera y no por trozo: «fig» no es «figma», y un parecido laxo
- * aquí cierra ventanas que nadie nombró. Para el parecido difuso ya está el
- * léxico, que pregunta antes de tocar nada.
+ * Con la tolerancia de `nameScore`, no con igualdad: el Bloc de notas se llama
+ * «Bloc» y quien dicta dice «block», y una letra de diferencia no puede dejar al
+ * usuario sin poder cerrar lo que está viendo (medido el 2026-11-19: `parsed:
+ * "close"` y `candidates: []` por esa única letra).
+ *
+ * La tolerancia escala con la longitud de lo dictado, igual que en el léxico, así
+ * que «fig» no alcanza «figma» pero «block» sí alcanza «bloc».
  */
 function includesWords(label: string, wanted: readonly string[]): boolean {
-  const words = new Set(normalizePhrase(label).split(' '));
-  return wanted.every((word) => words.has(word));
+  const words = normalizePhrase(label).split(' ').filter(Boolean);
+
+  return wanted.every((spoken) => words.some((word) => nameScore(spoken, word) !== undefined));
 }
 
 function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
@@ -781,7 +816,11 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
         : `No conozco «${parsed.spoken ?? parsed.target}». Añádelo en Ajustes.`;
 
     case 'missing-target':
-      return parsed.verb === 'move' ? '¿A qué pantalla?' : '¿Qué abro?';
+      return parsed.verb === 'move'
+        ? '¿A qué pantalla?'
+        : parsed.verb === 'close'
+          ? '¿Qué cierro?'
+          : '¿Qué abro?';
 
     case 'close':
       // No se llega aquí: cerrar resuelve antes. Se contesta algo honesto por si

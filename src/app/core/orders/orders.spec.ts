@@ -229,6 +229,40 @@ describe('Orders.run al cerrar', () => {
     expect(report.message).not.toBe('Cerrado.');
   });
 
+  it('tolera una letra en el nombre: «block» cierra el «Bloc»', async () => {
+    // Medido en la ventana real el 2026-11-19: se dictó «cierra el block de
+    // notas», el parser entendió `close` y el parecido exacto dijo que no había
+    // nada abierto. Una letra no puede dejarte sin cerrar lo que estás viendo.
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithWindows(executed, [chromeWindow('milo prueba.txt: Bloc de notas')]));
+
+    const report = await TestBed.inject(Orders).run('cierra el block de notas');
+
+    expect(executed).toEqual([{ kind: 'closeElement', window: 0 }]);
+    expect(report.message).toBe('Cerrado.');
+  });
+
+  it('ofrece la ventana entera cuando varias pestañas encajan', async () => {
+    // El Bloc de notas es el caso del navegador: una ventana, varias pestañas.
+    // Si se pidió el nombre a secas, cerrar una no puede ser la única salida.
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithWindows(executed, [
+        chromeWindow('cosas.txt: Bloc de notas', ['alfa prueba', 'beta prueba']),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('cierra prueba');
+
+    expect(executed).toHaveLength(0);
+    expect(report.state).toBe('asking');
+    expect(report.options?.map((option) => option.label)).toEqual([
+      'alfa prueba',
+      'beta prueba',
+      'La ventana entera: cosas.txt: Bloc de notas',
+    ]);
+  });
+
   it('dice que no lo tiene abierto y no lo cuenta como fallo de oído', async () => {
     const executed: MiloAction[] = [];
     testbed(bridgeWithWindows(executed, []));

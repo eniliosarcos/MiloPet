@@ -43,9 +43,14 @@ Add-Type -AssemblyName UIAutomationTypes
 /**
  * Las ventanas visibles, en el orden en que las ve el sistema.
  *
- * Descarta las que están fuera de pantalla y las que no tienen título: ni se
- * pueden nombrar ni se pueden ofrecer. Es la misma lista que después usan los
- * guiones de cierre, así que un índice significa lo mismo en los dos.
+ * Descarta las que están fuera de pantalla, las que no tienen título —ni se
+ * pueden nombrar ni se pueden ofrecer— y **las de Milo mismo**: su propia
+ * ventana aparecía en la lista de lo que se puede cerrar, y decir «cierra milo»
+ * ofrecía cerrar a Milo. Se compara por proceso, no por título: el título cambia
+ * y el proceso no.
+ *
+ * Es la lista que usan todos los guiones —leer y cerrar—, así que un índice
+ * significa lo mismo en los dos.
  */
 const WINDOWS = String.raw`
 $root = [System.Windows.Automation.AutomationElement]::RootElement
@@ -57,6 +62,7 @@ $list = @()
 foreach ($w in $wins) {
   if ($w.Current.IsOffscreen) { continue }
   if ([string]::IsNullOrWhiteSpace($w.Current.Name)) { continue }
+  if ($w.Current.ProcessId -eq __OWN_PID__) { continue }
   $list += $w
 }
 `;
@@ -106,10 +112,16 @@ try {
 `;
 
 /**
- * Cierra la pestaña indicada invocando su botón «Cerrar».
+ * Cierra la pestaña indicada.
  *
- * Se busca por tipo de control y no por nombre: el botón se llama «Cerrar» en
- * español, «Close» en inglés, y el idioma de la app no es asunto nuestro.
+ * **Solo la pestaña activa expone su botón de cerrar** (medido el 2026-11-19 en
+ * el Bloc de notas: las inactivas solo tienen su texto). Por eso se selecciona
+ * primero y se vuelve a leer el árbol: invocar un botón que no está es lo que
+ * devolvía `unsupported` y dejaba al usuario sin poder cerrar una pestaña.
+ *
+ * Se busca por tipo de control y no por nombre: el botón se llama «Cerrar
+ * pestaña» en español, «Close tab» en inglés, y el idioma de la app no es asunto
+ * nuestro.
  */
 const CLOSE_TAB = String.raw`
 ${PREAMBLE}
@@ -123,11 +135,24 @@ try {
     [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
     [System.Windows.Automation.ControlType]::Button
   )
-  $tab = $list[__WINDOW__].FindAll(
+  $win = $list[__WINDOW__]
+  $tabs = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
+  $tab = $tabs.Item(__TAB__)
+  try {
+    $select = [System.Windows.Automation.SelectionItemPattern]$tab.GetCurrentPattern(
+      [System.Windows.Automation.SelectionItemPattern]::Pattern
+    )
+    $select.Select()
+  } catch {
+    # Sin patrón de selección no hay botón que invocar; se cuenta abajo.
+  }
+  Start-Sleep -Milliseconds 150
+  $tabs = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
+  $button = $tabs.Item(__TAB__).FindAll(
     [System.Windows.Automation.TreeScope]::Descendants,
-    $tabCond
-  ).Item(__TAB__)
-  $button = $tab.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCond).Item(0)
+    $buttonCond
+  ).Item(0)
+  if ($null -eq $button) { throw 'sin boton de cerrar' }
   $invoke = [System.Windows.Automation.InvokePattern]$button.GetCurrentPattern(
     [System.Windows.Automation.InvokePattern]::Pattern
   )
@@ -196,15 +221,28 @@ export async function closeElement(element: {
     return { ok: false, failure: 'changed' };
   }
 
+  // `replaceAll` y no `replace`: el guion usa cada marca más de una vez —el
+  // índice de la pestaña se lee antes y después de seleccionarla— y la segunda
+  // quedaba literal, con el guion sin parsear (medido el 2026-11-19).
   const script =
     element.tab === undefined
-      ? CLOSE_WINDOW.replace('__WINDOW__', String(element.window))
-      : CLOSE_TAB.replace('__WINDOW__', String(element.window)).replace(
+      ? CLOSE_WINDOW.replaceAll('__WINDOW__', String(element.window))
+      : CLOSE_TAB.replaceAll('__WINDOW__', String(element.window)).replaceAll(
           '__TAB__',
           String(element.tab),
         );
 
-  const outcome = JSON.parse(await runScript(script)) as { ok?: boolean };
+  // Un fallo del puente no puede escapar de aquí: si la promesa rechaza, el bucle
+  // del renderer se queda sin respuesta y Milo se queda «escuchando» para siempre
+  // (medido el 2026-11-19). Se contesta que no se pudo, que es la verdad.
+  let raw: string;
+  try {
+    raw = await runScript(script);
+  } catch {
+    return { ok: false, failure: 'unsupported' };
+  }
+
+  const outcome = JSON.parse(raw) as { ok?: boolean };
   if (outcome.ok !== true) return { ok: false, failure: 'unsupported' };
 
   await delay(CLOSE_GRACE_MS);
@@ -247,7 +285,10 @@ async function readWindows(): Promise<readonly WindowSnapshot[]> {
  * al guion.
  */
 function runScript(script: string): Promise<string> {
-  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  // El pid propio es un número más: se inyecta como número para que el guion no
+  // dependa de nada del usuario y siga siendo la misma constante de siempre.
+  const resolved = script.replaceAll('__OWN_PID__', String(process.pid));
+  const encoded = Buffer.from(resolved, 'utf16le').toString('base64');
 
   return new Promise((resolve, reject) => {
     execFile(
