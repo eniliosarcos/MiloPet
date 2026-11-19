@@ -98,10 +98,12 @@ Esto se registra en `ARQUITECTURA.md` como D50 cuando esté implementado.
    es decir, sobre lo que ya lleva el recorte. El evento de diagnóstico suma `gain`
    para que quien lea el log pueda reconstruir el valor crudo. Sin eso, el 0.0898 que
    transcribió el 2026-11-03 deja de tener sentido.
-2. **`autoGainControl: true` se queda** (`capture.ts:143`). Chromium ya normaliza
-   aguas arriba; la ganancia manual es un recorte encima. Apagarlo cambiaría la línea
-   base que hoy funciona para todo el mundo, y eso se decide con medición, no de
-   memoria. La consecuencia se documenta como D51.
+2. **`autoGainControl` se apagó el 2026-11-18** (D51, decidido con medición). El plan
+   lo dejaba encendido con el argumento de que Chromium normaliza gratis aguas
+   arriba; la medición lo desmintió: con un tono constante de cinco segundos la barra
+   subía y caía sola, o sea que el AGC movía el nivel mientras nuestro recorte también
+   lo movía. Se apaga en `capture.ts` **y** en `monitor.ts`, y las calibraciones
+   medidas con él encendido hay que rehacerlas.
 3. **Pasarse de ganancia satura, no distorsiona.** `pcmToWav` recorta en `[-1, 1]`
    (`src/shared/audio.ts:36`). La barra tiene que mostrar ese techo, porque saturar
    también rompe el STT: el medidor avisa por arriba, no solo por abajo.
@@ -209,8 +211,9 @@ deja de valer sin avisar. Por eso el estado guardado lleva el micro dentro.
 Evidencia, no planes. En la ventana real, con el micrófono de verdad:
 
 1. La barra se mueve al hablar y se queda quieta en silencio.
-2. Subir la ganancia sube la barra y bajarla la baja, **de forma monótona**. Si no lo
-   es, `autoGainControl` está peleando y la decisión de D51 se toma con esa medida.
+2. Subir la ganancia sube la barra y bajarla la baja, **de forma monótona**. **Medido
+   el 2026-11-18 y fallaba**: con un tono constante la barra subía y caía sola. Eso
+   decidió D51: `autoGainControl` apagado en captura y medidor.
 3. El valor sobrevive a cerrar y abrir Milo.
 4. Tres dictados después de calibrar no dejan ningún `silent` en `log-errors.log`.
 5. El VAD no se movió: los tests de `vad.spec.ts` y el umbral de D44 siguen en verde,

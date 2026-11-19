@@ -220,7 +220,12 @@ export class MicrophoneCapture implements VoiceCapture {
           channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true,
+          // Apagado el 2026-11-18 con medición (D51): con un tono constante la barra
+          // del medidor subía y luego caía sola, o sea que el AGC movía el nivel
+          // mientras nuestro recorte también lo movía. Dos manos en el mismo mando.
+          // El precio: quien no calibre recibe una señal más floja — y para eso está
+          // el aviso de micrófono sin ajustar.
+          autoGainControl: false,
         },
       });
     } catch (error) {

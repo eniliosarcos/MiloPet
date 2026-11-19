@@ -79,6 +79,27 @@ Límite que no se esquiva: la clave va cifrada con DPAPI y vale solo para este u
 de Windows. Mover la carpeta y reinstalar **en este equipo** la conserva; llevarla a
 otro PC no, y hay que escribirla otra vez.
 
+### D51: el AGC se apaga (2026-11-18)
+
+Medido en la ventana real con un tono constante de cinco segundos: la barra del
+medidor **subía y luego caía sola**. Un sonido que no cambia no puede moverse, así que
+quien movía el nivel era `autoGainControl` de Chromium, no la voz. Con nuestro `gain`
+encima eran dos manos en el mismo mando — y explicaba el «a veces no me escucha»: el
+suelo de ruido se mide en los primeros 300 ms y, si el AGC todavía se está acomodando,
+la puerta de entrada queda fijada por un nivel que ya no es el real.
+
+Se apaga en los **dos** sitios que abren el micrófono: `capture.ts` para dictar y
+`monitor.ts` para medir. Si solo se apagara en uno, calibraríamos con una señal y
+dictaríamos con otra, que es peor que no calibrar.
+
+El precio, escrito y no escondido: quien no calibre recibe una señal más floja que
+antes, porque se pierde la normalización gratis de Chromium. Se acepta porque ahora el
+aviso de micrófono sin ajustar se lo dice, y porque un nivel que se mueve solo hace
+imposible que la calibración signifique algo.
+
+Consecuencia práctica: **las calibraciones medidas con AGC encendido no valen** — sus
+números salieron de otra señal. Hay que recalibrar una vez.
+
 ### El aviso del micrófono sin ajustar (2026-11-18)
 
 El aviso sale **en el dictado, no al arrancar**, y solo cuando las dos cosas son

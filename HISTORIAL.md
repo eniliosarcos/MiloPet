@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-18 — El AGC se apaga: dos manos en el mismo mando · fix
+
+**Qué:** `autoGainControl: false` al abrir el micrófono, en `capture.ts` y en `monitor.ts`. `echoCancellation` y `noiseSuppression` siguen encendidos.
+**Por qué:** con un tono constante de cinco segundos la barra del medidor subía y caía sola: quien movía el nivel era Chromium, no la voz. Era D51, y se decidió con medición como el backlog pedía.
+**Tocó:** `core/audio/{capture,monitor}.ts`, `docs/{ARQUITECTURA,BACKLOG-FASE-5}.md`.
+**Aprendido:** el suelo de ruido se mide en los primeros 300 ms y fija la puerta de toda la escucha; si el AGC todavía se está acomodando ahí, la puerta queda anclada a un nivel que ya no existe. Y apagarlo en un solo sitio habría sido peor: calibrar con una señal y dictar con otra.
+**Commits:** pendiente de commit
+
 ### 2026-11-18 — Una sola carpeta para los datos de Milo · refactor
 
 **Qué:** `config.json`, `secrets/`, el léxico y el registro viven ahora en la misma carpeta —`Documentos\Milo` por defecto, o la elegida en Ajustes—; el único archivo fuera es `location.json` en AppData con la ruta. La primera vez, config y clave se copian a la carpeta donde ya estaba el léxico, y «Dónde guarda» mueve todo junto.

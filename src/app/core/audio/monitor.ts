@@ -80,7 +80,10 @@ export class MicMonitor {
           channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true,
+          // Los MISMOS filtros que el dictado (`capture.ts`). Si aquí quedara el AGC
+          // encendido, mediríamos una señal que se mueve sola y guardaríamos un nivel
+          // que no es el que se aplica al dictar (D51).
+          autoGainControl: false,
         },
       });
     } catch (error) {
