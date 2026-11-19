@@ -260,6 +260,10 @@ y 3 de la lista de riesgo. Exige verificador independiente y prueba en la ventan
 
 ### Fuera de alcance, y por qué
 
+- **Las apps modernas de Windows (UWP).** «Abre calculadora» contesta «No conozco
+  «calculadora»»: el índice solo lee accesos `.lnk` del menú Inicio, y Calculadora,
+  Configuración o Fotos no tienen ninguno. Medido el 2026-11-19. Se resuelve leyendo
+  las apps empaquetadas (`Get-AppxPackage`), que es otra fuente y merece su corte.
 - **Transcripción en vivo dentro de la calibración.** Cuesta una llamada al STT por
   segundo y añade latencia; la barra ya contesta «¿me oye?». Si no alcanza, va como
   5.1b con su propia medición.
