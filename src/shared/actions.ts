@@ -67,9 +67,37 @@ export interface CloseElementAction {
   readonly tab?: number;
 }
 
+/** Un elemento concreto a cerrar: una ventana, o una pestaña dentro de ella. */
+export interface CloseTarget {
+  /** Posición de la ventana en la última foto del escritorio. */
+  readonly window: number;
+  /** Posición de la pestaña dentro de esa ventana. Ausente: la ventana entera. */
+  readonly tab?: number;
+}
+
+/**
+ * Cerrar varias cosas de una vez (5.3c): la opción «Todas» de la lista.
+ *
+ * Va como **una** acción y no como varias porque el usuario pidió una cosa: si
+ * fueran acciones sueltas, cada una podría entrar o no y no habría una sola
+ * respuesta que darle. El main las cierra en serie y contesta cuántas quedaron.
+ */
+export interface CloseElementsAction {
+  readonly kind: 'closeElements';
+  readonly elements: readonly CloseTarget[];
+}
+
+/** Tope de cierres en una sola orden: más que eso es limpiar el escritorio. */
+const MAX_CLOSES = 12;
+
 /** Todo lo que Milo puede ejecutar hoy. Si un caso no está aquí, no se ejecuta. */
 export type MiloAction =
-  OpenUrlAction | OpenAppAction | MoveMiloAction | OpenSteamGameAction | CloseElementAction;
+  | OpenUrlAction
+  | OpenAppAction
+  | MoveMiloAction
+  | OpenSteamGameAction
+  | CloseElementAction
+  | CloseElementsAction;
 
 /**
  * Por qué se rechazó algo que decía ser una acción.
@@ -188,6 +216,35 @@ export function parseAction(value: unknown): ParsedAction {
             ? { kind: 'closeElement', window: window as number }
             : { kind: 'closeElement', window: window as number, tab: tab as number },
       };
+    }
+
+    case 'closeElements': {
+      const elements = candidate['elements'];
+
+      // Una lista vacía no es «cerrar nada»: es una orden sin objeto. Y una de
+      // trece es limpiar el escritorio, no cerrar algo concreto.
+      if (!Array.isArray(elements) || elements.length === 0 || elements.length > MAX_CLOSES) {
+        return { ok: false, rejection: 'element' };
+      }
+
+      const targets: CloseTarget[] = [];
+      for (const item of elements) {
+        if (typeof item !== 'object' || item === null) return { ok: false, rejection: 'element' };
+
+        const record = item as Record<string, unknown>;
+        const window = record['window'];
+        const tab = record['tab'];
+        if (!isIndex(window)) return { ok: false, rejection: 'element' };
+        if (tab !== undefined && !isIndex(tab)) return { ok: false, rejection: 'element' };
+
+        targets.push(
+          tab === undefined
+            ? { window: window as number }
+            : { window: window as number, tab: tab as number },
+        );
+      }
+
+      return { ok: true, action: { kind: 'closeElements', elements: targets } };
     }
 
     // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no

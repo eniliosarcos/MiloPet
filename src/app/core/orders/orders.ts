@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
-import type { MiloAction } from '../../../shared/actions';
+import type { CloseTarget, MiloAction } from '../../../shared/actions';
 import type { DiagnosticRecord } from '../../../shared/diagnostics';
 import { describeAction } from '../../../shared/diagnostics';
 import {
@@ -535,10 +535,23 @@ export class Orders {
     }
 
     if (candidates.length > 1) {
+      const options = [...candidates];
+      const all = closingOf(candidates, windows);
+
+      // «Todas» solo cuando son lo mismo: tres ventanas del mismo programa, o
+      // pestañas del mismo. Ofrecer «todas» mezclando un navegador y un juego
+      // sería ofrecer un cierre que nadie pidió.
+      if (all !== undefined) {
+        options.push({
+          label: `Todas las ${candidates.length}`,
+          action: { kind: 'closeElements', elements: all },
+        });
+      }
+
       return {
-        message: `Tengo ${candidates.length} que encajan. ¿Cuál cierro?`,
+        message: `Tengo ${candidates.length} abiertas. ¿Cuál cierro?`,
         state: 'asking',
-        options: candidates,
+        options,
       };
     }
 
@@ -731,6 +744,37 @@ export class Orders {
 }
 
 /**
+ * Los objetivos de un «todas», o nada si no son lo mismo.
+ *
+ * «Todas» significa «todas las de esta app»: tres ventanas del Bloc de notas, o
+ * las pestañas de una. Mezclar un navegador y un juego no es una lista de lo
+ * mismo, y cerrarla entera no lo pidió nadie.
+ */
+function closingOf(
+  candidates: readonly Option[],
+  windows: readonly WindowSnapshot[],
+): readonly CloseTarget[] | undefined {
+  const targets: CloseTarget[] = [];
+  const classes = new Set<string>();
+
+  for (const candidate of candidates) {
+    if (candidate.action.kind !== 'closeElement') return undefined;
+
+    const window = windows[candidate.action.window];
+    if (window === undefined) return undefined;
+
+    classes.add(window.className);
+    targets.push(
+      candidate.action.tab === undefined
+        ? { window: candidate.action.window }
+        : { window: candidate.action.window, tab: candidate.action.tab },
+    );
+  }
+
+  return classes.size === 1 ? targets : undefined;
+}
+
+/**
  * Qué se puede cerrar con lo dictado, del nivel más fino al más grueso (5.3).
  *
  * Si una pestaña encaja, la ventana que la contiene **no** se ofrece: proponer el
@@ -780,7 +824,16 @@ function closeCandidates(
     }
 
     if (level !== 'tab' && includesWords(window.title, wanted)) {
-      candidates.push({ label: window.title, action: { kind: 'closeElement', window: index } });
+      // Con varias pestañas se dice cuántas: dos títulos iguales de aspecto no
+      // son lo mismo si uno esconde cinco pestañas y el otro una (medido el
+      // 2026-11-19 con tres ventanas del Bloc de notas abiertas a la vez).
+      candidates.push({
+        label:
+          window.tabs.length > 1
+            ? `${window.title} (${window.tabs.length} pestañas)`
+            : window.title,
+        action: { kind: 'closeElement', window: index },
+      });
     }
   });
 
@@ -859,6 +912,9 @@ function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: tr
 
     case 'closeElement':
       return 'Cerrado.';
+
+    case 'closeElements':
+      return action.elements.length === 1 ? 'Cerrado.' : `Cerradas ${action.elements.length}.`;
   }
 }
 
@@ -882,7 +938,9 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
       return 'El escritorio cambió. No cerré nada.';
 
     case 'blocked':
-      return 'No se cerró: está pidiendo confirmación.';
+      return result.closed !== undefined && result.closed > 0
+        ? `Se cerraron ${result.closed}; el resto está pidiendo confirmación.`
+        : 'No se cerró: está pidiendo confirmación.';
 
     case 'unknown':
       return 'No pude abrirlo.';

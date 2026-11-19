@@ -207,10 +207,21 @@ describe('Orders.run al cerrar', () => {
 
     const report = await TestBed.inject(Orders).run('cierra chrome');
 
-    // Cerrar todas de un golpe sería el daño que el plural explícito evita.
+    // Cerrar todas de un golpe sería el daño que el plural explícito evita…
+    // salvo que se pida: por eso la lista ofrece «Todas las 3» como fila aparte.
     expect(executed).toHaveLength(0);
     expect(report.state).toBe('asking');
-    expect(report.options).toHaveLength(3);
+    expect(report.message).toBe('Tengo 3 abiertas. ¿Cuál cierro?');
+    expect(report.options?.map((option) => option.label)).toEqual([
+      'Discord - Google Chrome',
+      '#las-que-rinden - Google Chrome',
+      'Spotify Free - Google Chrome',
+      'Todas las 3',
+    ]);
+    expect(report.options?.[3]?.action).toEqual({
+      kind: 'closeElements',
+      elements: [{ window: 0 }, { window: 1 }, { window: 2 }],
+    });
   });
 
   it('no dice «cerrado» cuando la app está pidiendo confirmación', async () => {
@@ -260,6 +271,29 @@ describe('Orders.run al cerrar', () => {
       'alfa prueba',
       'beta prueba',
       'La ventana entera: cosas.txt: Bloc de notas',
+      'Todas las 3',
+    ]);
+  });
+
+  it('dice cuántas pestañas tiene cada ventana cuando se listan', async () => {
+    // Tres ventanas del Bloc a la vez: dos de una pestaña y una de cinco. Sin el
+    // número, la lista ofrece tres títulos que parecen lo mismo.
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithWindows(executed, [
+        chromeWindow('gamma.txt: Bloc de notas', ['a', 'b', 'c', 'd', 'e']),
+        chromeWindow('prueba dos.txt: Bloc de notas'),
+        chromeWindow('prueba uno.txt: Bloc de notas'),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('cierra bloc de notas');
+
+    expect(report.options?.map((option) => option.label)).toEqual([
+      'gamma.txt: Bloc de notas (5 pestañas)',
+      'prueba dos.txt: Bloc de notas',
+      'prueba uno.txt: Bloc de notas',
+      'Todas las 3',
     ]);
   });
 

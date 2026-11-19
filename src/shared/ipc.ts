@@ -259,7 +259,13 @@ export interface ScreenPlacement {
  */
 export type ActionResult =
   | { readonly ok: true; readonly placement?: ScreenPlacement }
-  | { readonly ok: false; readonly failure: ActionFailure; readonly screens?: number };
+  | {
+      readonly ok: false;
+      readonly failure: ActionFailure;
+      readonly screens?: number;
+      /** En un cierre en serie, cuántos se cerraron antes de atascarse. */
+      readonly closed?: number;
+    };
 
 /**
  * Por qué no se guardó un nombre en el léxico.

@@ -221,16 +221,84 @@ export async function closeElement(element: {
     return { ok: false, failure: 'changed' };
   }
 
+  return closeAndVerify(element.window, element.tab, expected);
+}
+
+/**
+ * Cierra varios elementos, uno por uno, y cuenta cuántos quedaron.
+ *
+ * Los índices de la lista se refieren a la foto que se ofreció, y cerrar cambia
+ * el escritorio: cada elemento se busca **por título** en una lectura fresca antes
+ * de tocarlo. Cerrar por índice acumulado sería cerrar la ventana que ocupó el
+ * sitio — justo el fallo que este diseño existe para no cometer.
+ *
+ * Si uno se atasca, se para y se contesta cuántos se cerraron: seguir cerrando a
+ * ciegas después de un atasco es cómo se cierra lo que no se pidió.
+ */
+export async function closeElements(
+  elements: readonly { readonly window: number; readonly tab?: number }[],
+): Promise<ActionResult> {
+  const offered = lastSnapshot;
+  const targets = elements
+    .map((element) => ({ before: offered[element.window], tab: element.tab }))
+    .filter(
+      (target): target is { before: WindowSnapshot; tab: number | undefined } =>
+        target.before !== undefined,
+    );
+
+  let closed = 0;
+
+  for (const target of targets) {
+    const current = await readWindows();
+    const index = current.findIndex((window) => window.title === target.before.title);
+
+    // Ya no está: se cerró entre la oferta y ahora, o alguien la cerró. Cuenta
+    // como cerrada; volver a intentarlo sería pelear con el usuario.
+    if (index === -1) {
+      closed += 1;
+      lastSnapshot = current;
+      continue;
+    }
+
+    let tab = target.tab;
+    if (tab !== undefined) {
+      const name = target.before.tabs[tab];
+      const fresh = current[index].tabs.indexOf(name);
+      if (fresh === -1) {
+        closed += 1;
+        lastSnapshot = current;
+        continue;
+      }
+      tab = fresh;
+    }
+
+    lastSnapshot = current;
+    const result = await closeAndVerify(index, tab, current[index]);
+    if (!result.ok) return { ...result, closed };
+    closed += 1;
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Invoca el cierre y comprueba que surtió efecto.
+ *
+ * La comprobación es por **título y nombre de pestaña**, no por índice: al cerrar,
+ * la lista se desplaza y el índice que era válido deja de serlo.
+ */
+async function closeAndVerify(
+  window: number,
+  tab: number | undefined,
+  expected: WindowSnapshot,
+): Promise<ActionResult> {
   // `replaceAll` y no `replace`: el guion usa cada marca más de una vez —el
   // índice de la pestaña se lee antes y después de seleccionarla— y la segunda
   // quedaba literal, con el guion sin parsear (medido el 2026-11-19).
   const script =
-    element.tab === undefined
-      ? CLOSE_WINDOW.replaceAll('__WINDOW__', String(element.window))
-      : CLOSE_TAB.replaceAll('__WINDOW__', String(element.window)).replaceAll(
-          '__TAB__',
-          String(element.tab),
-        );
+    tab === undefined
+      ? CLOSE_WINDOW.replaceAll('__WINDOW__', String(window))
+      : CLOSE_TAB.replaceAll('__WINDOW__', String(window)).replaceAll('__TAB__', String(tab));
 
   // Un fallo del puente no puede escapar de aquí: si la promesa rechaza, el bucle
   // del renderer se queda sin respuesta y Milo se queda «escuchando» para siempre
@@ -249,11 +317,22 @@ export async function closeElement(element: {
 
   const after = await readWindows();
   lastSnapshot = after;
-  if (sameElement(expected, after[element.window], element.tab)) {
-    return { ok: false, failure: 'blocked' };
-  }
+  if (stillThere(after, expected, tab)) return { ok: false, failure: 'blocked' };
 
   return { ok: true };
+}
+
+/** ¿Sigue ahí lo que se intentó cerrar? Se busca por nombre, no por posición. */
+function stillThere(
+  after: readonly WindowSnapshot[],
+  before: WindowSnapshot,
+  tab: number | undefined,
+): boolean {
+  const window = after.find((candidate) => candidate.title === before.title);
+  if (window === undefined) return false;
+  if (tab === undefined) return true;
+
+  return window.tabs.includes(before.tabs[tab]);
 }
 
 /** ¿Sigue siendo el mismo elemento? Se compara por título: es lo que se ofreció. */

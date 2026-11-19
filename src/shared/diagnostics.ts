@@ -144,6 +144,8 @@ export function describeAction(action: MiloAction): string {
       return action.tab === undefined
         ? `closeElement ${action.window}`
         : `closeElement ${action.window}/${action.tab}`;
+    case 'closeElements':
+      return `closeElements ${action.elements.length}`;
   }
 }
 
