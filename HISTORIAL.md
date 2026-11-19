@@ -14,7 +14,7 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** con un tono constante de cinco segundos la barra del medidor subía y caía sola: quien movía el nivel era Chromium, no la voz. Era D51, y se decidió con medición como el backlog pedía.
 **Tocó:** `core/audio/{capture,monitor}.ts`, `docs/{ARQUITECTURA,BACKLOG-FASE-5}.md`.
 **Aprendido:** el suelo de ruido se mide en los primeros 300 ms y fija la puerta de toda la escucha; si el AGC todavía se está acomodando ahí, la puerta queda anclada a un nivel que ya no existe. Y apagarlo en un solo sitio habría sido peor: calibrar con una señal y dictar con otra.
-**Commits:** pendiente de commit
+**Commits:** `a2da144`
 
 ### 2026-11-18 — Una sola carpeta para los datos de Milo · refactor
 
