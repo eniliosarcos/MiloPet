@@ -238,11 +238,18 @@ Evidencia, no planes. En la ventana real, con el micrófono de verdad:
   cambiando el predeterminado de Windows a otro dispositivo.
 - **Medido el 2026-11-18 después de arreglar el VAD**: 19 dictados seguidos sin un
   solo `timeout`, umbral fijo en 0,0120 (venía de 0,079 por el suelo del
-  cuantizador de 8 bits). El margen voz/umbral quedó en 1,6–4,3×, mediana 1,9×, y el
-  techo del slider subió de ×8 a ×16 para que el proveedor reciba más señal. Lo que
-  el techo no puede mover es el margen del VAD: voz y suelo escalan con la ganancia,
-  así que con una relación de 8,9 y un multiplicador de 1,8 el máximo es 4,9×. Si
-  hiciera falta más, el número a tocar es `FLOOR_MULTIPLIER`, no el techo.
+  cuantizador de 8 bits).
+- **Medido el 2026-11-19 con el techo en ×16 y recalibrado**: 19 órdenes, **0
+  escuchas fallidas y 0 `timeout`**, margen voz/umbral 2,8–6,8× (mediana 4,2), y el
+  proveedor recibe 0,034–0,082 (mediana 0,051) en vez de 0,02–0,05. Las 19 se
+  transcribieron: los fallos que quedan son de gramática (`unknown-target`,
+  `unknown-verb`), no de oído. Con ×8 el margen era 1,9× de mediana y había que
+  forzar la voz; con ×16 no.
+- Lo que el techo no puede mover es el margen del VAD por sí solo: voz y suelo
+  escalan con la ganancia, así que con una relación de 8,9 y un multiplicador de 1,8
+  el máximo teórico es 4,9×. Aquí se ganó porque la puerta sigue pegada al mínimo de
+  0,012. Si hiciera falta más aire, el número a tocar es `FLOOR_MULTIPLIER`, no el
+  techo.
 
 Riesgo: toca el contrato IPC, la configuración persistida y la ruta de audio — ítems 1
 y 3 de la lista de riesgo. Exige verificador independiente y prueba en la ventana.
