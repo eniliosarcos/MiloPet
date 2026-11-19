@@ -14,7 +14,7 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** es lo único del vocabulario de respuestas que solo estaba probado con micrófono falso, y hacía falta saber qué casos pasan de verdad.
 **Tocó:** `docs/BACKLOG-FASE-5.md`, `HISTORIAL.md` (entradas del 2026-11-01 movidas a `docs/archivo/2026.md`).
 **Aprendido:** «abre Firefox» no prueba el sí/no: con dos parecidos Milo ofrece lista. Hace falta un nombre con un solo candidato. Y el registro hay que leerlo entero: un «abrió» no distingue un sí de una repetición del nombre.
-**Commits:** pendiente de commit
+**Commits:** `e116fce`
 
 ### 2026-11-19 — Corte 5.1 cerrado y 5.2 abierto · docs
 
