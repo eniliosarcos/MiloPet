@@ -344,7 +344,12 @@ export class Orders {
           return only.from === 'installed'
             ? this.suggestInstalled(only.option, target)
             : {
-                message: describeMiss(parsed, heard, only.option.label),
+                // Un candidato que solo está en el léxico también es una pregunta,
+                // así que no puede anunciarse como un fallo. Antes se usaba
+                // `describeMiss`, y con una pista que venía de la búsqueda y no de la
+                // gramática decía «No conozco «battle». Añádelo en Ajustes» y luego
+                // pedía confirmación para abrirlo (medido el 2026-11-19).
+                message: `Conozco ${only.option.label}. ¿Lo abro?`,
                 state: 'asking',
                 confirm: only.option,
               };

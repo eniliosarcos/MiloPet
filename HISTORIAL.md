@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — «No conozco» de algo que iba a abrir · fix
+
+**Qué:** cuando un candidato del léxico aparece por prefijo y la gramática no dio pista, la pregunta dice «Conozco battle.net. ¿Lo abro?» en vez de «No conozco «battle». Añádelo en Ajustes».
+**Por qué:** el mensaje contradecía el flujo: decía que no lo conocía y enseguida pedía confirmación para abrirlo (medido en la ventana real).
+**Tocó:** `core/orders/orders.ts`, `docs/BACKLOG-FASE-5.md`.
+**Aprendido:** el arreglo va sin test y así queda anotado: en jsdom la gramática sugiere en cuanto el léxico tiene un nombre parecido, y la rama rota exige un léxico desincronizado. Se documenta el hueco en vez de dejar un test que no prueba la rama.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — El registro de la respuesta guarda lo que se dijo · fix
 
 **Qué:** `Orders.confirm` recibe el texto transcrito y lo guarda en `heard`; antes escribía la etiqueta del destino (`decision.learn?.alias ?? decision.label`), así que un «sí» aparecía en el log como «visual studio code».

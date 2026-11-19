@@ -314,6 +314,17 @@ el proveedor devuelve vacío). Ahí sí reintenta con la verdad por delante: «N
   veces la etiqueta hizo concluir dos veces lo contrario de lo que pasó. Si el nombre
   del campo no describe el contenido, el registro miente aunque los datos sean ciertos.
 
+### Un fallo abierto, sin esconder
+
+«Abre Battle.» contestó **«No conozco «battle». Añádelo en Ajustes.»** y acto seguido
+pidió confirmación para abrir Battle.net. El mensaje se corrigió
+(«Conozco battle.net. ¿Lo abro?»), pero **no tiene test**: en jsdom, en cuanto el
+léxico tiene un nombre parecido, la gramática sugiere y se va por el mensaje bueno.
+La rama rota exige que la búsqueda encuentre el candidato y la gramática no lo haya
+visto — un léxico desincronizado, que es lo que pasó en la ventana real. Queda
+anotado como deuda: o se simula ese estado, o se elimina la rama si resulta que solo
+se alcanza con el léxico viejo en memoria.
+
 ### Qué mira el registro
 
 - Cada intento deja un evento `answer` con `said` (lo que se oyó) y `outcome`.
