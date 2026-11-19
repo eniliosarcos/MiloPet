@@ -597,7 +597,7 @@ export class Orders {
     return {
       message:
         result.failure === 'blocked'
-          ? `No se cerró: «${only.label}» está pidiendo confirmación.`
+          ? describeBlocked(result)
           : result.failure === 'changed'
             ? 'El escritorio cambió. No cerré nada.'
             : `No pude cerrar «${only.label}».`,
@@ -979,9 +979,7 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
       return 'El escritorio cambió. No cerré nada.';
 
     case 'blocked':
-      return result.closed !== undefined && result.closed > 0
-        ? `Se cerraron ${result.closed}; el resto está pidiendo confirmación.`
-        : 'No se cerró: está pidiendo confirmación.';
+      return describeBlocked(result);
 
     case 'no-tab':
       return 'No puedo cerrar solo esa pestaña desde aquí.';
@@ -989,6 +987,30 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
     case 'unknown':
       return 'No pude abrirlo.';
   }
+}
+
+/**
+ * Qué decir cuando un cierre se quedó pidiendo confirmación.
+ *
+ * Si el aviso se pudo leer, se cuenta **qué** pregunta y qué botones tiene: el
+ * usuario está delante de la pantalla y decide él. Si no se pudo leer, se dice
+ * solo que pide confirmación — que sigue siendo verdad.
+ */
+function describeBlocked(result: Extract<ActionResult, { ok: false }>): string {
+  const started =
+    result.closed !== undefined && result.closed > 0
+      ? `Se cerraron ${result.closed}; el resto está pidiendo confirmación.`
+      : 'No se cerró: está pidiendo confirmación.';
+
+  if (result.dialog === undefined) return started;
+
+  const buttons = result.dialog.buttons;
+  const list =
+    buttons.length === 1
+      ? buttons[0]
+      : `${buttons.slice(0, -1).join(', ')} y ${buttons[buttons.length - 1]}`;
+
+  return `${started} Pregunta «${result.dialog.question}» y tiene ${list}.`;
 }
 
 /** El nombre corto de una web: `www.youtube.com` se lee mejor como `youtube.com`. */

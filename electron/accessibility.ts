@@ -1,7 +1,12 @@
 import { execFile } from 'node:child_process';
 
 import type { ActionResult } from '../src/shared/ipc';
-import { parseWindows, type WindowSnapshot } from '../src/shared/accessibility';
+import {
+  parseDialog,
+  parseWindows,
+  type DialogSnapshot,
+  type WindowSnapshot,
+} from '../src/shared/accessibility';
 
 /**
  * El puente con UI Automation: la API de accesibilidad de Windows.
@@ -203,6 +208,60 @@ export async function listWindows(): Promise<readonly WindowSnapshot[]> {
   return windows;
 }
 
+/**
+ * Lee el aviso que la app puso encima.
+ *
+ * Se busca un `Window` **dentro** de la ventana —Paint titula así el suyo— que
+ * tenga botones. No basta con «tiene botones»: una barra de herramientas también
+ * los tiene, así que se prefiere el que se anuncia como pregunta o trae un texto
+ * además del título. Es heurística a propósito: si no hay nada claro, se
+ * devuelve `null` y Milo dice solo que pide confirmación, sin inventar el qué.
+ */
+const READ_DIALOG = String.raw`
+${PREAMBLE}
+${WINDOWS}
+try {
+  $win = $list[__WINDOW__]
+  $windowCond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::Window
+  )
+  $buttonCond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::Button
+  )
+  $textCond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::Text
+  )
+  $best = $null
+  $bestScore = 0
+  foreach ($d in $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $windowCond)) {
+    $name = $d.Current.Name
+    if ([string]::IsNullOrWhiteSpace($name)) { continue }
+    $buttons = @($d.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCond) |
+      ForEach-Object { $_.Current.Name } |
+      Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($buttons.Count -eq 0) { continue }
+    $score = 0
+    if ($name.Contains('?')) { $score = 2 }
+    else {
+      $texts = @($d.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCond) |
+        ForEach-Object { $_.Current.Name } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and $_ -ne $name })
+      if ($texts.Count -gt 0) { $score = 1 }
+    }
+    if ($score -ge $bestScore -and $score -gt 0) {
+      $bestScore = $score
+      $best = [pscustomobject]@{ question = $name; buttons = $buttons }
+    }
+  }
+  if ($null -eq $best) { 'null' } else { ConvertTo-Json -InputObject $best -Depth 3 -Compress }
+} catch {
+  'null'
+}
+`;
+
 /** Cuánto se espera antes de comprobar que el cierre surtió efecto. */
 const CLOSE_GRACE_MS = 600;
 
@@ -333,9 +392,26 @@ async function closeAndVerify(
 
   const after = await readWindows();
   lastSnapshot = after;
-  if (stillThere(after, expected, tab)) return { ok: false, failure: 'blocked' };
+  if (stillThere(after, expected, tab)) {
+    // Se quedó: se intenta leer qué pregunta, y si no se puede, se dice solo que
+    // pide confirmación. Nunca se pulsa un botón del aviso.
+    const index = after.findIndex((candidate) => candidate.title === expected.title);
+    const dialog = index === -1 ? undefined : await readDialog(index);
+
+    return { ok: false, failure: 'blocked', ...(dialog === undefined ? {} : { dialog }) };
+  }
 
   return { ok: true };
+}
+
+/** El aviso que hay encima de esa ventana, si se puede leer. */
+async function readDialog(window: number): Promise<DialogSnapshot | undefined> {
+  try {
+    const raw = await runScript(READ_DIALOG.replaceAll('__WINDOW__', String(window)));
+    return parseDialog(raw);
+  } catch {
+    return undefined;
+  }
 }
 
 /** ¿Sigue ahí lo que se intentó cerrar? Se busca por nombre, no por posición. */

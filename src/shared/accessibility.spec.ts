@@ -1,6 +1,34 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseWindows } from './accessibility';
+import { parseDialog, parseWindows } from './accessibility';
+
+describe('parseDialog', () => {
+  it('lee la pregunta y sus botones', () => {
+    const raw = JSON.stringify({
+      question: '¿Quieres guardar tu trabajo?',
+      buttons: ['Guardar', 'No guardar', 'Cancelar'],
+    });
+
+    expect(parseDialog(raw)).toEqual({
+      question: '¿Quieres guardar tu trabajo?',
+      buttons: ['Guardar', 'No guardar', 'Cancelar'],
+    });
+  });
+
+  it('devuelve nada cuando el puente no encontró aviso', () => {
+    expect(parseDialog('null')).toBeUndefined();
+    expect(parseDialog('')).toBeUndefined();
+    expect(parseDialog('basura')).toBeUndefined();
+  });
+
+  it('descarta un aviso sin pregunta o sin botones', () => {
+    expect(parseDialog(JSON.stringify({ question: '  ', buttons: ['Guardar'] }))).toBeUndefined();
+    expect(parseDialog(JSON.stringify({ question: '¿Guardar?', buttons: [] }))).toBeUndefined();
+    expect(
+      parseDialog(JSON.stringify({ question: '¿Guardar?', buttons: ['Guardar', '', 3] })),
+    ).toEqual({ question: '¿Guardar?', buttons: ['Guardar'] });
+  });
+});
 
 describe('parseWindows', () => {
   it('lee una ventana con sus pestañas', () => {

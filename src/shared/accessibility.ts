@@ -12,6 +12,50 @@
  * nombres.
  */
 
+/**
+ * Un aviso que la app puso encima y no deja cerrar (5.3e).
+ *
+ * Se lee para **contarlo**: qué pregunta y qué botones tiene. Nunca se pulsa
+ * ninguno — «Guardar» y «No guardar» son la decisión del usuario, no de Milo.
+ */
+export interface DialogSnapshot {
+  /** La pregunta, tal como la titula la app: «¿Quieres guardar tu trabajo?». */
+  readonly question: string;
+  /** Los botones que ofrece, en el orden en que los pintó la app. */
+  readonly buttons: readonly string[];
+}
+
+/**
+ * Convierte la salida del puente en un aviso utilizable, o nada.
+ *
+ * Es defensiva como `parseWindows`: sin pregunta no hay nada que contar, y una
+ * lista de botones vacía convertiría «no pude leer el aviso» en «no tiene
+ * botones», que son cosas distintas.
+ */
+export function parseDialog(raw: string): DialogSnapshot | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+
+  if (typeof value !== 'object' || value === null) return undefined;
+
+  const record = value as Record<string, unknown>;
+  const question = record['question'];
+  const buttons = record['buttons'];
+  if (typeof question !== 'string' || question.trim().length === 0) return undefined;
+  if (!Array.isArray(buttons)) return undefined;
+
+  const names = buttons.filter(
+    (button): button is string => typeof button === 'string' && button.trim().length > 0,
+  );
+  if (names.length === 0) return undefined;
+
+  return { question, buttons: names };
+}
+
 /** Una ventana de nivel superior, tal como la ve el sistema. */
 export interface WindowSnapshot {
   /** Lo que se lee en la barra de título. Es lo único que el usuario puede nombrar. */

@@ -332,6 +332,29 @@ describe('Orders.run al cerrar', () => {
     expect(report.confirm?.action).toEqual({ kind: 'closeElement', window: 0 });
   });
 
+  it('cuenta qué pregunta el aviso cuando se pudo leer', async () => {
+    // Paint titula su aviso «¿Quieres guardar tu trabajo?» y ofrece tres botones.
+    // Milo lo cuenta y no pulsa nada: la decisión es del usuario.
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithWindows(executed, [chromeWindow('Sin título - Paint')], {
+        ok: false,
+        failure: 'blocked',
+        dialog: {
+          question: '¿Quieres guardar tu trabajo?',
+          buttons: ['Guardar', 'No guardar', 'Cancelar'],
+        },
+      }),
+    );
+
+    const report = await TestBed.inject(Orders).run('cierra paint');
+
+    expect(report.message).toBe(
+      'No se cerró: está pidiendo confirmación. Pregunta «¿Quieres guardar tu trabajo?» y tiene Guardar, No guardar y Cancelar.',
+    );
+    expect(executed).toHaveLength(1);
+  });
+
   it('dice que no lo tiene abierto y no lo cuenta como fallo de oído', async () => {
     const executed: MiloAction[] = [];
     testbed(bridgeWithWindows(executed, []));

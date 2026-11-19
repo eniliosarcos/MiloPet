@@ -7,7 +7,7 @@
  */
 
 import type { MiloAction } from './actions';
-import type { WindowSnapshot } from './accessibility';
+import type { DialogSnapshot, WindowSnapshot } from './accessibility';
 import type { DiagnosticRecord } from './diagnostics';
 import type { InstalledApp } from './installed';
 import type {
@@ -267,6 +267,8 @@ export type ActionResult =
       readonly screens?: number;
       /** En un cierre en serie, cuántos se cerraron antes de atascarse. */
       readonly closed?: number;
+      /** Lo que pregunta el aviso que impidió cerrar, si se pudo leer. */
+      readonly dialog?: DialogSnapshot;
     };
 
 /**
