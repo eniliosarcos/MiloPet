@@ -14,7 +14,7 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** había tres sitios decididos por separado y ninguno para lo nuevo: `micPrompt` acabó en AppData sin que nadie lo discutiera. Respaldar Milo tenía que ser copiar una carpeta.
 **Tocó:** `shared/storage.ts`, `electron/{data-root,config,secrets,lexicon-store,main}.ts`, `features/settings/{settings.html,settings.spec.ts}`.
 **Aprendido:** el puntero no puede vivir dentro de la carpeta que apunta, y la mudanza tiene que copiar antes de apuntar: apuntar primero deja a Milo sin atajo y sin clave.
-**Commits:** pendiente de commit
+**Commits:** `23b6719`
 
 ### 2026-11-18 — El micrófono sin ajustar se explica la primera vez · feature
 
