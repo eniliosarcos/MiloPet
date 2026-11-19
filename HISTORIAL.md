@@ -14,7 +14,7 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** el instrumento funciona y bloqueaba el resto; dejarlo abierto por dos deudas que no lo bloquean escondía el avance.
 **Tocó:** `docs/BACKLOG-FASE-5.md`.
 **Aprendido:** una deuda anotada con su motivo no frena un corte; una deuda olvidada sí. El bug del cuantizador vivió en `capture.ts`, el archivo sin tests, así que esa deuda es la que más pesa.
-**Commits:** pendiente de commit
+**Commits:** `a45094f`
 
 ### 2026-11-19 — Cada frase viaja al mismo nivel · feat
 
