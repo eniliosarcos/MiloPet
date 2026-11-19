@@ -530,10 +530,9 @@ describe('Settings', () => {
     fixture.detectChanges();
     openTab(fixture, 'lugar');
 
-    // La ruta entera, no solo la carpeta: es lo que el usuario tiene que poder
-    // reconocer si la cambió, y lo que abre si quiere mirar el archivo.
+    // La carpeta, no el archivo: la tarjeta habla de dónde vive todo.
     expect(fixture.nativeElement.querySelector('.settings__path').textContent).toContain(
-      'Documents\\Milo\\lexicon.json',
+      'Documents\\Milo',
     );
   });
 
@@ -584,7 +583,7 @@ describe('Settings', () => {
 
     const note = fixture.nativeElement.querySelector('.settings__location .settings__note');
     expect(note.getAttribute('data-tone')).toBe('ok');
-    expect(note.textContent).toContain('se movió');
+    expect(note.textContent).toContain('Se movió todo');
   });
 
   it('no mueve el léxico si en esa carpeta ya hay uno', async () => {
@@ -615,7 +614,7 @@ describe('Settings', () => {
 
     // Y la ruta que se enseña sigue siendo la de siempre: no se movió nada.
     expect(fixture.nativeElement.querySelector('.settings__path').textContent).toContain(
-      'C:\\Documents\\Milo\\lexicon.json',
+      'C:\\Documents\\Milo',
     );
   });
 

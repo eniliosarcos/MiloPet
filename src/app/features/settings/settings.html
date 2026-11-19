@@ -176,9 +176,14 @@
 
       <div class="settings__location">
         <div class="settings__location-line">
-          <span class="settings__label">Se guarda en</span>
-          <code class="settings__path">{{ location()?.file ?? '…' }}</code>
+          <span class="settings__label">La carpeta de Milo</span>
+          <code class="settings__path">{{ folder() || '…' }}</code>
         </div>
+
+        <p class="settings__hint">
+          Dentro: <code>config.json</code>, <code>lexicon.json</code>, <code>log-errors.log</code> y
+          <code>secrets\</code>.
+        </p>
 
         <button
           class="settings__quiet"

@@ -18,6 +18,7 @@ import {
 } from '../../../shared/audio';
 import type { Destination } from '../../../shared/destinations';
 import { SEED_DESTINATIONS } from '../../../shared/destinations';
+import { dirName } from '../../../shared/storage';
 import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
 import { normalizeAlias, normalizePhrase } from '../../../shared/grammar';
 import type {
@@ -118,6 +119,13 @@ export class Settings {
 
   /** Dónde se guarda hoy, y si esa carpeta responde. */
   protected readonly location = signal<LexiconLocation | null>(null);
+  /**
+   * La carpeta de Milo, sin el archivo.
+   *
+   * La tarjeta habla de una sola carpeta, así que enseña la carpeta: el nombre del
+   * léxico era lo que importaba cuando lo único que se movía era el léxico.
+   */
+  protected readonly folder = computed(() => dirName(this.location()?.file ?? ''));
   protected readonly locationNote = signal<Note | null>(null);
 
   /**
@@ -336,7 +344,7 @@ export class Settings {
     this.location.set(result.location);
     this.locationNote.set({
       tone: 'ok',
-      text: 'El léxico se movió. Milo sigue con los mismos nombres.',
+      text: 'Se movió todo: los ajustes, la clave, el léxico y el registro.',
     });
   }
 
