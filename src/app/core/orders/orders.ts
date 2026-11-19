@@ -262,6 +262,7 @@ export class Orders {
       message: report.message,
       peak: audio?.peak,
       gain: audio?.gain,
+      normalization: audio?.normalization,
       floor: audio?.floor,
       threshold: audio?.threshold,
       loudest: audio?.loudest,
