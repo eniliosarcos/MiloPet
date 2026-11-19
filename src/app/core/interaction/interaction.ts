@@ -555,6 +555,7 @@ export class Interaction {
       }
 
       if (answer?.kind === 'no' || answer?.kind === 'cancel') {
+        this.diagnoseDismissed(result.text.trim());
         this.endQuestion();
         this.settle(answer.kind === 'no' ? 'Vale, lo dejo.' : 'Cancelado.');
         return;
@@ -692,6 +693,7 @@ export class Interaction {
       }
 
       if (answer?.kind === 'no' || answer?.kind === 'cancel') {
+        this.diagnoseDismissed(result.text.trim());
         this.endQuestion();
         this.settle(answer.kind === 'no' ? 'Vale, lo dejo.' : 'Cancelado.');
         return;
@@ -954,6 +956,27 @@ export class Interaction {
         failure,
         peak,
         gain,
+      })
+      .catch(() => undefined);
+  }
+
+  /**
+   * Deja constancia de una respuesta que se entendió y dejó la pregunta sin
+   * ejecutar: «no» o «cancela».
+   *
+   * Sin esta línea, el único camino de los tres que funciona deja el archivo
+   * mudo: buscado el 2026-11-19 en un registro de 76 respuestas, ni un solo «no»
+   * aparecía, y era imposible distinguir «lo dije y Milo obedeció» de «nunca se
+   * oyó». `dismissed` no es un fallo, así que en la app instalada no engorda el
+   * archivo; en desarrollo se guarda todo.
+   */
+  private diagnoseDismissed(heard: string): void {
+    void this.milo
+      .diagnose({
+        at: new Date().toISOString(),
+        event: 'answer',
+        outcome: 'dismissed',
+        heard,
       })
       .catch(() => undefined);
   }

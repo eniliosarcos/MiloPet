@@ -15,9 +15,12 @@ import type { MiloAction } from './actions';
 /** De qué tipo es la línea: una orden, una respuesta, un fallo de voz o el reintento. */
 export type DiagnosticEvent = 'order' | 'answer' | 'speech' | 'retry';
 
-/** En qué quedó. `unrecognized` es «hubo voz y no era una respuesta». */
+/**
+ * En qué quedó. `unrecognized` es «hubo voz y no era una respuesta»;
+ * `dismissed` es «se entendió y se dejó sin ejecutar» (un «no» o un «cancela»).
+ */
 export type DiagnosticOutcome =
-  'done' | 'asking' | 'failed' | 'answered' | 'spoken' | 'unrecognized' | 'error';
+  'done' | 'asking' | 'failed' | 'answered' | 'spoken' | 'unrecognized' | 'dismissed' | 'error';
 
 export interface DiagnosticRecord {
   /** Cuándo, en ISO, para ordenar el archivo tal como pasó. */

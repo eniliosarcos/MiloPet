@@ -801,6 +801,28 @@ describe('App', () => {
     expect(findBubble(fixture)?.textContent).toContain('Vale, lo dejo.');
   });
 
+  it('un no deja constancia en el registro', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('no');
+    await flush();
+    fixture.detectChanges();
+
+    // Sin esta línea, un «no» que funcionó es indistinguible de un «no» que
+    // nunca se dijo: el registro solo hablaba de lo que fallaba. Se midió el
+    // 2026-11-19 buscando el «no» en el archivo y no había ni uno.
+    expect(fake.diagnosed.at(-1)).toMatchObject({
+      event: 'answer',
+      outcome: 'dismissed',
+      heard: 'no',
+    });
+  });
+
   it('«cancela» suelta la pregunta sin ejecutar nada', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -1510,6 +1532,26 @@ describe('App', () => {
     // Ofrecer no es hacer: ni se abrió ni se guardó nada.
     expect(fake.executed).toHaveLength(0);
     expect(fake.learned).toHaveLength(0);
+  });
+
+  it('un no ante la lista también queda en el registro', async () => {
+    fake.setInstalledApps(warcrafts);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await flush();
+
+    await openList(fixture);
+    await answerList(fixture, 'no');
+
+    // Las dos ramas que cierran una pregunta —el sí o no y la lista— tienen que
+    // contar lo mismo: si solo lo hiciera una, el registro seguiría mintiendo
+    // según por dónde llegó la pregunta.
+    expect(fake.diagnosed.at(-1)).toMatchObject({
+      event: 'answer',
+      outcome: 'dismissed',
+      heard: 'no',
+    });
+    expect(fake.executed).toHaveLength(0);
   });
 
   it('con una sola página, «otros» no gasta el intento ni promete más', async () => {
