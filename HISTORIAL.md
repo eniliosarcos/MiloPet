@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — El 5.2 se cierra con el log delante · docs
+
+**Qué:** el «no» queda medido en la ventana real: cinco eventos `answer` con `outcome: "dismissed"` y `heard: "No."`, y detrás de ninguno se abrió battle.net. El backlog cierra el 5.2 con esos números y deja escrito por qué no lleva test.
+**Por qué:** el corte exigía cerrarse con evidencia y no con impresión, y la única prueba que faltaba era la que el registro no sabía escribir hasta ayer.
+**Tocó:** `docs/BACKLOG-FASE-5.md`.
+**Aprendido:** de 9 respuestas, 4 volvieron `silent` y ninguna costó intento: el fallo del umbral sigue vivo, pero ya no castiga. Y un margen de 0,024–0,037 contra el umbral de 0,012 avisa de que la sala de hoy no es la de ayer.
+**Commits:** `2797870` (el arreglo que lo hizo medible)
+
 ### 2026-11-19 — El «no» deja constancia en el registro · fix
 
 **Qué:** `DiagnosticOutcome` gana `dismissed` y las dos ramas que cierran una pregunta con «no» o «cancela» escriben su línea `answer` con lo transcrito; en la app instalada no se guarda, porque no es un fallo.

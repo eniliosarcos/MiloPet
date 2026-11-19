@@ -1,7 +1,7 @@
 # Backlog de la fase 5 — el instrumento primero
 
-Estado: **cortada el 2026-11-16**. Tres cortes, en este orden. El 5.1 está
-planificado; el 5.3 espera decisiones que son del usuario.
+Estado: **cortada el 2026-11-16**. Tres cortes, en este orden. El 5.1 y el 5.2
+están cerrados; el 5.3 espera decisiones que son del usuario.
 
 ## Por qué este orden
 
@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                                              |
-| ----- | -------------------------------------------------------- | --------------------------------------------------- |
-| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo         |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | **abierto el 2026-11-19**; es una sesión de ventana |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                                   |
+| Corte | Qué                                                      | Estado                                        |
+| ----- | -------------------------------------------------------- | --------------------------------------------- |
+| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo   |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                             |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -56,7 +56,8 @@ la mitad de las escuchas no abrían. Ver `docs/ARQUITECTURA.md`.
   salió). Margen sano: `loudest / threshold` ≥ 2,5.
 - La calibración del equipo está en ×16 con `floor` 0,00035. El 5.1 está cerrado; las
   dos deudas de arriba siguen abiertas.
-- El 5.2 está abierto y es una sesión de ventana, no código: ver su sección.
+- El 5.2 se cerró el mismo 2026-11-19 con el registro delante; lo que queda de la
+  fase es el 5.3, que espera decisiones.
 
 Dentro del 5.3, **cerrar programas entra antes que Spotify**: el catálogo cerrado de
 `src/shared/actions.ts` y su puerta de validación ya existen, y no necesita OAuth.
@@ -286,10 +287,11 @@ y 3 de la lista de riesgo. Exige verificador independiente y prueba en la ventan
 
 ## Corte 5.2 — El reintento «¿Sí o no?» con voz real
 
-**Abierto el 2026-11-19.** Es lo único del vocabulario de respuestas (sí / no /
-cancela) que sigue probado solo con micrófono falso. Con la calibración hecha, es una
-sesión de ventana: se dicta algo que no resuelva, se deja vencer el tiempo y se
-contesta. Se cierra con el log, no con la impresión.
+**Abierto el 2026-11-19 y cerrado el mismo día**, con el registro en la mano. Es lo
+único del vocabulario de respuestas (sí / no / cancela) que estaba probado solo con
+micrófono falso. Con la calibración hecha, fue una sesión de ventana: se dicta algo
+que no resuelva, se deja vencer el tiempo y se contesta. Se cierra con el log, no con
+la impresión.
 
 ### Qué se prueba, en tres casos
 
@@ -339,10 +341,17 @@ Corregido en `2797870`: `dismissed` es un `outcome` nuevo en
 no debe engordar el archivo— y en desarrollo sí, que es donde se lee. Dos tests en
 `app.spec.ts`: el «no» de la pregunta y el de la lista.
 
-**Lo que queda del 5.2:** treinta segundos de ventana. Dictar algo que no resuelva,
-contestar «no» y ver la línea `{"event":"answer","outcome":"dismissed","heard":"no"}`
-en `log-errors.log`. Hasta que exista en un archivo real, el «no» sigue sin
-evidencia, no porque falle, sino porque hasta hoy era indecible.
+**Medido el 2026-11-19 a las 17:20–17:21, con la corrección puesta:** cinco `no`
+seguidos quedaron como `{"event":"answer","outcome":"dismissed","heard":"No."}` y
+detrás de ninguno hay un `openApp` de battle.net. El caso se prueba por lo que **no**
+pasó, que es exactamente lo que el registro no sabía decir.
+
+De **9 respuestas**, 5 se oyeron y 4 volvieron `silent` (17:20:49, 17:21:08, :10 y
+:13): la misma proporción que el fallo conocido del umbral, y sin coste de intento.
+Los `loudest` de las órdenes de esa sesión fueron 0,024–0,037 contra un `threshold`
+de 0,012, margen 2–3× — más justo que los 2,8–6,8× del día anterior, porque la sala
+estaba más ruidosa. Si alguna vez vuelve a fallar el «sí», ese es el primer número
+que hay que mirar.
 
 ### Un fallo abierto, sin esconder
 
@@ -358,10 +367,16 @@ el arreglo es derivar ese umbral del suelo calibrado escalado por la ganancia, y
 entonces sí con la ventana delante y su medida.
 
 **El mensaje de «no conozco» con un candidato del léxico.** Corregido
-(«Conozco battle.net. ¿Lo abro?»), pero sin test: en jsdom la gramática sugiere en
-cuanto el léxico tiene un nombre parecido, y la rama rota exige un léxico
-desincronizado. Queda como deuda: o se simula ese estado, o se elimina la rama si
-resulta que solo se alcanza con la copia vieja en memoria.
+(«Conozco battle.net. ¿Lo abro?») y **confirmado en la ventana real el 2026-11-19**:
+`Abre Battle.` produjo `target: "battle", candidates: ["battle.net"]`, sin
+`suggestion` y con el mensaje correcto.
+
+Intentado el test el mismo día y **descartado a propósito**: en jsdom, con la misma
+entrada, la gramática sí sugiere y se toma la rama de «¿Era battle.net?», que nunca
+estuvo rota. Un test así pasaría antes y después del arreglo, o sea no protege nada.
+La rama corregida exige un estado (candidato sin pista) que el graderío de jsdom no
+alcanza a montar. Queda cubierta por la ventana real hasta que haya una forma
+honesta de reproducirla; no se añade un test de adorno.
 
 ### Qué mira el registro
 
