@@ -54,6 +54,31 @@ sesión la voz varió 30 veces y el ruido 3, así que el número fijo no puede s
 Como la frase se captura entera, lo que falta es normalizar cada clip a un nivel
 objetivo antes de mandarlo. Ver `docs/BACKLOG-FASE-5.md`.
 
+### El aviso del micrófono sin ajustar (2026-11-18)
+
+`micPrompt` en `config.json` guarda a qué micrófono se le avisó y cuándo. El aviso
+sale **en el dictado, no al arrancar**, y solo cuando las dos cosas son verdad: el
+recorte guardado no se aplicó y Milo no entendió la frase.
+
+Al arrancar no se podía: la identidad del micrófono solo existe al abrir un stream
+(`getSettings()` y `label` del track) y Chromium no nombra el dispositivo antes del
+permiso. Como mucho se sabría «nunca se calibró»; el caso que importa —cambió el
+micrófono— quedaría invisible hasta el primer dictado.
+
+Tampoco compite con el resultado: la burbuja dura cuatro segundos y el flujo la
+sobrescribe con lo que de verdad pasó. Por eso el aviso sustituye al «no te oí» en
+vez de añadirse a él: es el momento en que el dato explica algo.
+
+La marca vive fuera de `micCalibration` porque «nunca se calibró» no tiene
+calibración donde colgarla, y porque una etiqueta por aviso distingue un micro de
+otro (`shouldWarnMic`). Al revés que la puerta del recorte, aquí la etiqueta vacía es
+un micrófono propio: no hay ningún número que proteger y repetir el aviso en cada
+dictado sería peor que no darlo.
+
+No lleva botón: nombra el camino, igual que el aviso de la clave
+(`src/app/core/stt/failure.ts`). La burbuja solo sabe cerrar y deshacer, y añadir una
+acción para esto costaba más que la frase que ya lo explica.
+
 La fase 3 **no lleva LLM**, y eso es una decisión, no un aplazamiento. El
 producto no es un compañero que conversa: es un ejecutor de órdenes al que se le
 habla en imperativo. La gramática verbo + objeto es determinista, no necesita

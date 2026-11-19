@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, type OpenDialogOptions } fro
 import * as path from 'node:path';
 
 import { parseAction } from '../src/shared/actions';
-import { sanitizeMicCalibration } from '../src/shared/audio';
+import { sanitizeMicCalibration, sanitizeMicPrompt } from '../src/shared/audio';
 import type { DiagnosticRecord } from '../src/shared/diagnostics';
 import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import { checkEntry } from '../src/shared/lexicon';
@@ -111,6 +111,15 @@ function registerIpc(): void {
     const saved = writeConfig({ micCalibration: calibration });
     broadcastMicCalibration(saved.micCalibration);
     return saved;
+  });
+
+  // La marca del aviso también se valida aquí, por la misma razón: es texto que va
+  // al `config.json`. No se difunde: la escribe y la lee la ventana que dicta.
+  ipcMain.handle(CHANNELS.setMicPrompt, (_event, incoming: unknown) => {
+    const prompt = sanitizeMicPrompt(incoming);
+    if (!prompt) return readConfig();
+
+    return writeConfig({ micPrompt: prompt });
   });
 
   ipcMain.handle(CHANNELS.setHotkey, (_event, accelerator: string) => {

@@ -8,6 +8,7 @@ import {
   softLimit,
   trimEdges,
 } from '../../../shared/audio';
+import type { MicIdentity } from '../../../shared/audio';
 import type { MicCalibration } from '../../../shared/ipc';
 import { Vad, closeForFloor, floorLevel, thresholdForFloor } from './vad';
 import type { VadCloseReason } from './vad';
@@ -168,6 +169,15 @@ export interface ListenOptions {
    * abre; esto lo cuenta.
    */
   readonly onSpeech?: () => void;
+  /**
+   * Avisa de que el recorte guardado **no** se aplicó en esta escucha.
+   *
+   * Pasa en dos casos: nunca se calibró, o el micrófono activo no es el que se
+   * midió. La captura es el único sitio que lo sabe —la identidad sale del stream
+   * recién abierto— y por eso lo cuenta: sin esto, el usuario solo nota que Milo
+   * entiende peor y no hay mensaje que lo explique.
+   */
+  readonly onGainMiss?: (identity: MicIdentity) => void;
 }
 
 /**
@@ -239,10 +249,14 @@ export class MicrophoneCapture implements VoiceCapture {
     // señal cruda, así que el umbral del VAD —y el «silencio» que ya funciona—
     // no se mueven aunque la persona suba el micrófono (D50).
     const activeDevice = stream.getAudioTracks()[0];
-    const identity = {
+    const identity: MicIdentity = {
       deviceId: activeDevice?.getSettings().deviceId,
       deviceLabel: activeDevice?.label,
     };
+    const applied =
+      options.calibration !== undefined && sameMicrophone(options.calibration, identity);
+    if (!applied) options.onGainMiss?.(identity);
+
     const gain = effectiveGain(options.calibration, identity);
     // El suelo de la prueba solo vale para el mismo micrófono, por la misma razón
     // que el recorte: se midió con ESE ruido de fondo.

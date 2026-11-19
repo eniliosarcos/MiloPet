@@ -31,6 +31,8 @@ export const CHANNELS = {
   setMicCalibration: 'milo:set-mic-calibration',
   /** main -> renderer: la calibración cambió; se manda a todas las ventanas. */
   micCalibrationChanged: 'milo:mic-calibration-changed',
+  /** renderer -> main: apunta que ya se avisó de este micrófono sin ajustar. */
+  setMicPrompt: 'milo:set-mic-prompt',
   /** renderer -> main: guarda un atajo nuevo y lo vuelve a registrar. */
   setHotkey: 'milo:set-hotkey',
   /** renderer -> main: cómo quedó el atajo que se registró al arrancar. */
@@ -107,6 +109,28 @@ export interface MiloConfig {
    * porque lleva dentro el micro que lo midió; ver `MicCalibration`.
    */
   micCalibration?: MicCalibration;
+  /**
+   * Último aviso de «este micro no está ajustado»: a qué micro y cuándo.
+   *
+   * Vive fuera de `micCalibration` a propósito: el caso que más importa —nunca se
+   * calibró— no tiene calibración donde colgarlo, y un solo ISO dentro de ella no
+   * podría distinguir un micro de otro.
+   */
+  micPrompt?: MicPrompt;
+}
+
+/**
+ * A quién se le avisó de que su micrófono no está ajustado, y cuándo.
+ *
+ * La etiqueta vacía es un valor legítimo: Chromium no nombra el dispositivo hasta
+ * que hay permiso, y entonces el aviso se guarda para «el micro sin nombre», que es
+ * un micro más y no «cualquiera».
+ */
+export interface MicPrompt {
+  /** Etiqueta del dispositivo al que se le avisó; vacía si no tenía nombre. */
+  deviceLabel: string;
+  /** ISO de cuándo se avisó, para que el aviso no se repita en cada dictado. */
+  promptedAt: string;
 }
 
 /**
@@ -311,6 +335,14 @@ export interface MiloBridge {
    * y la de ajustes son procesos de render distintos.
    */
   setMicCalibration(calibration: MicCalibration): Promise<MiloConfig>;
+
+  /**
+   * Apunta que ya se avisó de que este micrófono no está ajustado.
+   *
+   * No hay evento de vuelta: el aviso lo escribe y lo lee la misma ventana, la que
+   * dicta. La de ajustes no tiene nada que hacer con esta marca.
+   */
+  setMicPrompt(prompt: MicPrompt): Promise<MiloConfig>;
 
   /**
    * Avisa cuando la calibración cambia, venga de la ventana que venga.

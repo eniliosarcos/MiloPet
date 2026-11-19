@@ -6,7 +6,7 @@
  * Es la única parte del envío al proveedor que se puede verificar sin red.
  */
 
-import type { MicCalibration } from './ipc';
+import type { MicCalibration, MicPrompt } from './ipc';
 
 /** Cabecera canónica de 44 bytes para PCM 16 bits mono. */
 const HEADER_BYTES = 44;
@@ -272,6 +272,41 @@ export function sanitizeMicCalibration(value: unknown): MicCalibration | undefin
     floor: level(raw['floor']),
     voice: level(raw['voice']),
   };
+}
+
+/**
+ * Convierte lo que llegue del renderer en el aviso de micrófono sin ajustar.
+ *
+ * Acepta la etiqueta vacía: antes del permiso Chromium no nombra el dispositivo, y
+ * «el micro sin nombre» es un micro concreto cuyo aviso hay que recordar. Lo que no
+ * se acepta es una fecha que no fecha: sin `promptedAt` el aviso no se podría
+ * callar nunca.
+ */
+export function sanitizeMicPrompt(value: unknown): MicPrompt | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+
+  const raw = value as Record<string, unknown>;
+  if (typeof raw['deviceLabel'] !== 'string') return undefined;
+
+  const promptedAt = typeof raw['promptedAt'] === 'string' ? raw['promptedAt'].trim() : '';
+  if (promptedAt.length === 0 || Number.isNaN(Date.parse(promptedAt))) return undefined;
+
+  return { deviceLabel: raw['deviceLabel'].trim(), promptedAt };
+}
+
+/**
+ * ¿Hay que avisar de que este micrófono no tiene ajuste aplicado?
+ *
+ * Una vez por micrófono: si ya se avisó en este, se calla. Ojo, la etiqueta vacía
+ * cuenta como micrófono propio —al revés que la puerta del recorte (`sameMicrophone`
+ * da por bueno cualquier micro cuando no hay nada que comparar)— porque aquí no hay
+ * ningún número que proteger y repetir el aviso en cada dictado sería peor que no
+ * darlo.
+ */
+export function shouldWarnMic(prompt: MicPrompt | undefined, deviceLabel?: string): boolean {
+  if (!prompt) return true;
+
+  return prompt.deviceLabel !== (deviceLabel?.trim() ?? '');
 }
 
 /**

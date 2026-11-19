@@ -5,6 +5,7 @@ import type { MiloAction } from '../shared/actions';
 import type { DiagnosticRecord } from '../shared/diagnostics';
 import type {
   HotkeyRegistration,
+  MicPrompt,
   MiloBridge,
   SpeechClip,
   SttFailure,
@@ -71,6 +72,8 @@ function createFakeBridge() {
   let lexiconSeed: LexiconEntry[] = [];
   /** Lo que el renderer mandó al archivo de diagnóstico, en orden. */
   const diagnosed: DiagnosticRecord[] = [];
+  /** Los avisos de micrófono sin ajustar que se guardaron, en orden. */
+  const prompts: MicPrompt[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -90,6 +93,10 @@ function createFakeBridge() {
     },
     async setMicCalibration(calibration) {
       return { hotkey: 'CommandOrControl+Shift+Space', micCalibration: calibration };
+    },
+    async setMicPrompt(prompt) {
+      prompts.push(prompt);
+      return { hotkey: 'CommandOrControl+Shift+Space', micPrompt: prompt };
     },
     onMicCalibrationChanged() {
       return () => undefined;
@@ -210,6 +217,9 @@ function createFakeBridge() {
     learned,
     get lexicon() {
       return lexicon;
+    },
+    get prompts() {
+      return prompts;
     },
     get settingsOpened() {
       return settingsOpened;
@@ -585,6 +595,45 @@ describe('App', () => {
     fake.pressHotkey();
     fixture.detectChanges();
     expect(stateOf(fixture)).toBe('listening');
+  });
+
+  it('explica el micrófono sin calibrar cuando no te oyó, y solo una vez por micro', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const razer = { deviceLabel: 'Microphone (Razer Barracuda X)' };
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    // La captura avisa de que el recorte no se aplicó: este micro no es el calibrado.
+    voice.lastOptions?.onGainMiss?.(razer);
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    // Hubo voz pero el proveedor no devolvió texto: «no te oí bien».
+    fake.respond('');
+
+    await flush();
+    fixture.detectChanges();
+
+    // El aviso explica el fallo en vez de dejarlo en un «prueba otra vez».
+    expect(findBubble(fixture)?.textContent).toContain('no está calibrado');
+    expect(fake.prompts).toHaveLength(1);
+
+    // Mismo micrófono y mismo fallo: ya se avisó, así que no se repite.
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.lastOptions?.onGainMiss?.(razer);
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('');
+    await flush();
+    fixture.detectChanges();
+
+    expect(findBubble(fixture)?.textContent).toContain('No te oí bien');
+    expect(findBubble(fixture)?.textContent).not.toContain('no está calibrado');
+    expect(fake.prompts).toHaveLength(1);
   });
 
   it('pregunta en vez de enfadarse cuando solo tiene una pista', async () => {

@@ -1,7 +1,14 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
-import type { HotkeyRegistration, MascotState, MicCalibration } from '../../../shared/ipc';
+import type {
+  HotkeyRegistration,
+  MascotState,
+  MicCalibration,
+  MicPrompt,
+} from '../../../shared/ipc';
 import { parseAnswer } from '../../../shared/grammar';
+import { shouldWarnMic } from '../../../shared/audio';
+import type { MicIdentity } from '../../../shared/audio';
 import { VOICE, type CaptureResult, type ListenOptions } from '../audio/capture';
 import { MIN_THRESHOLD } from '../audio/vad';
 import { MILO } from '../milo/milo-bridge';
@@ -176,6 +183,21 @@ export class Interaction {
    * configuración en cada dictado añadiría un viaje por IPC a algo que ya se sabe.
    */
   private calibration: MicCalibration | undefined;
+  /**
+   * El último aviso de «este micro no está ajustado», tal como está guardado.
+   *
+   * Se lee al arrancar y se escribe al avisar. No se refresca con ningún evento: la
+   * única ventana que avisa es esta, y la de ajustes no lo toca.
+   */
+  private micPrompt: MicPrompt | undefined;
+  /**
+   * El micrófono de la escucha en curso, cuando su recorte **no** se aplicó.
+   *
+   * Se guarda aquí porque la captura lo sabe al abrir el stream y el mensaje hay que
+   * darlo después, cuando queda claro que Milo no te oyó: es entonces cuando el dato
+   * explica algo. Se limpia al empezar cada interacción.
+   */
+  private micMiss: MicIdentity | undefined;
 
   readonly state = signal<MascotState>('idle');
   readonly message = signal('');
@@ -208,6 +230,7 @@ export class Interaction {
     // sin reiniciar, y de que no haya un viaje al main por cada pulsación.
     void this.milo.getConfig().then((config) => {
       this.calibration = config.micCalibration;
+      this.micPrompt = config.micPrompt;
     });
     this.destroyRef.onDestroy(
       this.milo.onMicCalibrationChanged((calibration) => {
@@ -235,7 +258,35 @@ export class Interaction {
       onSpeech: () => {
         if (this.alive) this.message.set('Te escucho…');
       },
+      // La captura ya sabe si el recorte se aplicó; aquí solo se apunta para poder
+      // explicar el «no te oí» que viene después.
+      onGainMiss: (identity) => {
+        this.micMiss = identity;
+      },
     });
+  }
+
+  /**
+   * El mensaje de «no te oí», con el micrófono sin ajustar como explicación cuando
+   * la hay.
+   *
+   * Este es el momento en que el dato sirve: el recorte no se aplicó **y** Milo no
+   * entendió. Se dice una vez por micrófono —la marca va al `config.json`— porque
+   * repetirlo en cada dictado convertiría un aviso en un estribillo. La calibración
+   * sigue siempre a mano en Ajustes → Micrófono.
+   */
+  private notHeardText(fallback: string): string {
+    const identity = this.micMiss;
+    if (!identity) return fallback;
+    if (!shouldWarnMic(this.micPrompt, identity.deviceLabel)) return fallback;
+
+    this.micPrompt = {
+      deviceLabel: identity.deviceLabel?.trim() ?? '',
+      promptedAt: new Date().toISOString(),
+    };
+    void this.milo.setMicPrompt(this.micPrompt);
+
+    return 'No te oí bien. Este micrófono no está calibrado: Ajustes → Micrófono.';
   }
 
   /**
@@ -260,6 +311,8 @@ export class Interaction {
     this.learning.set(null);
     // Y la lista anterior tampoco sigue en pie: su numeración era de otra pregunta.
     this.clearOptions();
+    // El micrófono de la escucha anterior no dice nada de esta.
+    this.micMiss = undefined;
 
     // Una interacción nueva manda: se lleva por delante el mensaje anterior
     // aunque estuviera a medio desvanecer. Y también el `idle` que un error
@@ -314,7 +367,14 @@ export class Interaction {
     if (!result.ok) {
       this.busy = false;
       this.diagnoseSpeech(result.failure, bubbleMessage(result.failure));
-      this.fail(bubbleMessage(result.failure));
+      // `audio` es «no entendí el sonido», y ahí el micrófono sin ajustar es la
+      // explicación. Los demás fallos son del proveedor y dicen otra cosa: meter el
+      // aviso ahí taparía el problema real.
+      this.fail(
+        result.failure === 'audio'
+          ? this.notHeardText(bubbleMessage(result.failure))
+          : bubbleMessage(result.failure),
+      );
       return;
     }
 
@@ -328,7 +388,7 @@ export class Interaction {
       // 2026-11-16, dos intentos con el micrófono muteado no dejaron ni una línea.
       this.diagnoseSpeech('empty', 'No te oí bien. Inténtalo otra vez.', capture);
       this.busy = false;
-      this.fail('No te oí bien. Inténtalo otra vez.');
+      this.fail(this.notHeardText('No te oí bien. Inténtalo otra vez.'));
       return;
     }
 

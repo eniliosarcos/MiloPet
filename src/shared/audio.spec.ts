@@ -14,6 +14,8 @@ import {
   pcmToWav,
   percentile,
   sanitizeMicCalibration,
+  sanitizeMicPrompt,
+  shouldWarnMic,
   softLimit,
   STT_SAMPLE_RATE,
   trimEdges,
@@ -280,6 +282,62 @@ describe('sanitizeMicCalibration', () => {
   it('no inventa una calibración de la nada', () => {
     expect(sanitizeMicCalibration(null)).toBeUndefined();
     expect(sanitizeMicCalibration('4')).toBeUndefined();
+  });
+});
+
+describe('sanitizeMicPrompt', () => {
+  it('se queda con el micro y la fecha del aviso', () => {
+    const prompt = sanitizeMicPrompt({
+      deviceLabel: '  Microphone (Razer Barracuda X) ',
+      promptedAt: '2026-11-18T10:00:00.000Z',
+    });
+
+    expect(prompt).toEqual({
+      deviceLabel: 'Microphone (Razer Barracuda X)',
+      promptedAt: '2026-11-18T10:00:00.000Z',
+    });
+  });
+
+  it('acepta el micro sin nombre, que es el de antes del permiso', () => {
+    // Chromium no nombra el dispositivo hasta que hay permiso: la etiqueta vacía es
+    // «el micro sin nombre», no un dato ausente.
+    const prompt = sanitizeMicPrompt({ deviceLabel: '', promptedAt: '2026-11-18T10:00:00.000Z' });
+
+    expect(prompt).toEqual({ deviceLabel: '', promptedAt: '2026-11-18T10:00:00.000Z' });
+  });
+
+  it('no guarda un aviso sin fecha usable', () => {
+    // Sin fecha no habría forma de callarse nunca: el aviso se repetiría siempre.
+    expect(sanitizeMicPrompt({ deviceLabel: 'Razer' })).toBeUndefined();
+    expect(sanitizeMicPrompt({ deviceLabel: 'Razer', promptedAt: 'ayer' })).toBeUndefined();
+    expect(sanitizeMicPrompt({ promptedAt: '2026-11-18T10:00:00.000Z' })).toBeUndefined();
+    expect(sanitizeMicPrompt(null)).toBeUndefined();
+    expect(sanitizeMicPrompt('Razer')).toBeUndefined();
+  });
+});
+
+describe('shouldWarnMic', () => {
+  const warned = { deviceLabel: 'Razer', promptedAt: '2026-11-18T10:00:00.000Z' };
+
+  it('avisa cuando no se avisó nunca', () => {
+    expect(shouldWarnMic(undefined, 'Razer')).toBe(true);
+  });
+
+  it('no repite el aviso en el mismo micro', () => {
+    expect(shouldWarnMic(warned, 'Razer')).toBe(false);
+    expect(shouldWarnMic(warned, '  Razer  ')).toBe(false);
+  });
+
+  it('vuelve a avisar cuando el micro es otro', () => {
+    expect(shouldWarnMic(warned, 'Microphone (Realtek(R) Audio)')).toBe(true);
+  });
+
+  it('trata el micro sin nombre como un micro propio, no como cualquiera', () => {
+    // Aquí no hay ningún número que proteger, así que se elige lo contrario que la
+    // puerta del recorte: repetir el aviso en cada dictado sería peor que callarlo.
+    expect(shouldWarnMic({ deviceLabel: '', promptedAt: '2026-11-18T10:00:00.000Z' }, '')).toBe(
+      false,
+    );
   });
 });
 
