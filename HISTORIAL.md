@@ -14,7 +14,7 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** medido en la ventana real, cinco de nueve respuestas fueron `silent` y cada una se comía uno de los dos intentos: había que repetir el número por culpa del ruido, no de lo dicho.
 **Tocó:** `core/interaction/interaction.ts`, `app.spec.ts`.
 **Aprendido:** «no te oí» y «no te entendí» se parecen en la pantalla y son opuestos en la cuenta: el primero no es culpa de nadie y el segundo es una respuesta que no sirve.
-**Commits:** pendiente de commit
+**Commits:** `0da59d4`
 
 ### 2026-11-19 — «Te escucho…» ya no se come la pregunta · fix
 
