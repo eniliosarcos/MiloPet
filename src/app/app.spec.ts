@@ -962,6 +962,31 @@ describe('App', () => {
     await flush();
   });
 
+  it('no borra la pregunta con «Te escucho…» mientras se contesta', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    // Una pregunta de una sola pista: el texto que hay que leer para contestar.
+    await waitForQuestion(fixture);
+    const asking = findBubble(fixture)?.textContent;
+    expect(asking).toContain('¿Era google?');
+
+    // Al empezar a hablar llega el aviso de la captura, y no puede llevarse por
+    // delante la pregunta: medido el 2026-11-19, la lista se quedaba con «Te
+    // escucho…» encima y parecía que la pregunta había vuelto a salir.
+    voice.speaking?.();
+    fixture.detectChanges();
+
+    expect(findBubble(fixture)?.textContent).toContain('¿Era google?');
+    expect(findBubble(fixture)?.textContent).not.toContain('Te escucho');
+
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('no');
+    await flush();
+  });
+
   it('cuenta el fallo del micrófono y aparta el mensaje solo', async () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(App);

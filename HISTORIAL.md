@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — «Te escucho…» ya no se come la pregunta · fix
+
+**Qué:** el aviso de escucha no se pinta cuando hay una pregunta esperando respuesta; la burbuja sigue enseñando lo que hay que contestar.
+**Por qué:** en la ventana real la lista de dos candidatos aparecía encabezada por «Te escucho…», así que parecía que la pregunta había vuelto a salir y la persona la repetía.
+**Tocó:** `core/interaction/interaction.ts`, `app.spec.ts`.
+**Aprendido:** la señal de «te estoy oyendo» sirve para una orden, donde no hay nada más en pantalla, y estorba en una respuesta, donde el texto **es** la pregunta.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — «No conozco» de algo que iba a abrir · fix
 
 **Qué:** cuando un candidato del léxico aparece por prefijo y la gramática no dio pista, la pregunta dice «Conozco battle.net. ¿Lo abro?» en vez de «No conozco «battle». Añádelo en Ajustes».

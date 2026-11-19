@@ -241,8 +241,15 @@ export class Interaction {
       // La persona tiene que saber que la están oyendo. Medido el 2026-11-16: sin
       // esta señal, repitió la misma orden tres y cuatro veces dentro de una sola
       // escucha, y la transcripción llegó con las repeticiones pegadas.
+      //
+      // Pero **no durante una respuesta**: ahí la pantalla tiene que seguir
+      // mostrando la pregunta, porque es lo que hay que contestar. Medido el
+      // 2026-11-19: la burbuja enseñaba la lista y «Te escucho…» encima, así que
+      // parecía que la pregunta había vuelto a salir.
       onSpeech: () => {
-        if (this.alive) this.message.set('Te escucho…');
+        if (!this.alive || this.awaiting()) return;
+
+        this.message.set('Te escucho…');
       },
       // La captura ya sabe si el recorte se aplicó; aquí solo se apunta para poder
       // explicar el «no te oí» que viene después.
