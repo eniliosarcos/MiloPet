@@ -52,10 +52,11 @@ además no te oyó. Ver `docs/ARQUITECTURA.md`.
 
 - `npm run dev` levanta Milo; Ajustes → Micrófono → «Empezar la prueba», leer el
   párrafo y «Detener».
-- El registro de lo que oye está en `D:\miloMemoriaTest\log-errors.log`, junto al
-  léxico. Las dos claves para leer una escucha son `durationMs` y `closeReason`:
-  `silence` es que cerró al callar, `maxSpeech` que agotó el tope (el ruido la
-  sostuvo), `maxWait` que no llegó a oír nada.
+- El registro de lo que oye está en la carpeta de Milo (Ajustes → Dónde guarda
+  enseña la ruta; hoy `D:\MiloMemoria\log-errors.log`), junto al léxico. Las dos
+  claves para leer una escucha son `durationMs` y `closeReason`: `silence` es que
+  cerró al callar, `maxSpeech` que agotó el tope (el ruido la sostuvo), `maxWait`
+  que no llegó a oír nada.
 - El corte está commiteado en `aafdc32`; los cuatro puntos de arriba siguen abiertos.
 - El 5.2 («¿Sí o no?» con voz real) ya se puede hacer con el micrófono funcionando.
 
