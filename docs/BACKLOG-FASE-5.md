@@ -246,6 +246,12 @@ Evidencia, no planes. En la ventana real, con el micrófono de verdad:
   transcribieron: los fallos que quedan son de gramática (`unknown-target`,
   `unknown-verb`), no de oído. Con ×8 el margen era 1,9× de mediana y había que
   forzar la voz; con ×16 no.
+- **Medido el 2026-11-19 con la normalización**: seis dictados con niveles de entrada muy
+  distintos (`loudest` 0,036–0,073) salieron a un pico de **0,42–0,71**, o sea un nivel
+  de salida constante fuera cual fuera la entrada. El factor fue 3,1–4,0 (`normalization`),
+  tocando el tope en tres casos sin quedarse corto de nivel. Aviso: con la frase fuerte
+  el pico llega al codo del limitador, así que el margen que queda es el de `tanh`, no el
+  del WAV.
 - Lo que el techo no puede mover es el margen del VAD por sí solo: voz y suelo
   escalan con la ganancia, así que con una relación de 8,9 y un multiplicador de 1,8
   el máximo teórico es 4,9×. Aquí se ganó porque la puerta sigue pegada al mínimo de
