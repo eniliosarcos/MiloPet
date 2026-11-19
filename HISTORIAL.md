@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — La documentación se pone al día con lo de hoy · docs
+
+**Qué:** README, AGENTS, ARQUITECTURA y RECORRIDO dejan de describir el audio, el guardado y el estado del micrófono como estaban antes: ganancia en el grafo, normalización por frase, AGC apagado, todo en una carpeta y el 5.1 cerrado. El backlog avisa de que su plan del 5.1 es un plan, no el estado.
+**Por qué:** media docena de afirmaciones ya eran falsas, y una documentación que miente es peor que no tenerla.
+**Tocó:** `README.md`, `AGENTS.md`, `docs/{ARQUITECTURA,RECORRIDO-DEL-CODIGO,BACKLOG-FASE-5}.md`.
+**Aprendido:** un documento de plan sin fecha de caducidad se lee como estado. Y lo que quedó escrito ayer sobre el icono del micrófono, el suelo de ruido y el reparto del audio ya no valía esta mañana.
+**Commits:** `349199d`, `2de4590`
+
 ### 2026-11-19 — «Otro» también pide la siguiente tanda · fix
 
 **Qué:** `MORE_WORDS` acepta el singular «otro» y «otra», no solo «otros»/«otras».
