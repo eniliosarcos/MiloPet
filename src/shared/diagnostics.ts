@@ -101,6 +101,14 @@ export interface DiagnosticRecord {
    */
   readonly startLevels?: readonly number[];
   /**
+   * Lo que se subió o bajó la frase para llevarla al nivel objetivo.
+   *
+   * Explica por qué un dictado flojo transcribió igual que uno fuerte, y avisa cuando
+   * el factor tocó su tope: `4` o `0.5` significan que la frase venía demasiado baja
+   * o demasiado alta para rescatarla.
+   */
+  readonly normalization?: number;
+  /**
    * Cuánto duró la escucha y por qué cerró.
    *
    * Es lo que distingue «se quedó escuchando» de «cerró bien pero tarde»: sin

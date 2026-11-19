@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — Cada frase viaja al mismo nivel · feat
+
+**Qué:** la captura lleva cada frase al nivel objetivo antes de mandarla (`clipNormalization`: percentil 90 de los niveles de la escucha, banda ×0,5–×4), y el factor queda en el registro como `normalization`.
+**Por qué:** con la calibración sola la ganancia es una perilla por sesión, pero la voz cambia de una frase a otra —medido, 30 veces en la misma sesión—: un dictado dicho de lejos volvía vacío y el siguiente, de frente, funcionaba.
+**Tocó:** `shared/audio.ts`, `core/audio/capture.ts`, `core/interaction/interaction.ts`, `docs/{ARQUITECTURA,BACKLOG-FASE-5}.md`.
+**Aprendido:** se normaliza solo la escucha con voz: amplificar una escucha sin frase es amplificar el ruido. Y el factor se acota, porque por debajo de ×4 sobre una frase casi muda lo único que crece es el ruido de la habitación.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — El techo del recorte sube a ×16 · feat
 
 **Qué:** `MIC_GAIN_MAX` pasa de 8 a 16 y el slider de Ajustes cubre ese rango.

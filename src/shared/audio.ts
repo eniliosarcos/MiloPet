@@ -283,6 +283,35 @@ export function sanitizeMicCalibration(value: unknown): MicCalibration | undefin
 }
 
 /**
+ * Nivel al que se lleva cada frase antes de mandarla.
+ *
+ * Con la calibración sola, la ganancia es una perilla por sesión; la voz, en cambio,
+ * cambia de una frase a otra. Medido el 2026-11-17: dentro de la misma sesión la voz
+ * varió 30 veces. Normalizar cada frase deja el nivel del proveedor fuera de la
+ * ecuación.
+ */
+export const CLIP_TARGET_LEVEL = 0.1;
+
+/** Cuánto se permite mover una frase. Fuera de esto se estaría inventando señal. */
+const CLIP_MIN_FACTOR = 0.5;
+const CLIP_MAX_FACTOR = 4;
+
+/**
+ * Factor que hay que aplicar a una frase para que llegue al nivel objetivo.
+ *
+ * Se mide con el percentil 90 de los niveles, no con el máximo: un golpe de mesa
+ * dispara el máximo y bajaría el volumen de una frase perfectamente buena. Y se
+ * acota a la banda `[0.5, 4]`: más de ×4 sobre una frase casi muda solo amplifica el
+ * ruido de la habitación, y bajar de ×0.5 es igual que tirar el audio.
+ */
+export function clipNormalization(levels: readonly number[], target = CLIP_TARGET_LEVEL): number {
+  const voice = percentile(levels, 0.9);
+  if (!Number.isFinite(voice) || voice <= 0) return 1;
+
+  return Math.min(CLIP_MAX_FACTOR, Math.max(CLIP_MIN_FACTOR, target / voice));
+}
+
+/**
  * Clasifica un nivel para pintar la barra. Un valor imposible cuenta como bajo:
  * es el fallo seguro, porque invita a subir en vez de a creer que ya está bien.
  */

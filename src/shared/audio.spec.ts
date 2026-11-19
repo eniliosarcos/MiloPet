@@ -1,6 +1,8 @@
 import {
   calibratedFloor,
   clampMicGain,
+  clipNormalization,
+  CLIP_TARGET_LEVEL,
   downsample,
   effectiveGain,
   followLevel,
@@ -321,6 +323,43 @@ describe('trimEdges', () => {
     const chunks = [quiet(), quiet()];
 
     expect(trimEdges(chunks, 0.01)).toHaveLength(2);
+  });
+});
+
+describe('clipNormalization', () => {
+  // Niveles de una frase hablada, del 10 % al 90 % de sus frames.
+  const voice = (level: number) => Array.from({ length: 10 }, () => level);
+
+  it('sube una frase floja hasta el nivel objetivo', () => {
+    // El caso que motiva todo esto: la misma persona, el mismo micro, una frase
+    // dicha de lejos. Con el nivel a la mitad, el factor la rescata.
+    expect(clipNormalization(voice(0.05))).toBeCloseTo(2, 4);
+  });
+
+  it('baja una frase demasiado fuerte', () => {
+    expect(clipNormalization(voice(0.2))).toBeCloseTo(0.5, 4);
+  });
+
+  it('no toca una frase que ya está en el nivel', () => {
+    expect(clipNormalization(voice(CLIP_TARGET_LEVEL))).toBeCloseTo(1, 4);
+  });
+
+  it('no amplifica el silencio', () => {
+    expect(clipNormalization([])).toBe(1);
+    expect(clipNormalization(voice(0))).toBe(1);
+  });
+
+  it('no se deja mandar por un golpe de mesa', () => {
+    // Nueve frames de voz normal y uno de golpe: con el máximo, el factor bajaría la
+    // frase entera. Con el percentil 90, el golpe queda fuera.
+    const levels = [...voice(0.05), 0.9];
+
+    expect(clipNormalization(levels)).toBeGreaterThan(1);
+  });
+
+  it('se queda dentro de la banda: por debajo de ×4 solo hay ruido', () => {
+    expect(clipNormalization(voice(0.001))).toBe(4);
+    expect(clipNormalization(voice(0.9))).toBe(0.5);
   });
 });
 

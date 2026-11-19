@@ -44,6 +44,11 @@ con el micrófono dentro. Lo que el dictado aplica:
   cuantizador, no la habitación—. Medido el 2026-11-18: la misma sala daba 0,0007 en
   el medidor de Ajustes (que ya recortaba antes del analizador) y 0,0054 en el VAD.
   Esa puerta inventada era ocho veces la voz del micro y la escucha no abría nunca.
+- **Normalización por frase**: cada frase capturada se lleva al mismo nivel objetivo
+  (`clipNormalization`, percentil 90, banda ×0,5–×4) antes de mandarla. La ganancia
+  de la calibración es una perilla por sesión; la voz cambia de una frase a otra —
+  medido el 2026-11-17, varió 30 veces en la misma sesión—. Sin esto, un dictado dicho
+  de lejos vuelve vacío y el siguiente, de frente, funciona.
 - **Paso alto a 120 Hz** y **limitador suave** (`tanh`) antes de construir el WAV:
   fuera retumbe y zumbido, y un pico no se convierte en onda cuadrada.
 - **Suelo de ruido del momento**, no el de la calibración: con el guardado, el

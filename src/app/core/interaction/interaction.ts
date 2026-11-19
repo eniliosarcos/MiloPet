@@ -824,6 +824,7 @@ export class Interaction {
         loudest: capture?.loudest,
         onsetHeldMs: capture?.onsetHeldMs,
         startLevels: capture?.startLevels,
+        normalization: capture?.normalization,
         durationMs: capture?.durationMs,
         closeReason: capture?.closeReason ?? undefined,
       })

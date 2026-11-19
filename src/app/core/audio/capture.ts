@@ -2,6 +2,7 @@ import { InjectionToken } from '@angular/core';
 
 import {
   calibratedFloor,
+  clipNormalization,
   effectiveGain,
   levelOf,
   sameMicrophone,
@@ -123,6 +124,14 @@ export interface CaptureResult {
    * con solo el número final no había forma de saber que era un pico de apertura.
    */
   readonly startLevels?: readonly number[];
+  /**
+   * Lo que hubo que subir o bajar la frase para llevarla al nivel objetivo.
+   *
+   * Va en el registro porque explica dos cosas a la vez: por qué un dictado flojo
+   * transcribió igual que uno fuerte, y si el factor tocó su tope (`0.5` o `4`), que
+   * es la señal de que la frase venía demasiado baja o demasiado alta para rescatarla.
+   */
+  readonly normalization?: number;
   /** Por qué cerró el VAD. `null` si la soltó un `dispose()` o un `cancel`. */
   readonly closeReason: VadCloseReason | null;
 }
@@ -317,6 +326,14 @@ export class MicrophoneCapture implements VoiceCapture {
     const sampleRate = context.sampleRate;
     const samples = new Uint8Array(analyser.fftSize);
     const calibration: number[] = [];
+    /**
+     * Todos los niveles de la escucha, en orden.
+     *
+     * Los primeros seis alimentan el suelo; la lista entera alimenta la
+     * normalización de la frase. Son ~160 números en la escucha más larga: no hay
+     * motivo para guardar solo la cabeza.
+     */
+    const levels: number[] = [];
     const calibrationFrames = options.calibrationFrames ?? CALIBRATION_FRAMES;
     const startedAt = performance.now();
     let vad: Vad | null = null;
@@ -370,7 +387,21 @@ export class MicrophoneCapture implements VoiceCapture {
         // Se recortan los extremos con el mismo umbral que abrió la frase: fuera
         // los 300 ms de antes y los 800 de cola, que son ruido pagado por token.
         const pcm = concat(trimEdges(chunks, threshold));
-        const peak = peakOf(chunks);
+
+        // Y se lleva la frase al nivel objetivo. La ganancia de la calibración es una
+        // sola perilla por sesión, pero la voz cambia de una frase a otra: sin esto,
+        // un dictado dicho de lejos vuelve vacío y el siguiente, de frente, funciona.
+        // Solo se normaliza lo que tiene voz: amplificar una escucha sin frase sería
+        // amplificar el ruido de la habitación.
+        const normalization = heardSpeech ? clipNormalization(levels) : 1;
+        if (normalization !== 1) {
+          for (let index = 0; index < pcm.length; index += 1) {
+            pcm[index] = softLimit(pcm[index] * normalization);
+          }
+        }
+
+        // El pico se mide sobre lo que de verdad se envía, ya normalizado.
+        const peak = peakOf([pcm]);
         release();
         resolve({
           heardSpeech,
@@ -384,6 +415,7 @@ export class MicrophoneCapture implements VoiceCapture {
           loudest,
           onsetHeldMs: vad?.onsetHeldMs ?? 0,
           startLevels: calibration.slice(0, calibrationFrames),
+          normalization,
           closeReason: vad?.closeReason ?? null,
         });
       };
@@ -397,6 +429,7 @@ export class MicrophoneCapture implements VoiceCapture {
         // multiplica aquí: multiplicar en JavaScript no recupera lo que ya se
         // redondeó a cero.
         const level = rms(analyser, samples);
+        levels.push(level);
         if (level > loudest) loudest = level;
 
         if (!vad) {

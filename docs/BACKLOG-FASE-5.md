@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                                             |
-| ----- | -------------------------------------------------------- | -------------------------------------------------- |
-| 5.1   | Calibración de ganancia del micrófono                    | implementado y probado con voz; quedan tres puntos |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | bloqueado por 5.1                                  |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                                  |
+| Corte | Qué                                                      | Estado                                            |
+| ----- | -------------------------------------------------------- | ------------------------------------------------- |
+| 5.1   | Calibración de ganancia del micrófono                    | implementado y probado con voz; quedan dos puntos |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | bloqueado por 5.1                                 |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                                 |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -35,16 +35,17 @@ arrancar solo se podría avisar de «nunca calibraste». Sale siempre que el aju
 aplique y además Milo no te oiga —sin marca guardada, porque callarse dejaba al
 usuario repitiendo una orden imposible—. Ver `docs/ARQUITECTURA.md`.
 
-1. **Normalizar cada clip antes de mandarlo.** Hallazgo del 2026-11-17: dentro de
-   una misma sesión la voz del usuario varió **30 veces** (0.023 a 0.72) y el ruido
-   3 veces, mientras la calibración es una foto fija. Como la frase se captura
-   entera, se puede llevar cada clip a un nivel objetivo y que dejar de hablar
-   fuerte o cerca del micro deje de importar.
-2. **Probar la prueba con un segundo micrófono**: la puerta por dispositivo
+**Hecho el 2026-11-19:** la normalización por frase. Cada clip se lleva al mismo nivel
+objetivo antes de mandarlo (`clipNormalization`: percentil 90 de los niveles, banda
+×0,5–×4), así que hablar de lejos o bajo deja de importar. El factor queda en el
+registro (`normalization`), y un valor en el tope avisa de que la frase venía
+demasiado baja para rescatarla.
+
+1. **Probar la prueba con un segundo micrófono**: la puerta por dispositivo
    (`sameMicrophone`, por etiqueta y no por `deviceId`, que vale `"default"`) está
    sin ejercitar con hardware real. El aviso del micrófono nuevo se prueba en el
    mismo viaje.
-3. **Tests de la captura y del medidor**: `capture.ts` recorta la señal del VAD
+2. **Tests de la captura y del medidor**: `capture.ts` recorta la señal del VAD
    (`rms × gain`) y `monitor.ts` mide con el recorte aplicado; ninguno de los dos
    tiene spec. Hoy lo sostiene la ventana real y una prueba de humo en jsdom.
 
