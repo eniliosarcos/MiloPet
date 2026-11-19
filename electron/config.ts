@@ -1,14 +1,16 @@
-import { app } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { DEFAULT_HOTKEY, type MiloConfig } from '../src/shared/ipc';
+import { dataRoot } from './data-root';
 
 /**
  * Persistencia de ajustes.
  *
- * A propósito es simple: un JSON en la carpeta de datos de usuario. En el
- * momento en que empecemos a guardar API keys, NO pueden terminar aquí en
+ * A propósito es simple: un JSON en la carpeta de Milo (`electron/data-root.ts`),
+ * junto al léxico y al registro, para que respaldar Milo sea copiar una carpeta.
+ *
+ * En el momento en que empecemos a guardar API keys, NO pueden terminar aquí en
  * texto plano: hay que usar `safeStorage.encryptString()` (DPAPI en Windows) o
  * el almacén de credenciales del sistema operativo.
  */
@@ -17,10 +19,15 @@ const DEFAULTS: MiloConfig = {
 };
 
 function configPath(): string {
-  return path.join(app.getPath('userData'), 'config.json');
+  return path.join(dataRoot(), 'config.json');
 }
 
 let cached: MiloConfig | null = null;
+
+/** Olvida lo leído: la carpeta de Milo cambió y el config de la anterior ya no vale. */
+export function resetConfigCache(): void {
+  cached = null;
+}
 
 export function readConfig(): MiloConfig {
   if (cached) return cached;

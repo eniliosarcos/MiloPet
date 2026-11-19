@@ -1,6 +1,8 @@
-import { app, safeStorage } from 'electron';
+import { safeStorage } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+
+import { dataRoot } from './data-root';
 
 /**
  * Secretos de la app: hoy, la clave del proveedor de voz.
@@ -22,7 +24,10 @@ import * as path from 'node:path';
  */
 
 function secretsDir(): string {
-  return path.join(app.getPath('userData'), 'secrets');
+  // Junto al config, dentro de la carpeta de Milo: la clave viaja con el resto de
+  // lo configurado. El cifrado la ata a este usuario de Windows, así que mover la
+  // carpeta a otro equipo no la hace utilizable —eso no cambia.
+  return path.join(dataRoot(), 'secrets');
 }
 
 function secretPath(name: string): string {

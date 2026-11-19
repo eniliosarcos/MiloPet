@@ -13,14 +13,16 @@ import {
   undoLearn,
 } from '../src/shared/lexicon';
 import { readConfig, writeConfig } from './config';
+import { dataRoot } from './data-root';
 
 /**
  * El archivo del léxico, y solo eso.
  *
- * El contenido vive en la carpeta que el usuario elija; el puntero vive en
- * `config.json`. Esa separación es obligatoria: si el puntero estuviera junto al
- * archivo, mover el archivo se llevaría el puntero consigo y no habría forma de
- * encontrarlo.
+ * Vive en la carpeta de Milo (`electron/data-root.ts`), junto al config, la clave y
+ * el registro: respaldar Milo es copiar una carpeta. La ruta sigue escrita en
+ * `config.json` (`lexiconPath`) porque así la mudanza la reescribe en un solo sitio,
+ * pero ya no decide dónde está todo —eso lo decide `location.json`, fuera de la
+ * carpeta, porque un config no puede decir dónde está el config—.
  *
  * No vive en `config.json` (posición y atajo: dos datos pequeños y críticos; un
  * léxico que crece no puede llevárselos por delante) ni en `secrets/` (esto no es
@@ -34,24 +36,14 @@ import { readConfig, writeConfig } from './config';
 export const LEXICON_FILE = 'lexicon.json';
 
 /**
- * La carpeta por defecto: `Documentos\Milo`.
+ * La carpeta por defecto ya no se decide aquí: es la carpeta de Milo
+ * (`electron/data-root.ts`), que por defecto es `Documentos\Milo`.
  *
  * Documentos y no `userData` porque el léxico no es un secreto y sí algo que el
- * usuario puede querer ver, copiar o respaldar. La subcarpeta es para no sembrar
- * Documentos de archivos sueltos.
+ * usuario puede querer ver, copiar o respaldar.
  */
 function defaultLexiconFile(): string {
-  let base: string;
-
-  try {
-    base = app.getPath('documents');
-  } catch {
-    // Sin Documentos (perfil móvil, unidad de red caída) se vuelve al sitio
-    // privado: mejor escondido que sin léxico.
-    base = app.getPath('userData');
-  }
-
-  return path.join(base, 'Milo', LEXICON_FILE);
+  return path.join(dataRoot(), LEXICON_FILE);
 }
 
 /** Ruta del archivo del léxico: la elegida por el usuario, o la de por defecto. */

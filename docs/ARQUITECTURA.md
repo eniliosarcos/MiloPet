@@ -54,6 +54,31 @@ sesión la voz varió 30 veces y el ruido 3, así que el número fijo no puede s
 Como la frase se captura entera, lo que falta es normalizar cada clip a un nivel
 objetivo antes de mandarlo. Ver `docs/BACKLOG-FASE-5.md`.
 
+### Una sola carpeta para todo, y un puntero que la encuentra (2026-11-18)
+
+`config.json`, `secrets/`, `lexicon.json` y `log-errors.log` viven en la **misma
+carpeta**: `Documentos\Milo` por defecto, o la que elijas en Ajustes → Dónde guarda.
+Respaldar Milo es copiar una carpeta; reinstalarlo sin perder lo aprendido es dejar
+esa carpeta en su sitio.
+
+Lo único que no puede vivir dentro es el puntero: `%APPDATA%\milo-pet\location.json`
+guarda `{ "dataRoot": "…" }`. Un config no puede decir dónde está el config, así que
+la búsqueda tiene que empezar fuera. Una línea, y es lo único fijo.
+
+La primera vez no hay puntero, y entonces manda la carpeta donde ya vivía el léxico
+(`lexiconPath`): es la que eligió el usuario y ahí está lo aprendido. Si no hay
+ninguna, `Documentos\Milo`. El config y `secrets/` se **copian** ahí sin borrar el
+original: si algo falla antes de escribir el puntero, Milo arranca desde `AppData`
+como antes, en vez de quedarse sin atajo y sin clave.
+
+Al mover la carpeta desde Ajustes, el config y la clave se copian **pisando**: a
+diferencia del registro, el config es el estado vivo y una copia vieja en el destino
+no puede devolverlo al pasado.
+
+Límite que no se esquiva: la clave va cifrada con DPAPI y vale solo para este usuario
+de Windows. Mover la carpeta y reinstalar **en este equipo** la conserva; llevarla a
+otro PC no, y hay que escribirla otra vez.
+
 ### El aviso del micrófono sin ajustar (2026-11-18)
 
 `micPrompt` en `config.json` guarda a qué micrófono se le avisó y cuándo. El aviso

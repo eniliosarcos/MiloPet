@@ -21,7 +21,8 @@ import {
   type TranscribeResult,
 } from '../src/shared/ipc';
 import { discoverInstalledApps } from './app-index';
-import { readConfig, writeConfig } from './config';
+import { readConfig, resetConfigCache, writeConfig } from './config';
+import { carryDataFiles, ensureDataRoot, setDataRoot } from './data-root';
 import { carryDiagnostics, recordDiagnostic } from './diagnostics';
 import { executeAction } from './executor';
 import { disposeHotkeys, registerHotkey } from './hotkey';
@@ -407,7 +408,15 @@ function registerLexiconIpc(): void {
       const result = await setLexiconFolder(folder.trim());
 
       if (result.ok) {
-        await carryDiagnostics(path.dirname(before.file), path.dirname(result.location.file));
+        const from = path.dirname(before.file);
+        const to = path.dirname(result.location.file);
+        // Con el léxico se muda todo lo demás: el config, la clave y el registro.
+        // Si algo falla aquí, el puntero sigue apuntando a la carpeta vieja y Milo
+        // arranca como si no se hubiera mudado nada.
+        await carryDiagnostics(from, to);
+        carryDataFiles(from, to);
+        setDataRoot(to);
+        resetConfigCache();
       }
 
       return result;
@@ -449,6 +458,15 @@ void app.whenReady().then(async () => {
   // Necesario para las notificaciones toast de Windows más adelante.
   app.setAppUserModelId('com.milopet.app');
   Menu.setApplicationMenu(null);
+
+  // Antes de abrir ventanas y antes de tocar el config: la carpeta de Milo tiene
+  // que estar decidida, porque todo lo que sigue cuelga de ella. La mudanza desde
+  // `AppData` solo ocurre aquí, la primera vez.
+  const data = ensureDataRoot();
+  if (data.moved.length > 0) {
+    console.debug(`[milo] datos mudados a ${data.root}: ${data.moved.join(', ')}`);
+  }
+  for (const failure of data.failed) console.error(`[milo] mudanza incompleta: ${failure}`);
 
   // Antes de abrir ventanas: el renderer pregunta por el léxico en cuanto carga,
   // y la migración (y la carpeta por defecto) tienen que estar resueltas.

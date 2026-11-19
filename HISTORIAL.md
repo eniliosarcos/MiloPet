@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-18 — Una sola carpeta para los datos de Milo · refactor
+
+**Qué:** `config.json`, `secrets/`, el léxico y el registro viven ahora en la misma carpeta —`Documentos\Milo` por defecto, o la elegida en Ajustes—; el único archivo fuera es `location.json` en AppData con la ruta. La primera vez, config y clave se copian a la carpeta donde ya estaba el léxico, y «Dónde guarda» mueve todo junto.
+**Por qué:** había tres sitios decididos por separado y ninguno para lo nuevo: `micPrompt` acabó en AppData sin que nadie lo discutiera. Respaldar Milo tenía que ser copiar una carpeta.
+**Tocó:** `shared/storage.ts`, `electron/{data-root,config,secrets,lexicon-store,main}.ts`, `features/settings/{settings.html,settings.spec.ts}`.
+**Aprendido:** el puntero no puede vivir dentro de la carpeta que apunta, y la mudanza tiene que copiar antes de apuntar: apuntar primero deja a Milo sin atajo y sin clave.
+**Commits:** pendiente de commit
+
 ### 2026-11-18 — El micrófono sin ajustar se explica la primera vez · feature
 
 **Qué:** cuando el recorte no se aplica —nunca se calibró, o el micro activo no es el calibrado— y además Milo no te oyó, la burbuja lo dice y nombra Ajustes → Micrófono. `micPrompt` guarda a qué micro se avisó, así que se dice una vez por micrófono y no en cada dictado.

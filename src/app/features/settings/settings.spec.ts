@@ -666,7 +666,7 @@ describe('Settings', () => {
     expect(fixture.nativeElement.querySelector('#stt-key')).toBeNull();
 
     openTab(fixture, 'lugar');
-    expect(fixture.nativeElement.textContent).toContain('Dónde guarda lo que aprende');
+    expect(fixture.nativeElement.textContent).toContain('Dónde guarda todo lo de Milo');
     expect(fixture.nativeElement.querySelector('#lexicon-alias')).toBeNull();
   });
 
