@@ -392,8 +392,10 @@ export class MicrophoneCapture implements VoiceCapture {
         // sola perilla por sesión, pero la voz cambia de una frase a otra: sin esto,
         // un dictado dicho de lejos vuelve vacío y el siguiente, de frente, funciona.
         // Solo se normaliza lo que tiene voz: amplificar una escucha sin frase sería
-        // amplificar el ruido de la habitación.
-        const normalization = heardSpeech ? clipNormalization(levels) : 1;
+        // amplificar el ruido de la habitación. El pico de partida entra en la cuenta
+        // para no subir una frase que ya viene fuerte: el limitador la deformaría.
+        const rawPeak = peakOf([pcm]);
+        const normalization = heardSpeech ? clipNormalization(levels, undefined, rawPeak) : 1;
         if (normalization !== 1) {
           for (let index = 0; index < pcm.length; index += 1) {
             pcm[index] = softLimit(pcm[index] * normalization);

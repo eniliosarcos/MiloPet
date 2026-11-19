@@ -361,6 +361,19 @@ describe('clipNormalization', () => {
     expect(clipNormalization(voice(0.001))).toBe(4);
     expect(clipNormalization(voice(0.9))).toBe(0.5);
   });
+
+  it('no sube una frase que ya viene fuerte, porque el limitador la deformaría', () => {
+    // Medido el 2026-11-19: una frase con ×4 salió con `peak` 0,96, o sea que la
+    // muestra llegaba a 1,9 y el limitador se comía el pico. Con el margen de 0,5, el
+    // factor se queda en lo que cabe sin deformar.
+    expect(clipNormalization(voice(0.02), undefined, 0.4)).toBeCloseTo(1.25, 4);
+    expect(clipNormalization(voice(0.02), undefined, 0.05)).toBeCloseTo(4, 4);
+  });
+
+  it('con pico cero o sin pico se comporta como antes', () => {
+    expect(clipNormalization(voice(0.05), undefined, 0)).toBeCloseTo(2, 4);
+    expect(clipNormalization(voice(0.05), undefined, undefined)).toBeCloseTo(2, 4);
+  });
 });
 
 describe('percentile', () => {

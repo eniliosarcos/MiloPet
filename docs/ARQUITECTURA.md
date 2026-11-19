@@ -48,7 +48,9 @@ con el micrófono dentro. Lo que el dictado aplica:
   (`clipNormalization`, percentil 90, banda ×0,5–×4) antes de mandarla. La ganancia
   de la calibración es una perilla por sesión; la voz cambia de una frase a otra —
   medido el 2026-11-17, varió 30 veces en la misma sesión—. Sin esto, un dictado dicho
-  de lejos vuelve vacío y el siguiente, de frente, funciona.
+  de lejos vuelve vacío y el siguiente, de frente, funciona. El factor se recorta con
+  el pico de la frase: subir una que ya viene fuerte la deforma en el limitador
+  (medido el 2026-11-19: `peak` 0,96 con ×4 significaba muestras de 1,9).
 - **Paso alto a 120 Hz** y **limitador suave** (`tanh`) antes de construir el WAV:
   fuera retumbe y zumbido, y un pico no se convierte en onda cuadrada.
 - **Suelo de ruido del momento**, no el de la calibración: con el guardado, el

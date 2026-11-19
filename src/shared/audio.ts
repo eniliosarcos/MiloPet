@@ -297,18 +297,42 @@ const CLIP_MIN_FACTOR = 0.5;
 const CLIP_MAX_FACTOR = 4;
 
 /**
+ * Techo de la muestra después de normalizar.
+ *
+ * Por encima de 0,5 el limitador suave ya no es lineal: `tanh(0,96)` sale de una
+ * muestra de 1,9, o sea que el pico llega a la mitad. Medido el 2026-11-19 en la
+ * ventana real: una frase con ×4 de normalización salió con `peak` 0,96 y el
+ * limitador se estaba comiendo los picos.
+ */
+const CLIP_HEADROOM = 0.5;
+
+/**
  * Factor que hay que aplicar a una frase para que llegue al nivel objetivo.
  *
  * Se mide con el percentil 90 de los niveles, no con el máximo: un golpe de mesa
  * dispara el máximo y bajaría el volumen de una frase perfectamente buena. Y se
  * acota a la banda `[0.5, 4]`: más de ×4 sobre una frase casi muda solo amplifica el
  * ruido de la habitación, y bajar de ×0.5 es igual que tirar el audio.
+ *
+ * `peak` es el pico de muestra de la frase sin normalizar. Con él se recorta el factor
+ * para no empujar la señal al tramo no lineal del limitador: subir una frase que ya
+ * viene fuerte no la hace más audible, la deforma.
  */
-export function clipNormalization(levels: readonly number[], target = CLIP_TARGET_LEVEL): number {
+export function clipNormalization(
+  levels: readonly number[],
+  target = CLIP_TARGET_LEVEL,
+  peak?: number,
+): number {
   const voice = percentile(levels, 0.9);
   if (!Number.isFinite(voice) || voice <= 0) return 1;
 
-  return Math.min(CLIP_MAX_FACTOR, Math.max(CLIP_MIN_FACTOR, target / voice));
+  let factor = Math.min(CLIP_MAX_FACTOR, Math.max(CLIP_MIN_FACTOR, target / voice));
+
+  if (peak !== undefined && Number.isFinite(peak) && peak > 0) {
+    factor = Math.min(factor, CLIP_HEADROOM / peak);
+  }
+
+  return factor;
 }
 
 /**
