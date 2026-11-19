@@ -75,11 +75,19 @@ export function downsample(pcm: Float32Array, fromRate: number, targetRate: numb
 export const MIC_GAIN_MIN = 1;
 
 /**
- * Recorte máximo. Ocho veces es el techo razonable: un micro que necesita más
- * que eso no está flojo, está roto o tapado, y ampliarlo solo sube el ruido de
- * fondo hasta que el proveedor «oye» lo que nadie dijo.
+ * Recorte máximo.
+ *
+ * Subió de 8 a 16 con medición (2026-11-18): con un micro flojo y el AGC apagado,
+ * la voz llegaba a 0,0062 en crudo y el dictado mandaba picos de 0,02–0,05 al
+ * proveedor — bajo. A ×16 esos mismos dictados viajan al doble.
+ *
+ * Ojo con lo que **no** arregla: el margen del VAD no depende de este número. La
+ * puerta sale del suelo de ruido, y el suelo se multiplica por la misma ganancia que
+ * la voz, así que el factor se cancela. Con una relación voz/suelo de 8,9 y un
+ * multiplicador de ruido de 1,8, el margen máximo es 4,9× diga lo que diga el techo;
+ * se gana solo mientras la puerta está pegada al mínimo.
  */
-export const MIC_GAIN_MAX = 8;
+export const MIC_GAIN_MAX = 16;
 
 /**
  * Deja cualquier recorte dentro de lo utilizable.

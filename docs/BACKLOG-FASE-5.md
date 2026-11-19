@@ -236,6 +236,13 @@ Evidencia, no planes. En la ventana real, con el micrófono de verdad:
   nivel de sobra (1,8× el umbral). Las dos están corregidas.
 - Falta el punto 6 con hardware real: aquí solo hay un micrófono. Se prueba
   cambiando el predeterminado de Windows a otro dispositivo.
+- **Medido el 2026-11-18 después de arreglar el VAD**: 19 dictados seguidos sin un
+  solo `timeout`, umbral fijo en 0,0120 (venía de 0,079 por el suelo del
+  cuantizador de 8 bits). El margen voz/umbral quedó en 1,6–4,3×, mediana 1,9×, y el
+  techo del slider subió de ×8 a ×16 para que el proveedor reciba más señal. Lo que
+  el techo no puede mover es el margen del VAD: voz y suelo escalan con la ganancia,
+  así que con una relación de 8,9 y un multiplicador de 1,8 el máximo es 4,9×. Si
+  hiciera falta más, el número a tocar es `FLOOR_MULTIPLIER`, no el techo.
 
 Riesgo: toca el contrato IPC, la configuración persistida y la ruta de audio — ítems 1
 y 3 de la lista de riesgo. Exige verificador independiente y prueba en la ventana.
