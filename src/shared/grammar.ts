@@ -116,6 +116,21 @@ const CLOSE_LEVELS: Readonly<Record<string, CloseLevel>> = {
 };
 
 /**
+ * El valor de un token que es un número, en cifra o en letra.
+ *
+ * El dictado alterna las dos formas —«prueba 2» y «prueba dos»— y para comparar
+ * nombres da igual cómo se escribió: se comparan valores, no letras (medido el
+ * 2026-11-19: `target: "prueba 2"` no encontró `prueba dos.txt`).
+ */
+export function numberValue(token: string): number | undefined {
+  const word = NUMBER_WORDS[token];
+  if (word !== undefined) return word;
+
+  const digits = Number(token);
+  return Number.isInteger(digits) && digits >= 1 && digits <= 10 ? digits : undefined;
+}
+
+/**
  * Números que el dictado puede dejar en letra.
  *
  * `smart_format` de Deepgram suele convertir "tres" en "3", pero no siempre, y un

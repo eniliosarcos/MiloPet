@@ -13,6 +13,7 @@ import {
   actionForDestination,
   nameScore,
   normalizePhrase,
+  numberValue,
   parseCommand,
 } from '../../../shared/grammar';
 import type { WindowSnapshot } from '../../../shared/accessibility';
@@ -852,9 +853,28 @@ function closeCandidates(
  * que «fig» no alcanza «figma» pero «block» sí alcanza «bloc».
  */
 function includesWords(label: string, wanted: readonly string[]): boolean {
-  const words = normalizePhrase(label).split(' ').filter(Boolean);
+  // Se parte también por el punto: un título real llega como «prueba dos.txt» y
+  // si el punto mantiene «dos.txt» pegado, no hay token que comparar con «dos».
+  const words = normalizePhrase(label)
+    .split(/[.\s]+/)
+    .filter(Boolean);
 
-  return wanted.every((spoken) => words.some((word) => nameScore(spoken, word) !== undefined));
+  return wanted.every((spoken) => words.some((word) => sameWord(spoken, word)));
+}
+
+/**
+ * ¿Son el mismo token?
+ *
+ * Primero por valor cuando los dos son números —«2» y «dos» son lo mismo—, y
+ * después por parecido. Comparar `2` con `dos` como letras dejaba sin cerrar
+ * `prueba dos.txt` cuando se decía «prueba 2» (medido el 2026-11-19).
+ */
+function sameWord(spoken: string, word: string): boolean {
+  const left = numberValue(spoken);
+  const right = numberValue(word);
+  if (left !== undefined && right !== undefined) return left === right;
+
+  return nameScore(spoken, word) !== undefined;
 }
 
 function describeMiss(parsed: Miss, heard: string, canonical?: string): string {

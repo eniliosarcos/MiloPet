@@ -297,6 +297,19 @@ describe('Orders.run al cerrar', () => {
     ]);
   });
 
+  it('compara los números por valor: «prueba 2» encuentra «prueba dos»', async () => {
+    // Medido en la ventana real el 2026-11-19: se dictó «cierra prueba 2» y el
+    // registro quedó en `candidates: []` porque comparaba «2» con «dos» como
+    // letras, y porque el punto de `dos.txt` pegaba el nombre en un solo token.
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithWindows(executed, [chromeWindow('*prueba dos.txt: Bloc de notas')]));
+
+    const report = await TestBed.inject(Orders).run('cierra prueba 2');
+
+    expect(executed).toEqual([{ kind: 'closeElement', window: 0 }]);
+    expect(report.message).toBe('Cerrado.');
+  });
+
   it('dice que no lo tiene abierto y no lo cuenta como fallo de oído', async () => {
     const executed: MiloAction[] = [];
     testbed(bridgeWithWindows(executed, []));
