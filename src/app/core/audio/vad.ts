@@ -229,21 +229,6 @@ export function floorLevel(levels: readonly number[]): number {
 }
 
 /**
- * El suelo de ruido de una escucha, sin el pico con que arranca el micrófono.
- *
- * Medido el 2026-11-18: los primeros frames de una sala en silencio daban 0,0055 en
- * crudo mientras la prueba de la misma sala daba 0,0007. No era la habitación: era
- * el stream abriéndose. Con ese pico dentro del cálculo, la puerta de entrada queda
- * ocho veces más alta que la voz de un micrófono flojo y la escucha no abre nunca.
- *
- * Los frames descartados no se pierden para el audio: siguen en los `chunks` y van al
- * proveedor. Aquí solo se decide con qué número se compara.
- */
-export function settledFloor(levels: readonly number[], warmup = 4): number {
-  return floorLevel(levels.slice(warmup));
-}
-
-/**
  * Mediana de los frames de calibración.
  *
  * Se conserva porque describe el ruido de fondo cuando no hay voz encima, y sigue

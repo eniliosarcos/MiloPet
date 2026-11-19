@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-18 — El VAD medía el suelo del cuantizador, no la sala · fix
+
+**Qué:** la ganancia pasa a un `GainNode` del que cuelgan las dos ramas (analizador del VAD y procesador del STT), y el VAD deja de multiplicar en JavaScript.
+**Por qué:** con un micro flojo la señal cruda son décimas de cuenta de 8 bits, así que `getByteTimeDomainData` devolvía cuantización: 0,0054 en crudo frente a los 0,0007 que la misma sala daba en el medidor de Ajustes. La puerta salía en 0,079 y la voz entera en 0,05; tres de cuatro dictados morían en `maxWait`.
+**Tocó:** `core/audio/capture.ts`, `docs/ARQUITECTURA.md`.
+**Aprendido:** `startLevels` desmintió la hipótesis del pico de arranque —doce frames planos, dos escuchas— y señaló la meseta del cuantizador. El warm-up de 300 ms que había añadido para eso se retiró: código que finge arreglar algo que no existía.
+**Commits:** pendiente de commit
+
 ### 2026-11-18 — El AGC se apaga: dos manos en el mismo mando · fix
 
 **Qué:** `autoGainControl: false` al abrir el micrófono, en `capture.ts` y en `monitor.ts`. `echoCancellation` y `noiseSuppression` siguen encendidos.

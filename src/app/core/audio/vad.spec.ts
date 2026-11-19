@@ -3,7 +3,6 @@ import {
   closeForFloor,
   floorLevel,
   medianLevel,
-  settledFloor,
   thresholdForFloor,
   type VadConfig,
 } from './vad';
@@ -33,28 +32,6 @@ function push(vad: Vad, level: number, count: number): string[] {
 
 const VOICE = BASE.threshold;
 const SILENCE = 0;
-
-describe('settledFloor', () => {
-  // Los números medidos el 2026-11-18 en la ventana real: la misma sala en silencio
-  // marcó 0,0055 los primeros 300 ms —todo el arranque del stream— y 0,0007 después.
-  const spikes = [0.0055, 0.0058, 0.0054, 0.0056, 0.0051, 0.0059];
-  const quiet = [0.0007, 0.0006, 0.0008, 0.0007, 0.0005, 0.0009];
-
-  it('con la ventana vieja de seis frames, el suelo era el pico de apertura', () => {
-    // El bug: 0,0055 de suelo ponía la puerta en 0,079 y la voz entera del micro
-    // flojo quedaba en 0,05. La escucha no abría nunca y el registro solo decía
-    // «maxWait», sin explicar por qué.
-    expect(floorLevel(spikes)).toBeGreaterThan(0.005);
-  });
-
-  it('descartando el arranque, el suelo es la sala', () => {
-    expect(settledFloor([...spikes, ...quiet], spikes.length)).toBeLessThan(0.001);
-  });
-
-  it('sin arranque que descartar mide lo mismo que floorLevel', () => {
-    expect(settledFloor(quiet, 0)).toBe(floorLevel(quiet));
-  });
-});
 
 describe('floorLevel', () => {
   it('se queda con el silencio aunque la mitad de la ventana sea voz', () => {

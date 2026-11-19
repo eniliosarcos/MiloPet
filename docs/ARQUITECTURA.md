@@ -37,9 +37,13 @@ escucha agotaba los 15 s sin cerrar. Ajustes → Micrófono hace una prueba con 
 que mide la voz y el ruido del equipo, y guarda `micCalibration` en `config.json`
 con el micrófono dentro. Lo que el dictado aplica:
 
-- **Recorte (`gain`)** solo en la rama del STT; el VAD mide la señal multiplicada
-  por el mismo factor, para que sus constantes signifiquen lo mismo en cualquier
-  micrófono.
+- **Recorte (`gain`) en el grafo, antes de las dos ramas**: del mismo `GainNode`
+  cuelgan el analizador del VAD y el procesador que alimenta al STT. Multiplicar en
+  JavaScript no servía: el analizador entrega bytes de 8 bits, y con un micro flojo
+  la señal cruda son décimas de cuenta —lo que se medía era el suelo del
+  cuantizador, no la habitación—. Medido el 2026-11-18: la misma sala daba 0,0007 en
+  el medidor de Ajustes (que ya recortaba antes del analizador) y 0,0054 en el VAD.
+  Esa puerta inventada era ocho veces la voz del micro y la escucha no abría nunca.
 - **Paso alto a 120 Hz** y **limitador suave** (`tanh`) antes de construir el WAV:
   fuera retumbe y zumbido, y un pico no se convierte en onda cuadrada.
 - **Suelo de ruido del momento**, no el de la calibración: con el guardado, el

@@ -10,7 +10,7 @@ import {
 } from '../../../shared/audio';
 import type { MicIdentity } from '../../../shared/audio';
 import type { MicCalibration } from '../../../shared/ipc';
-import { Vad, closeForFloor, settledFloor, thresholdForFloor } from './vad';
+import { Vad, closeForFloor, floorLevel, thresholdForFloor } from './vad';
 import type { VadCloseReason } from './vad';
 
 /**
@@ -35,15 +35,6 @@ const FRAME_MS = 50;
  * con la habitación y con el ventilador del portátil.
  */
 const CALIBRATION_FRAMES = 6;
-
-/**
- * Frames que se descartan antes de medir el suelo.
- *
- * Seis frames, 300 ms: es lo que duraba el pico de apertura medido en la ventana real
- * apertura. Se descartan **solo para medir el suelo**, no para el audio: esas
- * muestras siguen en `chunks` y siguen yendo al proveedor.
- */
-const WARMUP_FRAMES = 6;
 
 /** Voz seguida para abrir la frase. Tres frames: un clic dura uno. */
 const ONSET_MS = 150;
@@ -257,7 +248,6 @@ export class MicrophoneCapture implements VoiceCapture {
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
     const source = context.createMediaStreamSource(stream);
-    source.connect(analyser);
 
     // El VAD mide con el analizador; el audio se recoge aparte, con el
     // procesador, porque el analizador no entrega muestras. `ScriptProcessor`
@@ -274,9 +264,16 @@ export class MicrophoneCapture implements VoiceCapture {
       chunks.push(chunk);
     };
 
-    // El recorte va SOLO en esta rama. `source → analyser` sigue midiendo la
-    // señal cruda, así que el umbral del VAD —y el «silencio» que ya funciona—
-    // no se mueven aunque la persona suba el micrófono (D50).
+    // El recorte va a las DOS ramas, y no solo a la del proveedor.
+    //
+    // Antes iba solo a la del STT y el VAD medía la señal cruda, así que la
+    // comparación no era la misma señal. Pero además el analizador entrega bytes de
+    // 8 bits: con un micro flojo la señal cruda son décimas de cuenta de 128, todo
+    // redondea a cero y lo que se medía era el **suelo del cuantizador** (~0,0054 en
+    // crudo), no la habitación. Medido el 2026-11-18: el medidor de Ajustes —con la
+    // ganancia aplicada antes del analizador— daba 0,0007 para la misma sala, y el
+    // VAD 0,0054. Con esa puerta inventada, ocho veces la voz de un micro flojo, la
+    // escucha no abría nunca.
     const activeDevice = stream.getAudioTracks()[0];
     const identity: MicIdentity = {
       deviceId: activeDevice?.getSettings().deviceId,
@@ -296,6 +293,9 @@ export class MicrophoneCapture implements VoiceCapture {
     const trim = context.createGain();
     trim.gain.value = gain;
     source.connect(trim);
+    // Las dos ramas cuelgan del mismo recorte: la del analizador (VAD) y la del
+    // procesador (lo que va al proveedor). Misma señal, misma escala.
+    trim.connect(analyser);
 
     // Paso alto a 120 Hz: fuera retumbe, golpes de mesa, ventilador y el zumbido
     // de red (50/60 Hz). La voz por debajo de esa frecuencia aporta casi nada al
@@ -383,7 +383,7 @@ export class MicrophoneCapture implements VoiceCapture {
           threshold,
           loudest,
           onsetHeldMs: vad?.onsetHeldMs ?? 0,
-          startLevels: calibration.slice(0, WARMUP_FRAMES + calibrationFrames),
+          startLevels: calibration.slice(0, calibrationFrames),
           closeReason: vad?.closeReason ?? null,
         });
       };
@@ -392,29 +392,19 @@ export class MicrophoneCapture implements VoiceCapture {
       this.cancel = cancel;
 
       timer = setInterval(() => {
-        // El nivel se mide en la MISMA escala que el audio que va al proveedor.
-        //
-        // Esto es lo que faltaba: el recorte se aplicaba solo a la rama del STT, y
-        // el VAD seguía midiendo la señal cruda. En un micrófono flojo eso significa
-        // exigirle a la puerta el nivel de un micrófono normal, y la persona acaba
-        // hablando más alto para compensar lo que el código no aplica. Con el nivel
-        // recortado, las constantes vuelven a significar lo mismo para todos.
-        const level = rms(analyser, samples) * gain;
+        // El analizador mide **después** del recorte: la ganancia va en el grafo,
+        // antes de él, para no medir el suelo del cuantizador de 8 bits. No se
+        // multiplica aquí: multiplicar en JavaScript no recupera lo que ya se
+        // redondeó a cero.
+        const level = rms(analyser, samples);
         if (level > loudest) loudest = level;
 
         if (!vad) {
           calibration.push(level);
           // Mientras calibra no se juzga: el umbral todavía no existe.
-          //
-          // El suelo se mide DESPUÉS del arranque del stream, no desde el primer
-          // frame. Medido el 2026-11-18: los tres primeros frames de una sala en
-          // silencio marcaban 0,0055 en crudo mientras la calibración de la misma
-          // sala daba 0,0007. Ese pico de arranque no es ruido de la habitación: es
-          // el micrófono abriéndose, y con un micro flojo es más grande que la voz
-          // —la puerta acababa en 0,079 y la voz entera en 0,05—.
-          if (calibration.length < WARMUP_FRAMES + calibrationFrames) return;
+          if (calibration.length < calibrationFrames) return;
 
-          floor = Math.max(ownFloor ?? 0, settledFloor(calibration, WARMUP_FRAMES));
+          floor = Math.max(ownFloor ?? 0, floorLevel(calibration));
           // El umbral se pone por encima del ruido de AHORA, no del que había
           // cuando se calibró. Medido el 2026-11-16: con el suelo de la prueba
           // (0.0014) el umbral quedaba en 0.0138, por debajo del ambiente real
