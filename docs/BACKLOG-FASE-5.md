@@ -219,6 +219,16 @@ Evidencia, no planes. En la ventana real, con el micrófono de verdad:
    una sola vez; al volver al micro calibrado, el factor vuelve con él.
 7. Descartar el aviso en un micro no lo repite en el siguiente arranque.
 
+**Medido en la ventana real el 2026-11-18** (esta comprobación no es un plan):
+
+- Mover el deslizante sin medir conserva `deviceLabel`, `calibratedAt`, `floor` y
+  `voice`: `gain` pasó de 2 a 5 y nada más cambió.
+- Dos dictados vacíos con `gain: 1` (sin calibración). El primero dejó
+  `micPrompt` con la etiqueta del Razer 56 ms después de la escucha; el segundo,
+  igual de fallido, **no** lo reescribió. Punto 7 cubierto.
+- Falta el punto 6 con hardware real: aquí solo hay un micrófono. Se prueba
+  cambiando el predeterminado de Windows a otro dispositivo.
+
 Riesgo: toca el contrato IPC, la configuración persistida y la ruta de audio — ítems 1
 y 3 de la lista de riesgo. Exige verificador independiente y prueba en la ventana.
 

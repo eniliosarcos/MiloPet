@@ -619,6 +619,13 @@ describe('App', () => {
     // El aviso explica el fallo en vez de dejarlo en un «prueba otra vez».
     expect(findBubble(fixture)?.textContent).toContain('no está calibrado');
     expect(fake.prompts).toHaveLength(1);
+    // Y el registro guarda lo que se dijo de verdad: si guardara el mensaje sin el
+    // aviso, el log mentiría sobre lo que vio el usuario.
+    expect(fake.diagnosed.at(-1)).toMatchObject({
+      event: 'speech',
+      failure: 'empty',
+      message: expect.stringContaining('no está calibrado'),
+    });
 
     // Mismo micrófono y mismo fallo: ya se avisó, así que no se repite.
     fake.pressHotkey();
@@ -634,6 +641,12 @@ describe('App', () => {
     expect(findBubble(fixture)?.textContent).toContain('No te oí bien');
     expect(findBubble(fixture)?.textContent).not.toContain('no está calibrado');
     expect(fake.prompts).toHaveLength(1);
+    // El segundo registro vuelve al texto de siempre: el aviso ya se dio.
+    expect(fake.diagnosed.at(-1)).toMatchObject({
+      event: 'speech',
+      failure: 'empty',
+      message: expect.not.stringContaining('no está calibrado'),
+    });
   });
 
   it('pregunta en vez de enfadarse cuando solo tiene una pista', async () => {

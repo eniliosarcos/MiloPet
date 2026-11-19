@@ -366,15 +366,15 @@ export class Interaction {
 
     if (!result.ok) {
       this.busy = false;
-      this.diagnoseSpeech(result.failure, bubbleMessage(result.failure));
       // `audio` es «no entendí el sonido», y ahí el micrófono sin ajustar es la
       // explicación. Los demás fallos son del proveedor y dicen otra cosa: meter el
-      // aviso ahí taparía el problema real.
-      this.fail(
-        result.failure === 'audio'
-          ? this.notHeardText(bubbleMessage(result.failure))
-          : bubbleMessage(result.failure),
-      );
+      // aviso ahí taparía el problema real. El mensaje se calcula una vez porque
+      // avisar tiene efectos —deja la marca del micro— y el registro tiene que
+      // guardar lo que de verdad se dijo, no lo que se habría dicho sin el aviso.
+      const said =
+        result.failure === 'audio' ? this.notHeardText(bubbleMessage(result.failure)) : undefined;
+      this.diagnoseSpeech(result.failure, said ?? bubbleMessage(result.failure));
+      this.fail(said ?? bubbleMessage(result.failure));
       return;
     }
 
@@ -386,9 +386,13 @@ export class Interaction {
       // devolvió nada. Callarse aquí es indistinguible de que Milo se haya roto.
       // Y sin el registro tampoco se distingue del silencio de verdad: medido el
       // 2026-11-16, dos intentos con el micrófono muteado no dejaron ni una línea.
-      this.diagnoseSpeech('empty', 'No te oí bien. Inténtalo otra vez.', capture);
+      //
+      // Una sola llamada a `notHeardText`: el registro guarda lo que se dijo, y si
+      // se calculara dos veces el aviso se marcaría dos veces.
+      const said = this.notHeardText('No te oí bien. Inténtalo otra vez.');
+      this.diagnoseSpeech('empty', said, capture);
       this.busy = false;
-      this.fail(this.notHeardText('No te oí bien. Inténtalo otra vez.'));
+      this.fail(said);
       return;
     }
 
