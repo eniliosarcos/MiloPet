@@ -10,7 +10,7 @@ import {
 } from '../../../shared/audio';
 import type { MicIdentity } from '../../../shared/audio';
 import type { MicCalibration } from '../../../shared/ipc';
-import { Vad, closeForFloor, floorLevel, thresholdForFloor } from './vad';
+import { Vad, closeForFloor, settledFloor, thresholdForFloor } from './vad';
 import type { VadCloseReason } from './vad';
 
 /**
@@ -35,6 +35,15 @@ const FRAME_MS = 50;
  * con la habitación y con el ventilador del portátil.
  */
 const CALIBRATION_FRAMES = 6;
+
+/**
+ * Frames que se descartan antes de medir el suelo.
+ *
+ * Seis frames, 300 ms: es lo que duraba el pico de apertura medido en la ventana real
+ * apertura. Se descartan **solo para medir el suelo**, no para el audio: esas
+ * muestras siguen en `chunks` y siguen yendo al proveedor.
+ */
+const WARMUP_FRAMES = 6;
 
 /** Voz seguida para abrir la frase. Tres frames: un clic dura uno. */
 const ONSET_MS = 150;
@@ -115,6 +124,14 @@ export interface CaptureResult {
    * hubo voz, esto dice si duró lo que el VAD pide (`onsetMs`).
    */
   readonly onsetHeldMs?: number;
+  /**
+   * Los niveles de los primeros frames, en orden.
+   *
+   * Existen para poder mirar el arranque del stream con datos: el 2026-11-18 el
+   * suelo medido en esos frames era ocho veces el de la misma sala en la prueba, y
+   * con solo el número final no había forma de saber que era un pico de apertura.
+   */
+  readonly startLevels?: readonly number[];
   /** Por qué cerró el VAD. `null` si la soltó un `dispose()` o un `cancel`. */
   readonly closeReason: VadCloseReason | null;
 }
@@ -366,6 +383,7 @@ export class MicrophoneCapture implements VoiceCapture {
           threshold,
           loudest,
           onsetHeldMs: vad?.onsetHeldMs ?? 0,
+          startLevels: calibration.slice(0, WARMUP_FRAMES + calibrationFrames),
           closeReason: vad?.closeReason ?? null,
         });
       };
@@ -387,9 +405,16 @@ export class MicrophoneCapture implements VoiceCapture {
         if (!vad) {
           calibration.push(level);
           // Mientras calibra no se juzga: el umbral todavía no existe.
-          if (calibration.length < calibrationFrames) return;
+          //
+          // El suelo se mide DESPUÉS del arranque del stream, no desde el primer
+          // frame. Medido el 2026-11-18: los tres primeros frames de una sala en
+          // silencio marcaban 0,0055 en crudo mientras la calibración de la misma
+          // sala daba 0,0007. Ese pico de arranque no es ruido de la habitación: es
+          // el micrófono abriéndose, y con un micro flojo es más grande que la voz
+          // —la puerta acababa en 0,079 y la voz entera en 0,05—.
+          if (calibration.length < WARMUP_FRAMES + calibrationFrames) return;
 
-          floor = Math.max(ownFloor ?? 0, floorLevel(calibration));
+          floor = Math.max(ownFloor ?? 0, settledFloor(calibration, WARMUP_FRAMES));
           // El umbral se pone por encima del ruido de AHORA, no del que había
           // cuando se calibró. Medido el 2026-11-16: con el suelo de la prueba
           // (0.0014) el umbral quedaba en 0.0138, por debajo del ambiente real

@@ -823,6 +823,7 @@ export class Interaction {
         threshold: capture?.threshold,
         loudest: capture?.loudest,
         onsetHeldMs: capture?.onsetHeldMs,
+        startLevels: capture?.startLevels,
         durationMs: capture?.durationMs,
         closeReason: capture?.closeReason ?? undefined,
       })

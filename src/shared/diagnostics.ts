@@ -93,6 +93,14 @@ export interface DiagnosticRecord {
    */
   readonly onsetHeldMs?: number;
   /**
+   * Los niveles de los primeros frames de la escucha, tal cual.
+   *
+   * Sirven para ver si el stream arranca con un pico: el 2026-11-18 los tres
+   * primeros frames de una sala en silencio daban 0,0055 en crudo, ocho veces el
+   * suelo de la calibración, y la puerta de entrada quedaba por encima de la voz.
+   */
+  readonly startLevels?: readonly number[];
+  /**
    * Cuánto duró la escucha y por qué cerró.
    *
    * Es lo que distingue «se quedó escuchando» de «cerró bien pero tarde»: sin
