@@ -8,13 +8,14 @@ import {
   type Destination,
   type DestinationMap,
 } from '../../../shared/destinations';
-import type { ParsedCommand } from '../../../shared/grammar';
+import type { ParsedCommand, CloseLevel } from '../../../shared/grammar';
 import {
   actionForDestination,
   nameScore,
   normalizePhrase,
   parseCommand,
 } from '../../../shared/grammar';
+import type { WindowSnapshot } from '../../../shared/accessibility';
 import type { InstalledApp } from '../../../shared/installed';
 import { rankInstalled } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
@@ -271,8 +272,13 @@ export class Orders {
     });
 
     // La frase no se entendió: no hubo acción **ni** pregunta que ofrecer.
+    // Cerrar no entra aquí: «no tengo abierto eso» es una respuesta, no un fallo
+    // de oído, y volver a transcribir no la mejora.
     const missed =
-      detail.parsed !== undefined && detail.parsed !== 'action' && report.state === 'failed';
+      detail.parsed !== undefined &&
+      detail.parsed !== 'action' &&
+      detail.parsed !== 'close' &&
+      report.state === 'failed';
 
     return missed ? { ...report, missed: true } : report;
   }
@@ -286,6 +292,8 @@ export class Orders {
     detail.parsed = parsed.kind;
     detail.known = Object.keys(destinations).length;
     detail.entries = this.learned().length;
+
+    if (parsed.kind === 'close') return this.close(parsed, detail);
 
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
@@ -494,6 +502,65 @@ export class Orders {
    * (D25): así la próxima vez coincide exacto, pero la pregunta y Ajustes siguen
    * hablando del programa y no de lo que escribió el STT.
    */
+  /**
+   * «Cierra …»: localizar lo que se quiere cerrar y cerrarlo (5.3).
+   *
+   * Se baja al nivel más fino que encaje —pestaña antes que ventana— porque
+   * cerrar una ventana entera cuando bastaba una pestaña es un daño que no se
+   * deshace. Con varias coincidencias se pregunta; nunca se elige por parecido.
+   *
+   * Y no se dice «cerrado» porque se pidió: el main comprueba después y contesta
+   * `blocked` si la app sigue ahí pidiendo confirmación.
+   */
+  private async close(
+    command: { readonly target: string; readonly level?: CloseLevel },
+    detail: Detail,
+  ): Promise<OrderReport> {
+    let windows: readonly WindowSnapshot[];
+
+    try {
+      windows = await this.milo.listWindows();
+    } catch {
+      // Mirar y no poder se dice. Devolver una lista vacía sería contestar «no
+      // tengo nada abierto» cuando lo que pasó es que no se pudo mirar.
+      return { message: 'No pude mirar las ventanas.', state: 'failed' };
+    }
+
+    const candidates = closeCandidates(windows, command.target, command.level);
+    detail.target = command.target;
+    detail.candidates = candidates.map((candidate) => candidate.label);
+
+    if (candidates.length === 0) {
+      return { message: `No tengo abierto «${command.target}».`, state: 'failed' };
+    }
+
+    if (candidates.length > 1) {
+      return {
+        message: `Tengo ${candidates.length} que encajan. ¿Cuál cierro?`,
+        state: 'asking',
+        options: candidates,
+      };
+    }
+
+    const [only] = candidates;
+    detail.action = describeAction(only.action);
+
+    const result = await this.milo.execute(only.action);
+    if (!result.ok) detail.failure = result.failure;
+
+    if (result.ok) return { message: 'Cerrado.', state: 'done' };
+
+    return {
+      message:
+        result.failure === 'blocked'
+          ? `No se cerró: «${only.label}» está pidiendo confirmación.`
+          : result.failure === 'changed'
+            ? 'El escritorio cambió. No cerré nada.'
+            : `No pude cerrar «${only.label}».`,
+      state: 'failed',
+    };
+  }
+
   private suggestInstalled(option: Option, heardTarget: string): OrderReport {
     // Un juego se anuncia como juego (D28): «¿Abro Counter-Strike?» no dice si
     // abre el juego o una carpeta, y esa duda cuesta más que una palabra.
@@ -646,6 +713,62 @@ export class Orders {
   }
 }
 
+/**
+ * Qué se puede cerrar con lo dictado, del nivel más fino al más grueso (5.3).
+ *
+ * Si una pestaña encaja, la ventana que la contiene **no** se ofrece: proponer el
+ * daño mayor como alternativa al menor empuja a cerrar de más con una respuesta
+ * que ya era precisa.
+ */
+function closeCandidates(
+  windows: readonly WindowSnapshot[],
+  target: string,
+  level: CloseLevel | undefined,
+): readonly Option[] {
+  const wanted = normalizePhrase(target).split(' ').filter(Boolean);
+  if (wanted.length === 0) return [];
+
+  const candidates: Option[] = [];
+
+  windows.forEach((window, index) => {
+    if (level !== 'window') {
+      const tabs = window.tabs.flatMap((tab, tabIndex) =>
+        includesWords(tab, wanted)
+          ? [
+              {
+                label: tab,
+                action: { kind: 'closeElement' as const, window: index, tab: tabIndex },
+              },
+            ]
+          : [],
+      );
+
+      if (tabs.length > 0) {
+        candidates.push(...tabs);
+        return;
+      }
+    }
+
+    if (level !== 'tab' && includesWords(window.title, wanted)) {
+      candidates.push({ label: window.title, action: { kind: 'closeElement', window: index } });
+    }
+  });
+
+  return candidates.slice(0, MAX_CANDIDATES);
+}
+
+/**
+ * ¿Aparecen todas las palabras dictadas como palabras del nombre?
+ *
+ * Por palabra entera y no por trozo: «fig» no es «figma», y un parecido laxo
+ * aquí cierra ventanas que nadie nombró. Para el parecido difuso ya está el
+ * léxico, que pregunta antes de tocar nada.
+ */
+function includesWords(label: string, wanted: readonly string[]): boolean {
+  const words = new Set(normalizePhrase(label).split(' '));
+  return wanted.every((word) => words.has(word));
+}
+
 function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
   switch (parsed.kind) {
     case 'unknown-target':
@@ -660,10 +783,15 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
     case 'missing-target':
       return parsed.verb === 'move' ? '¿A qué pantalla?' : '¿Qué abro?';
 
+    case 'close':
+      // No se llega aquí: cerrar resuelve antes. Se contesta algo honesto por si
+      // el día de mañana un camino nuevo lo deja caer en el mensaje genérico.
+      return '¿Qué cierro?';
+
     case 'unsupported-verb':
       return parsed.verb === 'shutdown'
         ? 'Apagar el equipo no lo hago.'
-        : 'Cerrar programas todavía no lo hago.';
+        : 'Eso todavía no lo hago.';
 
     case 'unknown-verb':
       return `No te entendí: «${heard.trim()}».`;
@@ -689,6 +817,9 @@ function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: tr
       return result.placement
         ? `Estoy en la pantalla ${result.placement.screen} de ${result.placement.total}.`
         : 'Movido.';
+
+    case 'closeElement':
+      return 'Cerrado.';
   }
 }
 
@@ -707,6 +838,12 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
 
     case 'unsupported':
       return 'Eso todavía no sé hacerlo.';
+
+    case 'changed':
+      return 'El escritorio cambió. No cerré nada.';
+
+    case 'blocked':
+      return 'No se cerró: está pidiendo confirmación.';
 
     case 'unknown':
       return 'No pude abrirlo.';

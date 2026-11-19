@@ -140,6 +140,10 @@ export function describeAction(action: MiloAction): string {
       return `openSteamGame ${action.appid}`;
     case 'moveMilo':
       return `moveMilo ${action.screen}`;
+    case 'closeElement':
+      return action.tab === undefined
+        ? `closeElement ${action.window}`
+        : `closeElement ${action.window}/${action.tab}`;
   }
 }
 

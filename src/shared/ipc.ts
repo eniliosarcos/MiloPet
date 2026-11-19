@@ -232,7 +232,16 @@ export type SetKeyResult = { ok: true; status: SttStatus } | { ok: false; failur
  * pedir una pantalla que no hay. `unsupported` es una acción que el catálogo
  * acepta pero para la que todavía no hay ejecutor.
  */
-export type ActionFailure = 'invalid' | 'missing' | 'no-screen' | 'unsupported' | 'unknown';
+export type ActionFailure =
+  | 'invalid'
+  | 'missing'
+  | 'no-screen'
+  | 'unsupported'
+  | 'unknown'
+  /** El escritorio cambió entre la foto y el cierre: no se tocó nada. */
+  | 'changed'
+  /** Se pidió cerrar y el elemento sigue ahí: la app está pidiendo confirmación. */
+  | 'blocked';
 
 /** Dónde quedó Milo al moverse: su número de pantalla y cuántas hay en total. */
 export interface ScreenPlacement {

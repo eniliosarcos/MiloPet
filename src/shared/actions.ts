@@ -52,8 +52,24 @@ export interface OpenSteamGameAction {
   readonly appid: number;
 }
 
+/**
+ * Cerrar una ventana o una pestaña ya localizada (5.3).
+ *
+ * Lleva **índices**, no nombres: el proceso main es el único que sabe qué había
+ * cuando se ofreció el cierre, y compara los títulos antes de tocar nada. Un
+ * índice inventado no cierra «otra cosa»: no coincide y se rechaza.
+ */
+export interface CloseElementAction {
+  readonly kind: 'closeElement';
+  /** Posición de la ventana en la última foto del escritorio. */
+  readonly window: number;
+  /** Posición de la pestaña dentro de esa ventana. Ausente: se cierra la ventana. */
+  readonly tab?: number;
+}
+
 /** Todo lo que Milo puede ejecutar hoy. Si un caso no está aquí, no se ejecuta. */
-export type MiloAction = OpenUrlAction | OpenAppAction | MoveMiloAction | OpenSteamGameAction;
+export type MiloAction =
+  OpenUrlAction | OpenAppAction | MoveMiloAction | OpenSteamGameAction | CloseElementAction;
 
 /**
  * Por qué se rechazó algo que decía ser una acción.
@@ -62,7 +78,7 @@ export type MiloAction = OpenUrlAction | OpenAppAction | MoveMiloAction | OpenSt
  * esquema era `javascript:`" de "la URL no parsea". Las dos cosas significan lo
  * mismo en la burbuja: solo abro enlaces http o https.
  */
-export type ActionRejection = 'kind' | 'url' | 'app' | 'appid' | 'screen';
+export type ActionRejection = 'kind' | 'url' | 'app' | 'appid' | 'screen' | 'element';
 
 /** Resultado de validar algo que viene de fuera. El rechazo viaja, no se lanza. */
 export type ParsedAction =
@@ -156,11 +172,34 @@ export function parseAction(value: unknown): ParsedAction {
         : { ok: false, rejection: 'appid' };
     }
 
+    case 'closeElement': {
+      const window = candidate['window'];
+      const tab = candidate['tab'];
+
+      // Índices, no nombres: el main los contrasta con la foto que él mismo
+      // ofreció. Un negativo o un decimal no es una posición y no se "arregla".
+      if (!isIndex(window)) return { ok: false, rejection: 'element' };
+      if (tab !== undefined && !isIndex(tab)) return { ok: false, rejection: 'element' };
+
+      return {
+        ok: true,
+        action:
+          tab === undefined
+            ? { kind: 'closeElement', window: window as number }
+            : { kind: 'closeElement', window: window as number, tab: tab as number },
+      };
+    }
+
     // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no
     // conozcamos: el catálogo es cerrado y no tiene casos "parecidos".
     default:
       return { ok: false, rejection: 'kind' };
   }
+}
+
+/** Un índice de lista: entero y no negativo. Cero es la primera ventana. */
+function isIndex(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 /**

@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import type { MiloAction } from '../../../shared/actions';
-import type { MiloBridge } from '../../../shared/ipc';
+import type { WindowSnapshot } from '../../../shared/accessibility';
+import type { ActionResult, MiloBridge } from '../../../shared/ipc';
 import type { LexiconEntry } from '../../../shared/lexicon';
 import { MILO } from '../milo/milo-bridge';
 import { Orders } from './orders';
@@ -146,5 +147,97 @@ describe('Orders.confirm', () => {
     expect(report.message).toContain('No lo guardé');
     // Sin recibo no hay nada que deshacer, y la próxima vez vuelve a preguntar.
     expect(report.learned).toBeUndefined();
+  });
+});
+
+describe('Orders.run al cerrar', () => {
+  const chromeWindow = (title: string, tabs: readonly string[] = []): WindowSnapshot => ({
+    title,
+    processId: 14480,
+    className: 'Chrome_WidgetWin_1',
+    tabs,
+  });
+
+  function bridgeWithWindows(
+    executed: MiloAction[],
+    windows: readonly WindowSnapshot[],
+    reply: ActionResult = { ok: true },
+  ): MiloBridge {
+    return {
+      ...bridgeWith(executed),
+      async listWindows() {
+        return windows;
+      },
+      async execute(action: MiloAction) {
+        executed.push(action);
+        return reply;
+      },
+    } as unknown as MiloBridge;
+  }
+
+  function testbed(bridge: MiloBridge): void {
+    TestBed.configureTestingModule({ providers: [{ provide: MILO, useValue: bridge }] });
+  }
+
+  it('cierra la pestaña cuando una sola encaja', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithWindows(executed, [
+        chromeWindow('Tablero - JIRA - Google Chrome', ['Figma', 'Tablero - JIRA', 'Bitbucket']),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('cierra la pestaña de jira');
+
+    // La pestaña, no la ventana: se baja al nivel más fino que encaja.
+    expect(executed).toEqual([{ kind: 'closeElement', window: 0, tab: 1 }]);
+    expect(report.state).toBe('done');
+    expect(report.message).toBe('Cerrado.');
+  });
+
+  it('pregunta cuál cerrar cuando varias ventanas coinciden', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithWindows(executed, [
+        chromeWindow('Discord - Google Chrome', ['Discord']),
+        chromeWindow('#las-que-rinden - Google Chrome'),
+        chromeWindow('Spotify Free - Google Chrome'),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('cierra chrome');
+
+    // Cerrar todas de un golpe sería el daño que el plural explícito evita.
+    expect(executed).toHaveLength(0);
+    expect(report.state).toBe('asking');
+    expect(report.options).toHaveLength(3);
+  });
+
+  it('no dice «cerrado» cuando la app está pidiendo confirmación', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithWindows(executed, [chromeWindow('Spotify Free')], {
+        ok: false,
+        failure: 'blocked',
+      }),
+    );
+
+    const report = await TestBed.inject(Orders).run('cierra spotify');
+
+    expect(executed).toHaveLength(1);
+    expect(report.message).toContain('pidiendo confirmación');
+    expect(report.message).not.toBe('Cerrado.');
+  });
+
+  it('dice que no lo tiene abierto y no lo cuenta como fallo de oído', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithWindows(executed, []));
+
+    const report = await TestBed.inject(Orders).run('cierra jira');
+
+    expect(executed).toHaveLength(0);
+    expect(report.message).toBe('No tengo abierto «jira».');
+    // Volver a transcribir no mejora un «no está abierto».
+    expect(report.missed).toBeUndefined();
   });
 });

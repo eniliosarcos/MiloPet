@@ -57,9 +57,7 @@ describe('normalizePhrase', () => {
   it('el verbo del reintento manda sobre el de la primera pasada', () => {
     // Si la segunda pasada trae verbo, es el que vale: se dijo dos veces y la
     // última es la que el usuario acaba de repetir.
-    expect(parseCommand('cierra spotify', destinations, 'abre spotyfy').kind).toBe(
-      'unsupported-verb',
-    );
+    expect(parseCommand('cierra spotify', destinations, 'abre spotyfy').kind).toBe('close');
   });
 });
 
@@ -293,15 +291,31 @@ describe('parseCommand', () => {
     });
   });
 
-  it('reconoce cerrar y apagar para poder decir que no se hacen', () => {
-    expect(parse('cierra spotify')).toEqual({ kind: 'unsupported-verb', verb: 'close' });
+  it('reconoce cerrar con su objeto y apagar como «no se hace»', () => {
+    expect(parse('cierra spotify')).toEqual({ kind: 'close', target: 'spotify' });
     expect(parse('apaga el ordenador')).toEqual({ kind: 'unsupported-verb', verb: 'shutdown' });
+  });
+
+  it('se queda con el nivel cuando se dice qué se cierra', () => {
+    // Sin esta pista, quien busca baja al nivel más fino que encaje y podría
+    // cerrar la ventana entera cuando se pidió una pestaña.
+    expect(parse('cierra la pestaña de jira')).toEqual({
+      kind: 'close',
+      target: 'jira',
+      level: 'tab',
+    });
+    expect(parse('cierra la ventana de spotify')).toEqual({
+      kind: 'close',
+      target: 'spotify',
+      level: 'window',
+    });
+    expect(parse('cierra la pestaña')).toEqual({ kind: 'missing-target', verb: 'close' });
   });
 
   it('tolera la letra que el dictado cambia en el verbo', () => {
     // Con seseo, "cierra" y "sierra" suenan igual y el proveedor escribe la
     // segunda: sin esta tolerancia, el verbo nunca se reconoce en esas voces.
-    expect(parse('sierra spotify')).toEqual({ kind: 'unsupported-verb', verb: 'close' });
+    expect(parse('sierra spotify')).toEqual({ kind: 'close', target: 'spotify' });
     expect(parse('habre youtube')).toEqual({
       kind: 'action',
       action: { kind: 'openUrl', url: 'https://youtube.com' },

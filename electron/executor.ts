@@ -4,6 +4,7 @@ import { shell } from 'electron';
 
 import type { ActionResult } from '../src/shared/ipc';
 import type { MiloAction } from '../src/shared/actions';
+import { closeElement } from './accessibility';
 import { moveWindowToScreen } from './window';
 
 /**
@@ -26,6 +27,11 @@ export async function executeAction(action: MiloAction): Promise<ActionResult> {
 
     case 'openSteamGame':
       return openSteamGame(action.appid);
+
+    case 'closeElement':
+      // El cierre se comprueba dentro: devuelve `blocked` si la app sigue ahí
+      // pidiendo confirmación, en vez de dar por hecho que cerró.
+      return closeElement(action);
 
     case 'moveMilo': {
       const outcome = moveWindowToScreen(action.screen);

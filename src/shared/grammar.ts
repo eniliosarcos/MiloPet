@@ -55,6 +55,18 @@ export type ParsedCommand =
     }
   /** El verbo se entiende y no hay objeto: "abre". */
   | { readonly kind: 'missing-target'; readonly verb: CommandVerb }
+  /**
+   * Cerrar algo que está abierto (5.3).
+   *
+   * `level` es la pista que dio el usuario —«la pestaña de», «la ventana de»— y
+   * viaja tal cual: sin ella, quien decide baja al nivel más fino que encaje;
+   * con ella, no se sube ni se baja de ese nivel.
+   */
+  | {
+      readonly kind: 'close';
+      readonly target: string;
+      readonly level?: CloseLevel;
+    }
   /** El verbo se reconoce a propósito para poder decir que no se hace. */
   | { readonly kind: 'unsupported-verb'; readonly verb: CommandVerb }
   /** No se entendió ni el verbo. */
@@ -82,6 +94,25 @@ const VERBS: Readonly<Record<string, CommandVerb>> = {
   apaga: 'shutdown',
   apagar: 'shutdown',
   apagame: 'shutdown',
+};
+
+/**
+ * Niveles en los que se puede cerrar algo.
+ *
+ * No incluye «programa» a propósito: un programa sin ventana se cierra por
+ * proceso, y esa decisión no la toma la gramática. Aquí solo se reconoce lo que
+ * el usuario nombra: una pestaña o una ventana.
+ */
+export type CloseLevel = 'tab' | 'window';
+
+/** Lo que se dice antes del objeto para decir qué se está cerrando. */
+const CLOSE_LEVELS: Readonly<Record<string, CloseLevel>> = {
+  pestana: 'tab',
+  pestanas: 'tab',
+  tab: 'tab',
+  tabs: 'tab',
+  ventana: 'window',
+  ventanas: 'window',
 };
 
 /**
@@ -333,10 +364,15 @@ export function parseCommand(
 
   if (!verb) return { kind: 'unknown-verb' };
 
-  // Cerrar y apagar se reconocen para poder contestar "eso todavía no lo hago".
-  // Es mejor que un "no te entendí", que mandaría a repetir una frase que estaba
-  // perfectamente clara.
-  if (verb === 'close' || verb === 'shutdown') return { kind: 'unsupported-verb', verb };
+  // Cerrar y apagar se reconocen para poder contestar. Cerrar ya se hace (5.3);
+  // apagar sigue siendo un «eso todavía no lo hago» explícito, que es mejor que
+  // un «no te entendí» mandando a repetir una frase perfectamente clara.
+  if (verb === 'close') {
+    const close = readClose(rest);
+    return close === null ? { kind: 'missing-target', verb } : { kind: 'close', ...close };
+  }
+
+  if (verb === 'shutdown') return { kind: 'unsupported-verb', verb };
 
   if (verb === 'move') {
     const screen = screenFrom(rest);
@@ -675,6 +711,30 @@ function sameWord(one: string, other: string): boolean {
  */
 export function normalizeAlias(text: string): string {
   return cleanTarget(normalizePhrase(text).split(' ').filter(Boolean));
+}
+
+/**
+ * Interpreta el objeto de un «cierra».
+ *
+ * Además del nombre se lleva la pista del nivel, cuando se dice («la pestaña
+ * de»). Sin pista, el nombre va tal cual y quien busca baja al nivel más fino
+ * que encaje: es la regla del 5.3, y por eso no se rellena aquí.
+ */
+function readClose(tokens: readonly string[]): { target: string; level?: CloseLevel } | null {
+  let index = 0;
+  while (index < tokens.length && LEADING_ARTICLES.has(tokens[index])) index += 1;
+
+  const first = tokens[index];
+  const level = first === undefined ? undefined : CLOSE_LEVELS[first];
+  let rest = level === undefined ? tokens.slice(index) : tokens.slice(index + 1);
+
+  // «la pestaña **de** jira»: el enlace no es parte del nombre.
+  if (level !== undefined && (rest[0] === 'de' || rest[0] === 'del')) rest = rest.slice(1);
+
+  const target = cleanTarget(rest);
+  if (target.length === 0) return null;
+
+  return level === undefined ? { target } : { target, level };
 }
 
 /** Quita lo que acompaña al objeto sin serlo y devuelve el nombre limpio. */
