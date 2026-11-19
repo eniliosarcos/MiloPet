@@ -265,16 +265,27 @@ try {
 /**
  * Trae la ventana al frente.
  *
- * `SetFocus()` es lo más cerca que hay de «mírame» en accesibilidad: no cambia
- * nada dentro y no pulsa nada. Si el sistema no deja robarte el foco, no pasa
- * nada grave — se contesta que sí y la ventana sigue donde estaba.
+ * `SetFocus()` de UIA no sirve aquí: sobre una ventana de nivel superior contesta
+ * «el elemento de destino no puede recibir el foco» (medido el 2026-11-19 en
+ * Paint). Se usa `SetForegroundWindow` de Win32, que es la operación del sistema
+ * para esto, precedida de `ShowWindow(SW_RESTORE)` por si estaba minimizada.
  */
 const SHOW_WINDOW = String.raw`
 ${PREAMBLE}
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class MiloWin {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int command);
+}
+'@
 ${WINDOWS}
 try {
-  $list[__WINDOW__].SetFocus()
-  '{"ok":true}'
+  $handle = [IntPtr]$list[__WINDOW__].Current.NativeWindowHandle
+  [MiloWin]::ShowWindow($handle, 9) | Out-Null
+  $raised = [MiloWin]::SetForegroundWindow($handle)
+  if ($raised) { '{"ok":true}' } else { '{"ok":false,"reason":"unsupported"}' }
 } catch {
   '{"ok":false,"reason":"unsupported"}'
 }
@@ -379,8 +390,20 @@ export async function closeElements(
  * fiable de «quedó delante». Se contesta que se pidió, que es lo que pasó.
  */
 export async function showWindow(window: number): Promise<ActionResult> {
+  // El índice se resuelve **ahora**, no cuando se ofreció: entre la oferta y el
+  // «sí» pueden pasar segundos y abrirse o cerrarse ventanas. Apuntar al índice
+  // viejo traería otra ventana al frente (medido el 2026-11-19).
+  const expected = lastSnapshot[window];
+  if (expected === undefined) return { ok: false, failure: 'changed' };
+
+  const now = await readWindows();
+  const index = now.findIndex((candidate) => candidate.title === expected.title);
+  if (index === -1) return { ok: false, failure: 'changed' };
+
+  lastSnapshot = now;
+
   try {
-    const raw = await runScript(SHOW_WINDOW.replaceAll('__WINDOW__', String(window)));
+    const raw = await runScript(SHOW_WINDOW.replaceAll('__WINDOW__', String(index)));
     const outcome = JSON.parse(raw) as { ok?: boolean };
     return outcome.ok === true ? { ok: true } : { ok: false, failure: 'unsupported' };
   } catch {
