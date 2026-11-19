@@ -324,6 +324,26 @@ el proveedor devuelve vacío). Ahí sí reintenta con la verdad por delante: «N
   veces la etiqueta hizo concluir dos veces lo contrario de lo que pasó. Si el nombre
   del campo no describe el contenido, el registro miente aunque los datos sean ciertos.
 
+### El «no» no dejaba rastro, y eso lo volvía imposible de verificar
+
+**Medido el 2026-11-19, al volver sobre el corte:** el registro tenía 76 respuestas
+—35 `done`, 41 `unrecognized`— y **ni un solo «no»**. No era que no se hubiera
+probado: `ask` y `choose` cerraban con `settle()` sin escribir nada, y
+`diagnoseAnswer` solo se llamaba en los caminos de silencio y de respuesta no
+entendida. El «sí» dejaba huella porque pasa por `Orders.confirm`; el «no» era el
+único de los tres que se iba sin firmar.
+
+Corregido en `2797870`: `dismissed` es un `outcome` nuevo en
+`src/shared/diagnostics.ts` y las dos ramas escriben su línea con lo transcrito en
+`heard`. `shouldPersist` no lo guarda en la app instalada —un «no» no es un fallo,
+no debe engordar el archivo— y en desarrollo sí, que es donde se lee. Dos tests en
+`app.spec.ts`: el «no» de la pregunta y el de la lista.
+
+**Lo que queda del 5.2:** treinta segundos de ventana. Dictar algo que no resuelva,
+contestar «no» y ver la línea `{"event":"answer","outcome":"dismissed","heard":"no"}`
+en `log-errors.log`. Hasta que exista en un archivo real, el «no» sigue sin
+evidencia, no porque falle, sino porque hasta hoy era indecible.
+
 ### Un fallo abierto, sin esconder
 
 **El umbral de la respuesta: se deja como está, a propósito.** Es un valor fijo
@@ -346,6 +366,8 @@ resulta que solo se alcanza con la copia vieja en memoria.
 ### Qué mira el registro
 
 - Cada intento deja un evento `answer` con `said` (lo que se oyó) y `outcome`.
+  Un `dismissed` es un «no» o un «cancela» que se entendió: cierra la pregunta sin
+  ejecutar y no es un fallo.
 - Un `failure: silent` o `timeout` en `answer` es un fallo **de oído** en la ventana
   corta de una respuesta (8 s, umbral fijo en `MIN_THRESHOLD`): eso es lo que este
   corte tiene que destapar o descartar.

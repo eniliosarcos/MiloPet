@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — El «no» deja constancia en el registro · fix
+
+**Qué:** `DiagnosticOutcome` gana `dismissed` y las dos ramas que cierran una pregunta con «no» o «cancela» escriben su línea `answer` con lo transcrito; en la app instalada no se guarda, porque no es un fallo.
+**Por qué:** el registro tenía 76 respuestas y ni un «no»: el camino que funcionaba era el único mudo, así que probarlo no dejaba prueba. Se destapó buscando el «no» del 5.2, que se creía pendiente de probar.
+**Tocó:** `src/shared/diagnostics.ts`, `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-5.md`.
+**Aprendido:** un registro que solo escribe fallos convierte los aciertos en rumores. El «sí» dejaba huella por pasar por `Orders.confirm`; nadie notó que el «no» no pasaba por ahí.
+**Commits:** `2797870`
+
 ### 2026-11-19 — La documentación se pone al día con lo de hoy · docs
 
 **Qué:** README, AGENTS, ARQUITECTURA y RECORRIDO dejan de describir el audio, el guardado y el estado del micrófono como estaban antes: ganancia en el grafo, normalización por frase, AGC apagado, todo en una carpeta y el 5.1 cerrado. El backlog avisa de que su plan del 5.1 es un plan, no el estado.
