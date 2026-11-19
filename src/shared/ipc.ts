@@ -7,6 +7,7 @@
  */
 
 import type { MiloAction } from './actions';
+import type { WindowSnapshot } from './accessibility';
 import type { DiagnosticRecord } from './diagnostics';
 import type { InstalledApp } from './installed';
 import type {
@@ -37,6 +38,8 @@ export const CHANNELS = {
   hotkeyStatus: 'milo:hotkey-status',
   /** renderer -> main: los programas instalados que hay en el equipo. */
   installedApps: 'milo:installed-apps',
+  /** renderer -> main: las ventanas abiertas ahora, con sus pestañas (UI Automation). */
+  windows: 'milo:windows',
   /** renderer -> main: empieza un arrastre; el main fija el punto de origen. */
   dragStart: 'milo:drag-start',
   /** renderer -> main: ha habido movimiento; el main relee el cursor y mueve. */
@@ -329,6 +332,16 @@ export interface MiloBridge {
    * abierto no obligue a reiniciar.
    */
   getInstalledApps(): Promise<InstalledApp[]>;
+
+  /**
+   * Las ventanas abiertas ahora mismo, con sus pestañas.
+   *
+   * Las lee el proceso main por UI Automation (D52); el renderer no puede mirar
+   * el escritorio, solo emparejar nombres con esta foto. Si el puente falla, la
+   * promesa rechaza: una lista vacía significa «no hay ventanas», y confundir
+   * eso con «no pude mirar» convertiría un error en una respuesta.
+   */
+  listWindows(): Promise<readonly WindowSnapshot[]>;
 
   /**
    * Cómo quedó el atajo de arranque. `null` significa "registrado bien".

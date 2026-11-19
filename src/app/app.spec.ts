@@ -103,6 +103,11 @@ function createFakeBridge() {
     async getInstalledApps() {
       return installed;
     },
+    async listWindows() {
+      // Sin ventanas: los tests de esta capa no miran el escritorio. La lectura
+      // por accesibilidad se prueba en `accessibility.spec.ts` y en la ventana.
+      return [];
+    },
     async diagnose(record) {
       diagnosed.push(record);
       return true;

@@ -14,6 +14,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 import type { MiloAction } from '../src/shared/actions';
+import type { WindowSnapshot } from '../src/shared/accessibility';
 import type { InstalledApp } from '../src/shared/installed';
 import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import type {
@@ -43,6 +44,7 @@ const CH = {
   setHotkey: 'milo:set-hotkey',
   hotkeyStatus: 'milo:hotkey-status',
   installedApps: 'milo:installed-apps',
+  windows: 'milo:windows',
   dragStart: 'milo:drag-start',
   dragMove: 'milo:drag-move',
   dragEnd: 'milo:drag-end',
@@ -99,6 +101,8 @@ const bridge: MiloBridge = {
   getStartupHotkey: () => ipcRenderer.invoke(CH.hotkeyStatus) as Promise<HotkeyRegistration | null>,
 
   getInstalledApps: () => ipcRenderer.invoke(CH.installedApps) as Promise<InstalledApp[]>,
+
+  listWindows: () => ipcRenderer.invoke(CH.windows) as Promise<readonly WindowSnapshot[]>,
 
   diagnose: (record) => ipcRenderer.invoke(CH.diagnose, record) as Promise<boolean>,
 

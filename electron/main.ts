@@ -21,6 +21,7 @@ import {
   type TranscribeResult,
 } from '../src/shared/ipc';
 import { discoverInstalledApps } from './app-index';
+import { listWindows } from './accessibility';
 import { readConfig, resetConfigCache, writeConfig } from './config';
 import { carryDataFiles, ensureDataRoot, setDataRoot } from './data-root';
 import { carryDiagnostics, recordDiagnostic } from './diagnostics';
@@ -133,6 +134,11 @@ function registerIpc(): void {
   // Lo instalado se lee en cada llamada, sin caché: un índice guardado miente en
   // cuanto el usuario instala o desinstala algo (D20 de la fase 4).
   ipcMain.handle(CHANNELS.installedApps, () => discoverInstalledApps());
+
+  // La foto del escritorio se pide por orden y no se cachea: una lista guardada
+  // mentiría en cuanto se abre o cierra una ventana, que es justo lo que se va a
+  // hacer con ella. Si el puente falla, el error viaja y el renderer lo dice.
+  ipcMain.handle(CHANNELS.windows, () => listWindows());
 
   // El diagnóstico se escribe al lado del léxico. Un fallo aquí no puede romper
   // una orden: se contesta `false` y la vida sigue.

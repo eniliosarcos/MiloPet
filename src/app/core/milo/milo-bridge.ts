@@ -81,6 +81,11 @@ function createBrowserBridge(): MiloBridge {
       // Milo se comporta como antes, solo con el léxico.
       return [];
     },
+    async listWindows() {
+      // En un navegador no hay escritorio que mirar. Se devuelve una lista vacía
+      // —«no hay ventanas»— y no un fallo: aquí no existe el puente, no está roto.
+      return [];
+    },
     async diagnose() {
       // Sin proceso main no hay archivo al que escribir. Se contesta `false`
       // (no se guardó) en vez de fingir que sí.
