@@ -12,7 +12,7 @@ de toda acción privilegiada. **El renderer nunca toca Node.**
 > [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md). El registro de cambios está en
 > [`HISTORIAL.md`](HISTORIAL.md).
 
-## Estado: fase 4 cerrada, fase 5 en marcha
+## Estado: fase 5 en marcha (5.1 cerrado, 5.2 en pruebas)
 
 Lo que ya funciona:
 
@@ -24,6 +24,10 @@ Lo que ya funciona:
   Milo duda, que mueve tanto al personaje como a la burbuja de texto.
 - **Micrófono real.** `listening` dura lo que dura tu frase: el VAD la cierra al
   dejar de hablar, sin botón de parar.
+- **Calibración del micrófono.** En Ajustes → Micrófono se mide tu voz y el ruido de
+  la habitación con una barra en vivo; el recorte que deja la barra en verde es el que
+  se aplica al dictar, y solo si el micrófono activo es el que se midió. Cada frase se
+  normaliza además por su cuenta, así que hablar de lejos no la vuelve muda.
 - **Transcripción.** El audio de la frase va a Deepgram y la burbuja enseña lo
   que dijo. La clave la pone cada usuario y se guarda cifrada.
 - **Órdenes.** Se le habla en imperativo y hace una cosa: abrir una web, abrir un
@@ -32,8 +36,8 @@ Lo que ya funciona:
   encuentra lo que está instalado aunque nunca se lo hayas enseñado.
 - **Lista de candidatos.** Si hay varios parecidos, tres filas por página: un número
   elige, «otros» pasa la página. Los juegos de Steam se abren por su `appid`.
-- **Léxico.** Aprende nombres en Ajustes, los enseña, los borra y se puede elegir
-  dónde vive el archivo.
+- **Léxico.** Aprende nombres en Ajustes, los enseña y los borra. Su archivo vive en
+  la carpeta de Milo, la misma que los ajustes y el registro.
 - **Confirmación hablada.** Cuando duda, Milo pregunta y escucha un «sí», un «no»
   o un «cancela» sin que toques nada.
 - **Registro de diagnóstico.** Un `log-errors.log` junto al léxico guarda lo que oyó
@@ -45,8 +49,9 @@ Lo que **todavía no** hace:
   objeto, y lo que no entiende lo dice con el eco de lo oído.
 - No cierra programas ni apaga el equipo (fase 5).
 - No habla: no hay voz de salida.
-- No ajusta la ganancia del micrófono: si tu micro entrega muy bajo, algunas
-  respuestas cortas se pierden (fase 5, con el alta de la persona).
+- No encuentra las apps modernas de Windows: el índice solo lee accesos del menú
+  Inicio, y Calculadora, Configuración o Fotos no tienen ninguno. «Abre calculadora»
+  contesta que no la conoce, y es verdad.
 
 ## Qué le puedes pedir
 
@@ -66,16 +71,19 @@ por medio.
 
 ## Dónde vive lo que aprende
 
-El léxico (`alias → destino`) está en `Documentos\Milo\lexicon.json` por defecto,
-y en Ajustes se elige otra carpeta si prefieres tenerlo a mano o en un respaldo.
-No es un secreto, así que no va cifrado; la clave de voz sí, y sigue en
-`userData\secrets\`. Si lo mueves a mano, el puntero de `config.json` deja de
-encontrar el archivo y Milo arranca con la semilla: se cambia de carpeta desde
-Ajustes, que escribe el archivo nuevo, lo relee y recién entonces borra el viejo.
+Todo lo de Milo vive en **una sola carpeta**: el léxico (`alias → destino`), el
+registro, los ajustes y la clave cifrada. Por defecto es `Documentos\Milo`, y en
+Ajustes → **Dónde guarda todo lo de Milo** se elige otra si prefieres tenerlo a mano o
+en un respaldo: moverla se lleva las cuatro cosas juntas.
 
-Junto al léxico vive `log-errors.log`, el registro de diagnóstico: qué oyó y qué
-hizo con ello. Se muda con el léxico cuando cambias de carpeta, y si en el destino ya
-había uno, se añade al final para no borrar la sesión anterior.
+Fuera de esa carpeta solo queda `%APPDATA%\milo-pet\location.json`, que apunta a
+dónde está. Es una línea y no puede vivir dentro, porque un config no puede decir
+dónde está el config. Si esa carpeta no está al arrancar (un disco externo sin
+conectar), Milo arranca sin configuración.
+
+`log-errors.log` es el registro de diagnóstico: qué oyó y qué hizo con ello. Se muda
+con la carpeta, y si en el destino ya había uno, se añade al final para no borrar la
+sesión anterior.
 
 ## Configurar la voz
 
@@ -87,8 +95,8 @@ sacar cualquiera. La pone cada usuario, gratis:
 2. Clic derecho sobre Milo → **Ajustes** → pega la clave → Guardar.
 
 Se valida contra la API antes de aceptarla y se guarda cifrada con `safeStorage`
-(DPAPI en Windows) en `%APPDATA%\milo-pet\secrets\deepgram.bin` en desarrollo, y
-en `%APPDATA%\MiloPet` en el build empaquetado. **Nunca** en `config.json`.
+(DPAPI en Windows) en `secrets\deepgram.bin`, dentro de la carpeta de Milo.
+**Nunca** en `config.json`.
 
 Esa clave es portable entre equipos, pero el archivo cifrado no: en otra máquina
 hay que volver a pegarla. Para borrarla, el mismo botón de Ajustes.

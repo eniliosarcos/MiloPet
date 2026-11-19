@@ -227,6 +227,21 @@ Está obsoleto, pero sigue vivo y no obliga a servir un `AudioWorklet` aparte ni
 tocar el CSP. Si algún día desaparece, el sustituto es un worklet como archivo
 estático, no como `blob:`.
 
+Del `MediaStreamAudioSourceNode` cuelga **un `GainNode`**, y de ese `GainNode` cuelgan
+las dos ramas: el analizador del VAD y el procesador que alimenta al STT. La ganancia
+va en el grafo y no multiplicada en JavaScript porque el analizador entrega bytes de
+8 bits: con un micro flojo, la señal cruda son décimas de cuenta y lo que se mediría
+es el suelo del cuantizador, no la habitación (medido el 2026-11-18: 0,0054 en el VAD
+contra 0,0007 en el medidor de Ajustes, la misma sala). El `autoGainControl` de
+Chromium va **apagado** (D51): movía el nivel por su cuenta mientras nuestro recorte
+también lo movía.
+
+Antes de mandar la frase se **normaliza**: se mide su percentil 90 y se lleva al nivel
+objetivo dentro de una banda ×0,5–×4, recortada además por el pico para no empujarla
+al tramo no lineal del limitador. La ganancia de la calibración es una perilla por
+sesión; la voz cambia de una frase a otra, y sin esto un dictado dicho de lejos vuelve
+vacío. El factor queda en el registro como `normalization`.
+
 El umbral de una **orden** no es fijo: los primeros 300 ms miden el ruido de fondo
 (percentil 25, no mediana: quien habla en el acto mete su voz en la calibración y la
 mediana subiría el umbral por encima de su propia voz, D38) y el umbral sale de ahí,
@@ -265,7 +280,7 @@ El recorrido de la clave, de la ventana al disco:
 1. El usuario pega la clave y pulsa Guardar.
 2. `setSttKey` la manda al main; el renderer no la vuelve a ver.
 3. El main la valida con `GET /v1/auth/token` antes de guardarla.
-4. `secrets.ts` la cifra con `safeStorage` en `userData/secrets/deepgram.bin`.
+4. `secrets.ts` la cifra con `safeStorage` en `secrets/deepgram.bin`, dentro de la carpeta de Milo.
 5. `getSttStatus` solo responde `{ configured: true, provider: 'deepgram' }`.
 
 Si el sistema no puede cifrar, no se guarda nada. Y si el archivo se cifró con
@@ -539,9 +554,9 @@ que tenga un `+` y, si falla el registro, informa el caso accionable: elige otra
 
 ### `config.ts` — los ajustes
 
-Un JSON en `app.getPath('userData')`. Simple a propósito. Y con una advertencia
+Un JSON en la carpeta de Milo, la que decide `data-root.ts` (`Documentos\Milo` por defecto). Simple a propósito. Y con una advertencia
 escrita en el propio archivo: **las API keys no van aquí nunca**. Viven cifradas
-con `safeStorage` (DPAPI en Windows) en `userData/secrets/`, y el renderer no las
+con `safeStorage` (DPAPI en Windows) en `secrets/`, y el renderer no las
 recibe de vuelta (ver la sección 3).
 
 ### `executor.ts` — las manos
@@ -650,6 +665,7 @@ datos del usuario.
         ▼
 6. core/audio/capture.ts     getUserMedia → calibra 300 ms → VAD por frame
         │                    (real: el silencio cierra la frase, no un timer)
+        │                    al cerrar: recorta extremos y normaliza la frase
         ▼
 7. core/interaction/         state = 'thinking' y manda el PCM al main
         │
@@ -727,7 +743,7 @@ recorrer la frontera.
 
 1. **Cambiar el atajo por defecto.**
    Toca `DEFAULT_HOTKEY` en `src/shared/ipc.ts`. Borra `config.json` de
-   `userData` para que se regenere. Si además renombras un canal, el build debe
+   la carpeta de Milo para que se regenere. Si además renombras un canal, el build debe
    fallar por el `satisfies`.
 
 2. **Añadir un estado nuevo.**

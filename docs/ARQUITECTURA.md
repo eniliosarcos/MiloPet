@@ -219,18 +219,19 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 
 ### Proceso main (privilegiado)
 
-| Archivo                     | Responsabilidad                                                                     |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| `electron/main.ts`          | Ciclo de vida, instancia única, registro de handlers IPC.                           |
-| `electron/executor.ts`      | Ejecuta una acción ya validada: abrir web, lanzar programa o mover a Milo.          |
-| `electron/lexicon-store.ts` | Dueño de `lexicon.json`: leer, añadir, borrar, mover de carpeta. Escritura atómica. |
-| `electron/window.ts`        | Crea la ventana; posición guardada, transparencia, always-on-top, click-through.    |
-| `electron/settings.ts`      | La ventana de ajustes: misma build, query distinta.                                 |
-| `electron/hotkey.ts`        | Registra el atajo global; informa si otro programa ya lo tiene.                     |
-| `electron/config.ts`        | Lee/escribe `config.json` en `app.getPath('userData')`.                             |
-| `electron/secrets.ts`       | Claves cifradas con `safeStorage`. Nunca en `config.json`.                          |
-| `electron/stt/`             | Voz a texto: interfaz `Transcriber` + implementación de Deepgram.                   |
-| `electron/preload.ts`       | Puente. Traduce métodos del `MiloBridge` a mensajes IPC concretos.                  |
+| Archivo                     | Responsabilidad                                                                        |
+| --------------------------- | -------------------------------------------------------------------------------------- |
+| `electron/main.ts`          | Ciclo de vida, instancia única, registro de handlers IPC.                              |
+| `electron/executor.ts`      | Ejecuta una acción ya validada: abrir web, lanzar programa o mover a Milo.             |
+| `electron/lexicon-store.ts` | Dueño de `lexicon.json`: leer, añadir, borrar, mover de carpeta. Escritura atómica.    |
+| `electron/window.ts`        | Crea la ventana; posición guardada, transparencia, always-on-top, click-through.       |
+| `electron/settings.ts`      | La ventana de ajustes: misma build, query distinta.                                    |
+| `electron/hotkey.ts`        | Registra el atajo global; informa si otro programa ya lo tiene.                        |
+| `electron/config.ts`        | Lee/escribe `config.json` en la carpeta de Milo (`electron/data-root.ts`).             |
+| `electron/data-root.ts`     | Decide la carpeta de Milo, la apunta en `location.json` y muda los datos de `AppData`. |
+| `electron/secrets.ts`       | Claves cifradas con `safeStorage`. Nunca en `config.json`.                             |
+| `electron/stt/`             | Voz a texto: interfaz `Transcriber` + implementación de Deepgram.                      |
+| `electron/preload.ts`       | Puente. Traduce métodos del `MiloBridge` a mensajes IPC concretos.                     |
 
 ### Contrato compartido
 
@@ -472,8 +473,8 @@ Una clave metida en el instalador la puede sacar cualquiera que descomprima el
 binario, y entonces una persona paga las frases de todo el mundo. Milo es BYOK:
 cada usuario crea su clave en la consola de su proveedor y la pega en la primera
 pantalla de ajustes del proyecto. Se cifra con `safeStorage` en
-`userData/secrets/` y el renderer nunca la recibe de vuelta: solo sabe si está
-puesta.
+`secrets/`, dentro de la carpeta de Milo, y el renderer nunca la recibe de vuelta: solo
+sabe si está puesta.
 
 El precio es una configuración obligatoria antes de la primera frase y el aviso
 correspondiente en la burbuja. La alternativa era un backend propio que pagase
@@ -576,8 +577,8 @@ algo que ya no se preguntó.
 | Milo busca en el equipo | Real: índice del menú Inicio y bibliotecas de Steam; lo instalado se pregunta, no se abre a ciegas.          |
 | Lo que Milo aprende     | Real: `lexicon.json`, por defecto en `Documentos\Milo\`; solo se guarda lo que se confirma con un «sí».      |
 | El registro             | Real: `log-errors.log` junto al léxico, con lo que oyó y qué hizo. Se muda con el léxico.                    |
-| La clave de voz         | Real: cifrada con `safeStorage` en `userData/secrets/`, nunca en `config.json`.                              |
-| Ajustes persistentes    | Sí es real: `config.json` en `userData`.                                                                     |
+| La clave de voz         | Real: cifrada con `safeStorage` en `secrets/` de la carpeta de Milo, nunca en `config.json`.                 |
+| Ajustes persistentes    | Sí es real: `config.json` en la carpeta de Milo, con el puntero en `AppData`.                                |
 | Milo se arrastra        | Sí es real: el renderer avisa y el main mueve la ventana.                                                    |
 | Milo recuerda dónde     | Sí es real: `position` en `config.json`, validada al arrancar.                                               |
 

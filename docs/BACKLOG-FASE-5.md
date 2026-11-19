@@ -72,6 +72,12 @@ buena y ahí lo deja. No ve decibelios ni números técnicos: ve su propia voz l
 
 ### La decisión que hace que esto no rompa nada
 
+> **Esto es el plan, no el estado.** Lo implementado cambió dos cosas: la ganancia va
+> en un `GainNode` del que cuelgan **las dos** ramas —el VAD medía con la señal cruda
+> y, con un micro flojo, medía el suelo del cuantizador de 8 bits—, y cada frase se
+> normaliza antes de mandarla. Lo que vale hoy está en `ARQUITECTURA.md` y en
+> `RECORRIDO-DEL-CODIGO.md`.
+
 El grafo de `capture.ts` tiene **dos ramas paralelas del mismo `source`**:
 
 - `source → analyser` (`capture.ts:158`) — de aquí sale `rms` (`capture.ts:274-275`),
@@ -130,7 +136,7 @@ que el ajuste sea un cambio de un número, no una cacería.
 **4. La pantalla** — `src/app/features/settings/`
 Pestaña nueva «Micrófono» en la unión `Tab` (`settings.ts:32`) y en el `<nav>`
 (`settings.html:9-40`). Contenido: una frase de instrucción, el párrafo para leer, la
-barra viva, el control de ganancia (×1 a ×8 — se muestra el factor, no decibelios) y
+barra viva, el control de ganancia (×1 a ×16 — se muestra el factor, no decibelios) y
 una nota de guardado. Estilos con las clases BEM que ya existen (`settings.scss:48-138`).
 Ojo: `settings.spec.ts:646-653` fija el orden de pestañas por índice y hay que
 actualizarlo.

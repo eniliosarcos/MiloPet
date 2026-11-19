@@ -16,8 +16,9 @@ decisiones están en `docs/ARQUITECTURA.md`.
   `http`/`https` y solo eso, abre programas instalados del usuario —los busca en el
   menú Inicio y en las bibliotecas de Steam, y ofrece una lista cuando hay varios
   parecidos—, se mueve entre pantallas y aprende nombres en un léxico que, por
-  defecto, vive en `Documentos\Milo\lexicon.json`. Al lado de ese léxico vive
-  `log-errors.log`, el registro de lo que oyó y lo que hizo.
+  defecto, vive en la carpeta de Milo (`Documentos\Milo`). En esa misma carpeta viven
+  también los ajustes, la clave cifrada y `log-errors.log`, el registro de lo que oyó
+  y lo que hizo; fuera solo queda el puntero `location.json` en AppData.
 
 ## Límites de seguridad (no negociables)
 
