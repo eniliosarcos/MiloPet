@@ -85,6 +85,14 @@ export interface DiagnosticRecord {
   /** El nivel más alto alcanzado; comparado con `threshold`, dice qué falló. */
   readonly loudest?: number;
   /**
+   * Cuántos milisegundos llegó a sostenerse la voz seguida.
+   *
+   * El pico separa «no hubo señal» de «hubo señal»; esto separa «hubo señal» de
+   * «hubo señal el tiempo que el VAD pide». Sin él, un `maxWait` con pico alto no
+   * se puede diagnosticar: puede ser una sílaba o un umbral demasiado exigente.
+   */
+  readonly onsetHeldMs?: number;
+  /**
    * Cuánto duró la escucha y por qué cerró.
    *
    * Es lo que distingue «se quedó escuchando» de «cerró bien pero tarde»: sin

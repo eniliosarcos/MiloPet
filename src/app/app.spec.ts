@@ -264,7 +264,10 @@ function createFakeVoice() {
     // Un umbral de manual: el test no juzga el VAD, solo el cableado.
     floor: 0.003,
     threshold: 0.012,
-    loudest: 0.08,
+    // El nivel más alto medido acompaña a lo oído: sin voz no hay nivel que medir,
+    // y con voz hay margen sobre el umbral. Antes decía 0.08 siempre, así que el
+    // falso afirmaba «nadie habló» con nivel de sobra.
+    loudest: heardSpeech ? 0.08 : 0.002,
     closeReason: 'silence',
   });
 
@@ -305,7 +308,7 @@ function createFakeVoice() {
     heard(durationMs = 1200) {
       settle?.(clip(true, durationMs));
     },
-    silent(loudest = 0.08) {
+    silent(loudest = 0.002) {
       // El nivel más alto medido decide si la escucha falló por falta de señal o
       // porque el VAD no se sostuvo: el test elige cuál de las dos.
       settle?.({ ...clip(false, 6000), loudest });
@@ -638,7 +641,7 @@ describe('App', () => {
     });
   });
 
-  it('explica el micrófono sin calibrar también cuando la escucha no abre con nivel de sobra', async () => {
+  it('avisa también cuando la escucha no abre con nivel de sobra', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
@@ -658,6 +661,25 @@ describe('App', () => {
       failure: 'timeout',
       message: expect.stringContaining('no está calibrado'),
     });
+  });
+
+  it('con el ajuste aplicado, un timeout con nivel avisa de que la voz no aguantó', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    // Aquí el recorte SÍ se aplicó: nunca se llama a `onGainMiss`.
+    voice.silent(0.08);
+    await flush();
+    fixture.detectChanges();
+
+    // No puede culpar a la calibración, pero tampoco puede callarse: el consejo es
+    // hablar más alto o más cerca.
+    const bubble = findBubble(fixture);
+    expect(bubble?.textContent).toContain('No llegué a oírte');
+    expect(bubble?.textContent).not.toContain('no está calibrado');
+    expect(fake.diagnosed.at(-1)).toMatchObject({ event: 'speech', failure: 'timeout' });
   });
 
   it('se queda mudo cuando de verdad no hubo señal', async () => {

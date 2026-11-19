@@ -108,6 +108,13 @@ export interface CaptureResult {
    * que el VAD abriera.
    */
   readonly loudest: number;
+  /**
+   * Milisegundos que la voz llegó a sostenerse seguida, sin abrir la frase.
+   *
+   * Es el número que separa «faltó nivel» de «faltó aguante»: el pico dice que
+   * hubo voz, esto dice si duró lo que el VAD pide (`onsetMs`).
+   */
+  readonly onsetHeldMs?: number;
   /** Por qué cerró el VAD. `null` si la soltó un `dispose()` o un `cancel`. */
   readonly closeReason: VadCloseReason | null;
 }
@@ -353,6 +360,7 @@ export class MicrophoneCapture implements VoiceCapture {
           floor,
           threshold,
           loudest,
+          onsetHeldMs: vad?.onsetHeldMs ?? 0,
           closeReason: vad?.closeReason ?? null,
         });
       };

@@ -333,7 +333,14 @@ export class Interaction {
       // abrió. Callarse ahí es indistinguible de un Milo roto, así que se explica.
       // Sigue mudo cuando de verdad no hubo señal: eso es pulsar y callarse.
       const reached = capture.threshold > 0 && capture.loudest >= capture.threshold;
-      const said = reached ? this.notHeardText('') : '';
+      // Con ajuste aplicado y nivel de sobra, el problema es otro: la voz no aguantó
+      // lo que el VAD pide. Se dice igual, porque callarse es indistinguible de un
+      // Milo roto — y el consejo («más alto o más cerca») es lo único accionable.
+      const said = reached
+        ? this.notHeardText(
+            'No llegué a oírte: hubo voz, pero no la suficiente. Prueba a hablar un poco más alto o más cerca.',
+          )
+        : '';
       this.diagnoseSpeech('timeout', said, capture);
       this.busy = false;
 
@@ -815,6 +822,7 @@ export class Interaction {
         floor: capture?.floor,
         threshold: capture?.threshold,
         loudest: capture?.loudest,
+        onsetHeldMs: capture?.onsetHeldMs,
         durationMs: capture?.durationMs,
         closeReason: capture?.closeReason ?? undefined,
       })

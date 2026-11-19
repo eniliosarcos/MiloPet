@@ -69,6 +69,15 @@ export class Vad {
   private waitedMs = 0;
   /** Voz seguida mientras espera; se reinicia con cualquier silencio. */
   private onsetRunMs = 0;
+  /**
+   * Lo que más llegó a sostenerse la voz seguida sin abrir la frase.
+   *
+   * Existe porque un máximo de nivel no explica un `maxWait`: 0,069 contra una
+   * puerta de 0,025 puede ser una sílaba suelta o voz que nunca aguantó tres
+   * frames. Sin este número, el registro no distingue las dos, y se acaba
+   * culpando al umbral sin prueba.
+   */
+  private heldMs = 0;
   /** Silencio seguido mientras habla; se reinicia con cualquier voz. */
   private silenceRunMs = 0;
   /** Tiempo desde que la frase empezó, para el tope de duración. */
@@ -92,6 +101,16 @@ export class Vad {
   /** Por qué terminó la escucha, o `null` si sigue abierta. */
   get closeReason(): VadCloseReason | null {
     return this.closedBy;
+  }
+
+  /**
+   * Milisegundos que llegó a aguantar la voz seguida, aunque no abriera.
+   *
+   * Con `onsetMs` al lado, el registro dice si faltó nivel o si faltó aguante:
+   * 50 ms de tope es una sílaba, 150 seguidos abren la frase.
+   */
+  get onsetHeldMs(): number {
+    return this.heldMs;
   }
 
   /** Alimenta un frame. Devuelve la arista si este frame la cruzó. */
@@ -119,6 +138,7 @@ export class Vad {
 
     if (this.phase === 'waiting') {
       this.onsetRunMs = voiced ? this.onsetRunMs + frameMs : 0;
+      if (this.onsetRunMs > this.heldMs) this.heldMs = this.onsetRunMs;
 
       // La voz tiene que aguantar varios frames: un clic o un golpe de teclado
       // dura uno y no debe abrir una frase.

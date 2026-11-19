@@ -77,6 +77,29 @@ describe('Vad', () => {
     expect(vad.heardSpeech).toBe(false);
   });
 
+  it('deja dicho lo que llegó a sostenerse, aunque no abriera', () => {
+    // El caso del 2026-11-18: pico de 0,069 contra una puerta de 0,025 y `maxWait`.
+    // Con solo el pico no se sabe si fue una sílaba o voz que no aguantó; esto sí.
+    const vad = new Vad(BASE);
+
+    push(vad, VOICE, 2);
+    push(vad, SILENCE, 1);
+    push(vad, VOICE, 1);
+
+    expect(vad.heardSpeech).toBe(false);
+    expect(vad.onsetHeldMs).toBe(100);
+  });
+
+  it('con la frase abierta, lo sostenido ya no cuenta para el diagnóstico', () => {
+    const vad = new Vad(BASE);
+
+    push(vad, VOICE, 4);
+
+    expect(vad.heardSpeech).toBe(true);
+    // Se quedó en los 150 ms del inicio: la frase abrió, no hay nada que explicar.
+    expect(vad.onsetHeldMs).toBe(150);
+  });
+
   it('cierra la frase tras el silencio de cortesía', () => {
     const vad = new Vad(BASE);
     push(vad, VOICE, 3);
