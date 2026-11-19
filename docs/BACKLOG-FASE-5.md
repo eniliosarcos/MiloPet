@@ -491,8 +491,22 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
    se trae si el usuario dice que sí. Lo que diga el aviso se lee y queda en el
    registro, no en la burbuja. _(hecho el 2026-11-19: `SetForegroundWindow`, no
    `SetFocus`; la ventana se reencuentra por título antes de traerla)_
-6. **5.3f — Spotify.** Aparte, porque no lo necesita el cierre y arrastra OAuth.
-7. **5.3g — apagar el equipo.** Solo si el usuario decide que exista.
+6. **5.3f — reproducción (SMTC).** Pausa, siguiente, anterior y «qué suena», sobre
+   la sesión de medios del sistema. Sin cuenta, sin Premium y sin claves: lo mismo
+   que los botones multimedia del teclado. Medido el 2026-11-19: con Spotify Free
+   sonando y Firefox reproduciendo a la vez, se leen título, artista y álbum de cada
+   sesión, y los controles están disponibles. Si hay varias sesiones, se pregunta
+   cuál, igual que con las ventanas. No busca.
+7. **5.3g — «pon tal canción» (Web API).** Solo tiene sentido con **cuenta Premium**
+   —la API devuelve `403 PREMIUM_REQUIRED` para reproducir con una Free, y el dueño
+   de la app registrada también necesita Premium—. Flujo decidido: **PKCE con
+   redirección local** a `http://127.0.0.1:<puerto>/callback`; el usuario pulsa
+   «Conectar Spotify», acepta en el navegador, y Milo guarda los tokens cifrados con
+   `safeStorage`. **Nunca se le pide un token a mano**: caduca en una hora, se copia
+   mal y acaba en el portapapeles. Límite a no olvidar: una app en modo desarrollo
+   admite **cinco** usuarios autenticados; para uso público hay que pedir ampliación
+   de cuota a Spotify.
+8. **5.3h — apagar el equipo.** Solo si el usuario decide que exista.
 
 ### Decisiones que siguen siendo del usuario
 
