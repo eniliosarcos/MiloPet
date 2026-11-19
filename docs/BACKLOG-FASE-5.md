@@ -320,14 +320,22 @@ el proveedor devuelve vacío). Ahí sí reintenta con la verdad por delante: «N
 
 ### Un fallo abierto, sin esconder
 
-«Abre Battle.» contestó **«No conozco «battle». Añádelo en Ajustes.»** y acto seguido
-pidió confirmación para abrir Battle.net. El mensaje se corrigió
-(«Conozco battle.net. ¿Lo abro?»), pero **no tiene test**: en jsdom, en cuanto el
-léxico tiene un nombre parecido, la gramática sugiere y se va por el mensaje bueno.
-La rama rota exige que la búsqueda encuentre el candidato y la gramática no lo haya
-visto — un léxico desincronizado, que es lo que pasó en la ventana real. Queda
-anotado como deuda: o se simula ese estado, o se elimina la rama si resulta que solo
-se alcanza con el léxico viejo en memoria.
+**El umbral de la respuesta: se deja como está, a propósito.** Es un valor fijo
+(0,012) y con el recorte en ×16 el ruido de la habitación ya está en ~0,043, así que
+el VAD abre con la habitación y el proveedor devuelve vacío. Medido el 2026-11-19:
+cinco de nueve respuestas fueron `silent`. Pero el usuario no lo notó, porque desde
+el arreglo del intento solo provoca una repregunta («No te oí. ¿Sí o no?») y no cuesta
+nada. Se deja: la ventana de una respuesta son 150 ms, medir el ruido ahí se come el
+«sí» de quien contesta rápido —D44 ya se revisó dos veces por eso— y no hay queja real
+que justifique tocar un mecanismo delicado. Si alguna vez las repreguntas molestan,
+el arreglo es derivar ese umbral del suelo calibrado escalado por la ganancia, y
+entonces sí con la ventana delante y su medida.
+
+**El mensaje de «no conozco» con un candidato del léxico.** Corregido
+(«Conozco battle.net. ¿Lo abro?»), pero sin test: en jsdom la gramática sugiere en
+cuanto el léxico tiene un nombre parecido, y la rama rota exige un léxico
+desincronizado. Queda como deuda: o se simula ese estado, o se elimina la rama si
+resulta que solo se alcanza con la copia vieja en memoria.
 
 ### Qué mira el registro
 
