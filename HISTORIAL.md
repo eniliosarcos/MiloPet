@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — Cerrar una pestaña, de verdad · fix
+
+**Qué:** la pestaña se selecciona antes de invocar su botón; si no lo expone y es la única de la ventana, se cierra la ventana; los números se comparan por valor («prueba 2» encuentra «prueba dos»); el nombre se parte también por el punto; y un rechazo del puente ya no deja el bucle «escuchando».
+**Por qué:** cada arreglo salió de una prueba real que falló: `failure: "unsupported"` en una pestaña modificada, `candidates: []` con «prueba 2», y Milo colgado tras un rechazo sin atrapar.
+**Tocó:** `electron/accessibility.ts`, `src/app/core/orders/orders.ts`, `src/shared/{grammar,actions,ipc,diagnostics}.ts` y sus specs.
+**Aprendido:** PowerShell desenvuelve las colecciones de UIA, así que `$tabs.Item(0)` lanza «índice fuera de los límites» aunque `Count` valga 1 — y el `catch` lo disfrazaba de `unsupported`. Y una pestaña modificada del Bloc no expone su botón de cerrar.
+**Commits:** `46f4de2`, `81e79b1`, `84e3dee`
+
 ### 2026-11-19 — «Todas» y cuántas pestañas esconde cada ventana · feat
 
 **Qué:** la lista de cierres dice cuántas pestañas trae cada ventana y ofrece una fila «Todas las N», solo si todas las coincidencias son del mismo programa. Cerrar en serie es una acción propia que reencuentra cada elemento por título y se detiene al primer atasco, diciendo cuántas cerró.
