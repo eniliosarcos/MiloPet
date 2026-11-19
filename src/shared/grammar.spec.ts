@@ -90,7 +90,7 @@ describe('parseAnswer', () => {
   });
 
   it('pide la siguiente tanda', () => {
-    for (const phrase of ['otros', 'las otras', 'siguiente', 'más']) {
+    for (const phrase of ['otros', 'las otras', 'siguiente', 'más', 'otro']) {
       expect(parseAnswer(phrase)).toEqual({ kind: 'more' });
     }
   });

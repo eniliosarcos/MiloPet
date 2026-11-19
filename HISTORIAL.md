@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — «Otro» también pide la siguiente tanda · fix
+
+**Qué:** `MORE_WORDS` acepta el singular «otro» y «otra», no solo «otros»/«otras».
+**Por qué:** en la ventana real se contestó «Otro.» a una lista y quedó como respuesta no reconocida, gastando un intento por una palabra que Milo usa en su propia pregunta.
+**Tocó:** `shared/grammar.ts`, `shared/grammar.spec.ts`.
+**Aprendido:** el vocabulario cerrado tiene que incluir las formas que la propia burbuja usa; si la pregunta dice «otros» y el singular no vale, el usuario paga el intento.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — El ruido de la habitación ya no gasta intentos · fix
 
 **Qué:** una respuesta que vuelve vacía (`silent`) repregunta sin consumir intento, en el sí/no y en la lista; solo cuenta lo que se oyó y no sirve. El silencio tiene su propio tope de dos para no quedarse en bucle.

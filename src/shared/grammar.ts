@@ -170,7 +170,7 @@ const ANSWERS: Readonly<Record<string, Answer>> = {
 };
 
 /** Formas de pedir la siguiente tanda. */
-const MORE_WORDS = new Set(['otros', 'otras', 'siguiente', 'siguientes', 'mas']);
+const MORE_WORDS = new Set(['otro', 'otra', 'otros', 'otras', 'siguiente', 'siguientes', 'mas']);
 
 /** Artículos que se cuelan antes del número: «el dos», «la tres». */
 const PICK_ARTICLES = new Set(['el', 'la', 'los', 'las', 'numero', 'opcion']);
