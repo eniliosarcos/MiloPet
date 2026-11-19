@@ -475,9 +475,16 @@ export class Interaction {
     // Qué decir si hay que repetir: no es lo mismo no haberte entendido que no
     // haberte oído, y el usuario merece saber cuál de las dos pasó.
     let fallbackMessage = RETRY_QUESTION;
+    // Dos respuestas que no son sí / no / cancela, y se abandona. El silencio no
+    // gasta intento: no es una respuesta equivocada, es no haber oído nada —y con
+    // un micro amplificado el ruido de la habitación abre el VAD y el proveedor
+    // devuelve vacío—. Medido el 2026-11-19: cinco de nueve respuestas fueron
+    // `silent` y cada una se comía un intento, así que había que repetir el número.
+    let wrong = 0;
+    let noHeard = 0;
 
-    for (let attempt = 1; attempt <= ANSWER_ATTEMPTS; attempt += 1) {
-      if (attempt > 1) this.message.set(fallbackMessage);
+    while (wrong < ANSWER_ATTEMPTS && noHeard <= ANSWER_ATTEMPTS) {
+      if (wrong > 0 || noHeard > 0) this.message.set(fallbackMessage);
 
       let capture: CaptureResult;
       try {
@@ -525,10 +532,12 @@ export class Interaction {
 
       // Texto vacío es «no te oí», no «no te entendí»: el VAD abrió con un clic o
       // una respiración y el proveedor no encontró palabra. Se repite la escucha
-      // diciendo la verdad, en vez de reprochar una respuesta que no existió.
+      // diciendo la verdad, en vez de reprochar una respuesta que no existió — y
+      // sin gastar intento, porque la persona no contestó nada mal.
       if (result.text.trim().length === 0) {
         this.diagnoseAnswer('', 'silent', capture.peak, capture.gain);
         fallbackMessage = NO_HEARD_QUESTION;
+        noHeard += 1;
         continue;
       }
 
@@ -551,8 +560,10 @@ export class Interaction {
         return;
       }
 
-      // Ninguna de las tres palabras: se repite una vez y se abandona.
+      // Ninguna de las tres palabras: eso sí es una respuesta que no sirve, y se
+      // cuenta.
       this.diagnoseAnswer(result.text);
+      wrong += 1;
     }
 
     // Dos respuestas que no se entienden. Se dice: aquí sí hubo voz, y callarse
@@ -581,13 +592,16 @@ export class Interaction {
 
     const pages = Math.ceil(all.length / LIST_PAGE_SIZE);
     let page = 0;
+    // Respuestas que no sirven, y veces que no se oyó nada. El silencio no gasta
+    // intento por la misma razón que en el sí o no: no es una respuesta mala.
     let misses = 0;
+    let noHeard = 0;
     /** Qué decir al repetir: no es lo mismo no oírte que no entenderte. */
     let retryMessage: string;
 
     this.paintPage(question, all, page);
 
-    while (misses < ANSWER_ATTEMPTS) {
+    while (misses < ANSWER_ATTEMPTS && noHeard <= ANSWER_ATTEMPTS) {
       let capture: CaptureResult;
       try {
         capture = await this.listen(LISTEN_PAGE);
@@ -627,12 +641,14 @@ export class Interaction {
         return;
       }
 
-      // Texto vacío es «no te oí»: misma distinción que en la pregunta de sí o no.
+      // Texto vacío es «no te oí»: misma distinción que en la pregunta de sí o no,
+      // y tampoco gasta intento. Medido el 2026-11-19: cada `silent` se comía uno
+      // de los dos, así que había que repetir el número por culpa del ruido.
       if (result.text.trim().length === 0) {
         this.diagnoseAnswer('', 'silent', capture.peak, capture.gain);
         retryMessage = NO_HEARD_LIST;
-        misses += 1;
-        if (misses < ANSWER_ATTEMPTS) this.message.set(retryMessage);
+        noHeard += 1;
+        this.message.set(retryMessage);
         continue;
       }
 

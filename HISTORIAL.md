@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — El ruido de la habitación ya no gasta intentos · fix
+
+**Qué:** una respuesta que vuelve vacía (`silent`) repregunta sin consumir intento, en el sí/no y en la lista; solo cuenta lo que se oyó y no sirve. El silencio tiene su propio tope de dos para no quedarse en bucle.
+**Por qué:** medido en la ventana real, cinco de nueve respuestas fueron `silent` y cada una se comía uno de los dos intentos: había que repetir el número por culpa del ruido, no de lo dicho.
+**Tocó:** `core/interaction/interaction.ts`, `app.spec.ts`.
+**Aprendido:** «no te oí» y «no te entendí» se parecen en la pantalla y son opuestos en la cuenta: el primero no es culpa de nadie y el segundo es una respuesta que no sirve.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — «Te escucho…» ya no se come la pregunta · fix
 
 **Qué:** el aviso de escucha no se pinta cuando hay una pregunta esperando respuesta; la burbuja sigue enseñando lo que hay que contestar.

@@ -818,6 +818,39 @@ describe('App', () => {
     expect(findBubble(fixture)?.textContent).toContain('Cancelado.');
   });
 
+  it('no gasta intento cuando la respuesta vuelve vacía', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    await waitForQuestion(fixture);
+
+    // Dos escuchas seguidas que abren con el ruido de la habitación y devuelven
+    // texto vacío. Antes gastaban los dos intentos y la pregunta se abandonaba sin
+    // que el usuario hubiera contestado nada mal (medido el 2026-11-19: cinco de
+    // nueve respuestas fueron `silent`).
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      voice.heard(400);
+      await flush();
+      fixture.detectChanges();
+      fake.respond('');
+      await flush();
+      fixture.detectChanges();
+    }
+
+    expect(stateOf(fixture)).toBe('asking');
+    expect(findBubble(fixture)?.textContent).toContain('No te oí');
+
+    // Y la tercera, dicha de verdad, sí abre.
+    voice.heard(400);
+    await flush();
+    fixture.detectChanges();
+    fake.respond('sí');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://google.com' }]);
+  });
+
   it('reintenta una vez y abandona si la respuesta no es ninguna de las tres', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
