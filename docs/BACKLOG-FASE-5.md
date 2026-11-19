@@ -486,8 +486,11 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
 4. **5.3d — pestaña que no se puede pedir.** Cuando la app no expone el cierre de una
    pestaña suelta, Milo lo dice y ofrece la ventana con su cuenta; solo cierra si el
    usuario dice que sí. _(hecho el 2026-11-19)_
-5. **5.3e — leer el diálogo.** Si el cierre se quedó en `blocked`, leer qué pregunta y
-   qué botones tiene, y contarlo; nunca pulsarlos. _(pendiente)_
+5. **5.3e — aviso que impide cerrar.** Mensaje general —el aviso puede ser de
+   guardar, de permisos o de otra cosa— y oferta de **mostrar la ventana**, que solo
+   se trae si el usuario dice que sí. Lo que diga el aviso se lee y queda en el
+   registro, no en la burbuja. _(hecho el 2026-11-19: `SetForegroundWindow`, no
+   `SetFocus`; la ventana se reencuentra por título antes de traerla)_
 6. **5.3f — Spotify.** Aparte, porque no lo necesita el cierre y arrastra OAuth.
 7. **5.3g — apagar el equipo.** Solo si el usuario decide que exista.
 

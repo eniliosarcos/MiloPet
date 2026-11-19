@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — Avisar del aviso y ofrecer mostrar la ventana · feat
+
+**Qué:** cuando un cierre queda en `blocked`, Milo lo dice en general —«está pidiendo confirmación o esperando algo de ti»— y ofrece traer la ventana al frente; solo la trae si el usuario dice que sí. Lo que pregunte el aviso se lee y queda en el registro, no en la burbuja.
+**Por qué:** el texto del aviso depende de cada app y una frase que acierte en todas es mejor que tres que fallen en dos; y traer la ventana sin preguntar es brusco.
+**Tocó:** `electron/{accessibility,executor}.ts`, `src/shared/{actions,diagnostics,ipc}.ts`, `src/app/core/orders/orders.ts` y sus specs.
+**Aprendido:** `SetFocus()` de UIA no puede con una ventana de nivel superior —«el elemento de destino no puede recibir el foco»—: hace falta `SetForegroundWindow`. Y el índice de la oferta envejece: entre el aviso y el «sí» se abren ventanas, así que se reencuentra por título antes de traerla.
+**Commits:** `4a929b7`, `1ebac51`
+
 ### 2026-11-19 — Cerrar una pestaña, de verdad · fix
 
 **Qué:** la pestaña se selecciona antes de invocar su botón; si no lo expone y es la única de la ventana, se cierra la ventana; los números se comparan por valor («prueba 2» encuentra «prueba dos»); el nombre se parte también por el punto; y un rechazo del puente ya no deja el bucle «escuchando».
