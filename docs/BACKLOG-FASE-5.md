@@ -285,11 +285,16 @@ contesta. Se cierra con el log, no con la impresión.
 
 1. **Pregunta y «sí».** «Abre Firefox» (con dos navegadores parecidos) → Milo
    pregunta → «sí» → abre y aprende el alias.
-2. **Dejar vencer y reintentar.** La misma pregunta, sin contestar: al vencer el
-   tiempo Milo la repite **una** vez (`ANSWER_ATTEMPTS`). Después, «no» → cancela sin
-   aprender nada.
-3. **Respuesta que no es sí ni no.** Contestar «mañana» → no debe ejecutar nada ni
-   tomarlo por un sí.
+2. **Una respuesta que no es sí ni no.** La misma pregunta y contestar «mañana» →
+   Milo dice «¿Sí o no?» y **vuelve a escuchar una vez**. Dos respuestas que no
+   entiende y se acaba con «Lo dejo.», sin ejecutar nada.
+3. **Silencio puro.** La misma pregunta y no decir nada: el VAD no abre y la
+   pregunta **se desvanece sin mensaje** (D6.2) — no hay reintento, porque no hubo
+   respuesta que repreguntar. Deja un `answer` con `failure: timeout` en el registro.
+
+Un cuarto caso, si sale solo: **voz sin palabra** (una respiración o un clic que abre
+el VAD y el proveedor devuelve vacío). Ahí sí reintenta con la verdad por delante:
+«No te oí. ¿Sí o no?».
 
 ### Qué mira el registro
 
