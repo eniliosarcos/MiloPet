@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                                            |
-| ----- | -------------------------------------------------------- | ------------------------------------------------- |
-| 5.1   | Calibración de ganancia del micrófono                    | implementado y probado con voz; quedan dos puntos |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | bloqueado por 5.1                                 |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                                 |
+| Corte | Qué                                                      | Estado                                              |
+| ----- | -------------------------------------------------------- | --------------------------------------------------- |
+| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo         |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | **abierto el 2026-11-19**; es una sesión de ventana |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                                   |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -27,29 +27,22 @@ dispositivo—, y el dictado aplica el recorte, el paso alto, el limitador y la
 histéresis del VAD. En la ventana real: cuatro escuchas seguidas cerradas por
 silencio en 2,3–6 s.
 
-**Lo que queda del 5.1**, en orden:
+**Cerrado el 2026-11-19, con evidencia de la ventana real:** 19 dictados seguidos sin
+un solo `timeout`, margen voz/umbral 2,8–6,8× y el nivel de salida constante (0,42–0,71)
+fuera cual fuera el de entrada. Antes de eso, el VAD medía el suelo del cuantizador y
+la mitad de las escuchas no abrían. Ver `docs/ARQUITECTURA.md`.
 
-**Hecho el 2026-11-18:** el aviso de micrófono sin ajustar, pero **en el dictado y no
-al arrancar**: la identidad del micro no existe antes de abrir el stream, así que al
-arrancar solo se podría avisar de «nunca calibraste». Sale siempre que el ajuste no se
-aplique y además Milo no te oiga —sin marca guardada, porque callarse dejaba al
-usuario repitiendo una orden imposible—. Ver `docs/ARQUITECTURA.md`.
+**Deuda del 5.1, para cuando toque** (no bloquea el 5.2):
 
-**Hecho el 2026-11-19:** la normalización por frase. Cada clip se lleva al mismo nivel
-objetivo antes de mandarlo (`clipNormalization`: percentil 90 de los niveles, banda
-×0,5–×4), así que hablar de lejos o bajo deja de importar. El factor queda en el
-registro (`normalization`), y un valor en el tope avisa de que la frase venía
-demasiado baja para rescatarla.
-
-1. **Probar la prueba con un segundo micrófono**: la puerta por dispositivo
+1. **Probar con un segundo micrófono**: la puerta por dispositivo
    (`sameMicrophone`, por etiqueta y no por `deviceId`, que vale `"default"`) está
    sin ejercitar con hardware real. El aviso del micrófono nuevo se prueba en el
-   mismo viaje.
-2. **Tests de la captura y del medidor**: `capture.ts` recorta la señal del VAD
-   (`rms × gain`) y `monitor.ts` mide con el recorte aplicado; ninguno de los dos
-   tiene spec. Hoy lo sostiene la ventana real y una prueba de humo en jsdom.
+   mismo viaje, con el log de la otra persona.
+2. **Tests de la captura y del medidor**: `capture.ts` y `monitor.ts` no tienen spec.
+   Hoy los sostiene la ventana real — y el bug del cuantizador vivió justo ahí, sin
+   una sola prueba que midiera el nivel. Se hacen al cerrar el 5.2, como se acordó.
 
-**Cómo retomar mañana** (estado al cerrar la sesión del 2026-11-17):
+**Cómo retomar** (estado al cerrar el 2026-11-19):
 
 - `npm run dev` levanta Milo; Ajustes → Micrófono → «Empezar la prueba», leer el
   párrafo y «Detener».
@@ -58,8 +51,12 @@ demasiado baja para rescatarla.
   claves para leer una escucha son `durationMs` y `closeReason`: `silence` es que
   cerró al callar, `maxSpeech` que agotó el tope (el ruido la sostuvo), `maxWait`
   que no llegó a oír nada.
-- El corte está commiteado en `aafdc32`; los cuatro puntos de arriba siguen abiertos.
-- El 5.2 («¿Sí o no?» con voz real) ya se puede hacer con el micrófono funcionando.
+- Para leer un dictado moderno: `gain` (recorte), `loudest` (nivel que vio el VAD),
+  `threshold` (la puerta), `normalization` (cuánto se subió la frase) y `peak` (lo que
+  salió). Margen sano: `loudest / threshold` ≥ 2,5.
+- La calibración del equipo está en ×16 con `floor` 0,00035. El 5.1 está cerrado; las
+  dos deudas de arriba siguen abiertas.
+- El 5.2 está abierto y es una sesión de ventana, no código: ver su sección.
 
 Dentro del 5.3, **cerrar programas entra antes que Spotify**: el catálogo cerrado de
 `src/shared/actions.ts` y su puerta de validación ya existen, y no necesita OAuth.
@@ -279,10 +276,29 @@ y 3 de la lista de riesgo. Exige verificador independiente y prueba en la ventan
 
 ## Corte 5.2 — El reintento «¿Sí o no?» con voz real
 
-Es lo único del vocabulario de respuestas (sí / no / cancela) que sigue probado solo
-con micrófono falso. Con la calibración hecha, es una sesión de ventana: se dicta algo
-que no resuelva, se deja vencer el tiempo y se contesta. Se cierra con el log, no con
-la impresión.
+**Abierto el 2026-11-19.** Es lo único del vocabulario de respuestas (sí / no /
+cancela) que sigue probado solo con micrófono falso. Con la calibración hecha, es una
+sesión de ventana: se dicta algo que no resuelva, se deja vencer el tiempo y se
+contesta. Se cierra con el log, no con la impresión.
+
+### Qué se prueba, en tres casos
+
+1. **Pregunta y «sí».** «Abre Firefox» (con dos navegadores parecidos) → Milo
+   pregunta → «sí» → abre y aprende el alias.
+2. **Dejar vencer y reintentar.** La misma pregunta, sin contestar: al vencer el
+   tiempo Milo la repite **una** vez (`ANSWER_ATTEMPTS`). Después, «no» → cancela sin
+   aprender nada.
+3. **Respuesta que no es sí ni no.** Contestar «mañana» → no debe ejecutar nada ni
+   tomarlo por un sí.
+
+### Qué mira el registro
+
+- Cada intento deja un evento `answer` con `said` (lo que se oyó) y `outcome`.
+- Un `failure: silent` o `timeout` en `answer` es un fallo **de oído** en la ventana
+  corta de una respuesta (8 s, umbral fijo en `MIN_THRESHOLD`): eso es lo que este
+  corte tiene que destapar o descartar.
+- Los intentos no pueden pasar de dos por pregunta, y nada se ejecuta sin un «sí».
+- Un «sí» que se entiende pero no aprende (venía de una lista) es D45, no un fallo.
 
 ## Corte 5.3 — Multimedia y sistema
 

@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — Corte 5.1 cerrado y 5.2 abierto · docs
+
+**Qué:** el 5.1 queda cerrado con evidencia de la ventana real (19 dictados sin un solo `timeout`, nivel de salida constante), con dos deudas anotadas: probar con un segundo micrófono y los tests de `capture`/`monitor`. El 5.2 se abre como sesión de ventana, con sus tres casos y lo que hay que mirar en el registro.
+**Por qué:** el instrumento funciona y bloqueaba el resto; dejarlo abierto por dos deudas que no lo bloquean escondía el avance.
+**Tocó:** `docs/BACKLOG-FASE-5.md`.
+**Aprendido:** una deuda anotada con su motivo no frena un corte; una deuda olvidada sí. El bug del cuantizador vivió en `capture.ts`, el archivo sin tests, así que esa deuda es la que más pesa.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — Cada frase viaja al mismo nivel · feat
 
 **Qué:** la captura lleva cada frase al nivel objetivo antes de mandarla (`clipNormalization`: percentil 90 de los niveles de la escucha, banda ×0,5–×4), y el factor queda en el registro como `normalization`.
