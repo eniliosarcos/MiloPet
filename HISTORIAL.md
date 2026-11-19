@@ -14,7 +14,7 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** era un fallo mudo: el ajuste no se aplicaba, el dictado entendía peor y ningún mensaje lo explicaba.
 **Tocó:** `shared/{ipc,audio}`, `electron/{main,preload}`, `core/audio/capture`, `core/interaction/interaction`, `core/milo/milo-bridge`, `docs/{ARQUITECTURA,BACKLOG-FASE-5}.md`.
 **Aprendido:** la identidad del micrófono no existe antes de abrir un stream —las etiquetas llegan con el permiso—, así que el aviso no puede ser de arranque; y la marca no cabe dentro de `micCalibration`, que es justo lo que falta cuando nunca se calibró.
-**Commits:** pendiente de commit
+**Commits:** `0b66fb5`
 
 ### 2026-11-17 — Calibración del micrófono · feature
 
