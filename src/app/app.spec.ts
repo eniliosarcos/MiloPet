@@ -305,8 +305,10 @@ function createFakeVoice() {
     heard(durationMs = 1200) {
       settle?.(clip(true, durationMs));
     },
-    silent() {
-      settle?.(clip(false, 6000));
+    silent(loudest = 0.08) {
+      // El nivel más alto medido decide si la escucha falló por falta de señal o
+      // porque el VAD no se sostuvo: el test elige cuál de las dos.
+      settle?.({ ...clip(false, 6000), loudest });
     },
     /** Simula que el VAD dio la frase por empezada, sin terminar la escucha. */
     speaking() {
@@ -634,6 +636,44 @@ describe('App', () => {
       failure: 'empty',
       message: expect.stringContaining('no está calibrado'),
     });
+  });
+
+  it('explica el micrófono sin calibrar también cuando la escucha no abre con nivel de sobra', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    // El ajuste no se aplica y hubo voz de sobra (0.08 contra un umbral de 0.012),
+    // pero el VAD no la sostuvo: la escucha muere por `maxWait`.
+    voice.lastOptions?.onGainMiss?.({ deviceLabel: 'Microphone (Razer Barracuda X)' });
+    voice.silent(0.08);
+    await flush();
+    fixture.detectChanges();
+
+    // Callarse aquí se parece demasiado a que Milo esté roto.
+    expect(findBubble(fixture)?.textContent).toContain('no está calibrado');
+    expect(fake.diagnosed.at(-1)).toMatchObject({
+      event: 'speech',
+      failure: 'timeout',
+      message: expect.stringContaining('no está calibrado'),
+    });
+  });
+
+  it('se queda mudo cuando de verdad no hubo señal', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    // Ajuste sin aplicar, pero el nivel ni se acercó al umbral: pulsaste y callaste.
+    voice.lastOptions?.onGainMiss?.({ deviceLabel: 'Microphone (Razer Barracuda X)' });
+    voice.silent(0.002);
+    await flush();
+    fixture.detectChanges();
+
+    expect(stateOf(fixture)).toBe('idle');
+    expect(findBubble(fixture)).toBeNull();
   });
 
   it('pregunta en vez de enfadarse cuando solo tiene una pista', async () => {

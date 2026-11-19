@@ -228,6 +228,9 @@ Evidencia, no planes. En la ventana real, con el micrófono de verdad:
   los dos lo dejaron en el registro. Al principio el segundo se callaba (marca
   `micPrompt`), y se retiró por la razón contraria: callarse deja al usuario
   repitiendo una orden que no puede funcionar.
+- El registro del 2026-11-18 destapó dos cosas: que el mensaje guardado era el
+  genérico y no el que se dijo, y que el `timeout` se quedaba mudo aunque hubiera
+  nivel de sobra (1,8× el umbral). Las dos están corregidas.
 - Falta el punto 6 con hardware real: aquí solo hay un micrófono. Se prueba
   cambiando el predeterminado de Windows a otro dispositivo.
 

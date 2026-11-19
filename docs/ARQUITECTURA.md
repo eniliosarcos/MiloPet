@@ -105,6 +105,19 @@ sospecha.
 El precio aceptado: quien decida no calibrar verá el aviso en cada dictado fallido de
 ese micrófono. Es el mal menor frente a dejarle perdido.
 
+**El timeout también avisa, con una condición.** Cuando la escucha muere por `maxWait`
+sin que el VAD abra la frase, la decisión del 2026-11-04 era callarse: pulsar y no
+hablar no es un error. Sigue siendo verdad, salvo que el ajuste no se aplicara **y** el
+nivel medido superara el umbral (`loudest >= threshold`): ahí hubo voz de sobra y la
+puerta no abrió por no sostenerse tres frames, y el silencio se confunde con un Milo
+roto. Medido en el registro del 2026-11-18: un timeout con 1,8× el umbral y cero
+mensaje, en el mismo día en que dos dictados vacíos sí avisaron.
+
+Ojo con el campo que se compara: `peak` es el pico de **muestra** —un golpe en la mesa
+lo dispara— y no dice nada del VAD. El que decide es `loudest`, el RMS. Mirando solo
+`peak`, ese timeout parecía 5,3× el umbral; mirando `loudest`, 1,8×, que es otra
+historia.
+
 No lleva botón: nombra el camino, igual que el aviso de la clave
 (`src/app/core/stt/failure.ts`). La burbuja solo sabe cerrar y deshacer, y añadir una
 acción para esto costaba más que la frase que ya lo explica.

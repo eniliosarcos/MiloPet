@@ -326,10 +326,23 @@ export class Interaction {
       // Pero **sí se anota**. Medido el 2026-11-16: la persona repetía convencida
       // de que Milo no la oía, y el registro no tenía ni una línea. «Pulsaste y no
       // hablaste» y «el VAD no abrió aunque hablabas» se ven distintos desde
-      // dentro: aquí queda el pico, y con eso se sabe cuál de los dos fue.
-      this.diagnoseSpeech('timeout', '', capture);
-      this.state.set('idle');
+      // dentro: aquí queda el nivel más alto medido, y con eso se sabe cuál fue.
+      //
+      // La excepción es la que destapó el registro del 2026-11-18: el ajuste no se
+      // aplicó **y** hubo nivel de sobra para abrir (1,8× el umbral) y aun así no
+      // abrió. Callarse ahí es indistinguible de un Milo roto, así que se explica.
+      // Sigue mudo cuando de verdad no hubo señal: eso es pulsar y callarse.
+      const reached = capture.threshold > 0 && capture.loudest >= capture.threshold;
+      const said = reached ? this.notHeardText('') : '';
+      this.diagnoseSpeech('timeout', said, capture);
       this.busy = false;
+
+      if (!said) {
+        this.state.set('idle');
+        return;
+      }
+
+      this.fail(said);
       return;
     }
 
