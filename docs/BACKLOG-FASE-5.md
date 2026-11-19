@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                              |
-| ----- | -------------------------------------------------------- | ----------------------------------- |
-| 5.1   | Calibración de ganancia del micrófono                    | implementado; falta medirlo con voz |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | bloqueado por 5.1                   |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                   |
+| Corte | Qué                                                      | Estado                                               |
+| ----- | -------------------------------------------------------- | ---------------------------------------------------- |
+| 5.1   | Calibración de ganancia del micrófono                    | implementado y probado con voz; quedan cuatro puntos |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | bloqueado por 5.1                                    |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                                    |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -51,11 +51,8 @@ silencio en 2,3–6 s.
   léxico. Las dos claves para leer una escucha son `durationMs` y `closeReason`:
   `silence` es que cerró al callar, `maxSpeech` que agotó el tope (el ruido la
   sostuvo), `maxWait` que no llegó a oír nada.
-- Nada está commiteado: 22 archivos modificados y `src/app/core/audio/monitor.ts`
-  sin seguimiento en git. **Es lo primero que hay que resolver**, porque un `undo`
-  del editor ya casi pisa el trabajo una vez.
-- El corte está cerrado a falta de esos tres puntos; el 5.2 («¿Sí o no?» con voz
-  real) ya se puede hacer con el micrófono funcionando.
+- El corte está commiteado en `aafdc32`; los cuatro puntos de arriba siguen abiertos.
+- El 5.2 («¿Sí o no?» con voz real) ya se puede hacer con el micrófono funcionando.
 
 Dentro del 5.3, **cerrar programas entra antes que Spotify**: el catálogo cerrado de
 `src/shared/actions.ts` y su puerta de validación ya existen, y no necesita OAuth.

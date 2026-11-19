@@ -14,7 +14,7 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** Las pruebas de voz dependían de la suerte: picos de 0.02 volvían `silent`, y con ruido la escucha agotaba los 15 s sin cerrar.
 **Tocó:** `core/audio/{capture,monitor,vad}`, `shared/{audio,ipc,diagnostics}`, `features/settings/*`, `electron/{window,main,preload}`.
 **Aprendido:** Un umbral único no separa «empiezo a hablar» de «sigo hablando», y el suelo de ruido hay que medirlo en el momento: el de la calibración puede ser cuatro veces más bajo que el ambiente actual. Mover el deslizante sin medir tampoco puede pisar el micro guardado: sin etiqueta, la puerta por dispositivo da por bueno cualquier micrófono.
-**Commits:** pendiente de commit
+**Commits:** `aafdc32`
 
 ### 2026-11-04 — Cierre de la fase 4 · docs
 
