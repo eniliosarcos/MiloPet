@@ -414,13 +414,54 @@ Las reglas, decididas el 2026-11-19:
    Spotify» con una ventana la cierra; con dos, lista los títulos.
 2. **Nunca se sube de nivel en silencio.** Si no se supo qué ventana cerrar, no se
    cierra el programa entero «para cumplir».
-3. **El plural se pide y se confirma.** «Cierra todas las ventanas de Chrome» lista y
-   contesta «Se van a cerrar 3 ventanas de Chrome. ¿Sí o no?» antes de tocar nada.
+3. **El plural se pide, no se asume.** La lista ofrece una fila «Todas las N», y solo
+   cuando todas las coincidencias son del mismo programa. Elegirla es el acto
+   consciente: el número va en la etiqueta. Nunca se cierran varias por parecido.
 4. **Cerrar por posición no sirve.** Al cerrar la pestaña 2, la 3 pasa a ser la 2: se
    identifica por nombre, se relee el árbol entre cierres, y si el nombre se repite en
    la misma ventana se pregunta por la posición en ese momento.
 5. **Dos procesos sin ventana ni nombre visible son indistinguibles.** Se dice la
    verdad en vez de elegir uno al azar.
+
+### El modelo, en orden
+
+**Qué sabe Milo de cada cosa.** De una ventana: su título, su proceso y su clase. De
+sus pestañas: el nombre de cada una y cuál está activa. **No** sabe qué hay dentro, ni
+dónde está en la pantalla, ni cuál es «la de al lado». Todo lo que decida sale de esos
+dos nombres.
+
+**Cómo resuelve lo que se dice**, en este orden:
+
+1. Busca lo dictado entre los **nombres de pestaña** de todas las ventanas.
+2. Si ninguna pestaña encaja, busca entre los **títulos de ventana**.
+3. Nada encaja → «No tengo abierto «X».» No es un fallo de oído y no se reintenta.
+4. Encaja **una** → se cierra esa.
+5. Encajan **varias** → lista con el título de cada una, cuántas pestañas trae, y la
+   fila «Todas las N» si todas son del mismo programa.
+
+**Qué puede pasar al pedir el cierre.** Son **tres** resultados, y el registro y la
+burbuja tienen que distinguirlos:
+
+| Resultado        | Qué significa                                                     | Qué dice Milo              |
+| ---------------- | ----------------------------------------------------------------- | -------------------------- |
+| cerrada          | el elemento ya no está                                            | «Cerrado.»                 |
+| no se pudo pedir | esa app no expone su botón de cerrar; **no se intentó**           | lo dice, sin inventar      |
+| `blocked`        | se pidió y la app **se quedó**, normalmente pidiendo confirmación | lee el diálogo y lo cuenta |
+
+**La regla del ratón, medida.** En el Bloc de notas el botón de una pestaña **solo
+existe en el árbol de accesibilidad si el cursor está encima** — comprobado con la
+pestaña activa y su X a la vista: el árbol solo devuelve su texto. Milo no mueve el
+cursor, así que en el Bloc cerrar una pestaña suelta funciona **a veces**, y cerrar la
+**ventana** funciona siempre. Un cierre que depende de dónde esté el ratón no es un
+cierre: se trata como «no se pudo pedir».
+
+**Nunca se pulsa un botón de un diálogo.** Se lee y se cuenta («pregunta si quieres
+guardar; tiene Guardar, No guardar y Cancelar») y el usuario decide delante de la
+pantalla. Medido: los botones de un diálogo del sistema son `Pane` sin patrón
+`Invoke`, así que además de no querer, no se podría.
+
+**Lo que falta de este modelo:** leer el diálogo y contarlo (está diseñado, no escrito)
+y, si el usuario lo pide, traer la ventana al frente en vez de hacerlo por su cuenta.
 
 ### Cómo se mira
 
@@ -438,14 +479,17 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
 1. **5.3a — mirar sin tocar.** Ventanas y pestañas por nombre, verificadas en la
    ventana real. _(hecho el 2026-11-19: puente, IPC y lectura)_
 2. **5.3b — cerrar de a uno.** Identificar y cerrar una ventana o una pestaña; si hay
-   varias coincidencias, lista. Respaldo por proceso (`WM_CLOSE`, sin `/F`) para lo
-   que no exponga accesibilidad. _(hecho el 2026-11-19: probado con el Bloc de notas,
-   incluida la pestaña inactiva que exigía seleccionar antes de invocar)_
+   varias coincidencias, lista. _(hecho el 2026-11-19)_
 3. **5.3c — cerrar en bloque.** Filas «La ventana entera» y «Todas las N», solo cuando
    todas las coincidencias son del mismo programa; el cierre va en serie y se detiene
    al primer atasco diciendo cuántas cerró. _(hecho el 2026-11-19)_
-4. **5.3d — Spotify.** Aparte, porque no lo necesita el cierre y arrastra OAuth.
-5. **5.3e — apagar el equipo.** Solo si el usuario decide que exista.
+4. **5.3d — pestaña que no se puede pedir.** Cuando la app no expone el cierre de una
+   pestaña suelta, Milo lo dice y ofrece la ventana con su cuenta; solo cierra si el
+   usuario dice que sí. _(hecho el 2026-11-19)_
+5. **5.3e — leer el diálogo.** Si el cierre se quedó en `blocked`, leer qué pregunta y
+   qué botones tiene, y contarlo; nunca pulsarlos. _(pendiente)_
+6. **5.3f — Spotify.** Aparte, porque no lo necesita el cierre y arrastra OAuth.
+7. **5.3g — apagar el equipo.** Solo si el usuario decide que exista.
 
 ### Decisiones que siguen siendo del usuario
 

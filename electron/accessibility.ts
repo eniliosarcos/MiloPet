@@ -158,8 +158,9 @@ try {
   if ($null -eq $button) {
     # Una pestaña modificada puede no exponer su botón (medido el 2026-11-19 en
     # el Bloc de notas). Si es la única de la ventana, cerrar la ventana es
-    # cerrar esa pestaña, y la app pedirá guardar como debe.
-    if ($tabs.Count -ne 1) { throw 'sin boton de cerrar' }
+    # cerrar esa pestaña, y la app pedirá guardar como debe. Si hay más, se dice:
+    # cerrar las otras sin preguntar sería cerrar de más.
+    if ($tabs.Count -ne 1) { '{"ok":false,"reason":"no-tab"}'; exit 0 }
     $window = [System.Windows.Automation.WindowPattern]$win.GetCurrentPattern(
       [System.Windows.Automation.WindowPattern]::Pattern
     )
@@ -323,8 +324,10 @@ async function closeAndVerify(
     return { ok: false, failure: 'unsupported' };
   }
 
-  const outcome = JSON.parse(raw) as { ok?: boolean };
-  if (outcome.ok !== true) return { ok: false, failure: 'unsupported' };
+  const outcome = JSON.parse(raw) as { ok?: boolean; reason?: string };
+  if (outcome.ok !== true) {
+    return { ok: false, failure: outcome.reason === 'no-tab' ? 'no-tab' : 'unsupported' };
+  }
 
   await delay(CLOSE_GRACE_MS);
 

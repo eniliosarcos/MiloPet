@@ -310,6 +310,28 @@ describe('Orders.run al cerrar', () => {
     expect(report.message).toBe('Cerrado.');
   });
 
+  it('si no puede cerrar una pestaña, ofrece la ventana con su cuenta', async () => {
+    // El Bloc de notas solo expone el botón de una pestaña si el cursor está
+    // encima. Milo no mueve el cursor, así que en vez de fallar en silencio
+    // ofrece la ventana entera — y el número va dicho antes de tocar nada.
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithWindows(
+        executed,
+        [chromeWindow('gamma.txt: Bloc de notas', ['alfa.txt', 'beta.txt', 'gamma.txt'])],
+        { ok: false, failure: 'no-tab' },
+      ),
+    );
+
+    const report = await TestBed.inject(Orders).run('cierra la pestaña de gamma');
+
+    expect(report.state).toBe('asking');
+    expect(report.message).toBe(
+      'No puedo cerrar solo esa pestaña. ¿Cierro la ventana con sus 3 pestañas?',
+    );
+    expect(report.confirm?.action).toEqual({ kind: 'closeElement', window: 0 });
+  });
+
   it('dice que no lo tiene abierto y no lo cuenta como fallo de oído', async () => {
     const executed: MiloAction[] = [];
     testbed(bridgeWithWindows(executed, []));

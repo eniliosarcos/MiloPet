@@ -241,7 +241,9 @@ export type ActionFailure =
   /** El escritorio cambió entre la foto y el cierre: no se tocó nada. */
   | 'changed'
   /** Se pidió cerrar y el elemento sigue ahí: la app está pidiendo confirmación. */
-  | 'blocked';
+  | 'blocked'
+  /** Esa app no expone el cierre de una pestaña suelta: no se pudo ni pedir. */
+  | 'no-tab';
 
 /** Dónde quedó Milo al moverse: su número de pantalla y cuántas hay en total. */
 export interface ScreenPlacement {

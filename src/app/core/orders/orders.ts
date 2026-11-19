@@ -573,6 +573,27 @@ export class Orders {
 
     if (result.ok) return { message: 'Cerrado.', state: 'done' };
 
+    // No se pudo ni pedir el cierre de esa pestaña: se ofrece la ventana, con su
+    // cuenta, y solo se cierra si el usuario dice que sí. Decidido el 2026-11-19.
+    if (
+      result.failure === 'no-tab' &&
+      only.action.kind === 'closeElement' &&
+      only.action.tab !== undefined
+    ) {
+      const window = windows[only.action.window];
+
+      if (window !== undefined) {
+        return {
+          message: `No puedo cerrar solo esa pestaña. ¿Cierro la ventana con sus ${window.tabs.length} pestañas?`,
+          state: 'asking',
+          confirm: {
+            label: `La ventana entera: ${window.title}`,
+            action: { kind: 'closeElement', window: only.action.window },
+          },
+        };
+      }
+    }
+
     return {
       message:
         result.failure === 'blocked'
@@ -961,6 +982,9 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
       return result.closed !== undefined && result.closed > 0
         ? `Se cerraron ${result.closed}; el resto está pidiendo confirmación.`
         : 'No se cerró: está pidiendo confirmación.';
+
+    case 'no-tab':
+      return 'No puedo cerrar solo esa pestaña desde aquí.';
 
     case 'unknown':
       return 'No pude abrirlo.';
