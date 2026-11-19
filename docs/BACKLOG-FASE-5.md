@@ -436,11 +436,14 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
 ### Cortes
 
 1. **5.3a — mirar sin tocar.** Ventanas y pestañas por nombre, verificadas en la
-   ventana real. _(hecho el 2026-11-19: falta exponerlo por IPC)_
+   ventana real. _(hecho el 2026-11-19: puente, IPC y lectura)_
 2. **5.3b — cerrar de a uno.** Identificar y cerrar una ventana o una pestaña; si hay
    varias coincidencias, lista. Respaldo por proceso (`WM_CLOSE`, sin `/F`) para lo
-   que no exponga accesibilidad.
-3. **5.3c — cerrar en bloque.** Cuantificador explícito, conteo y confirmación `sí/no`.
+   que no exponga accesibilidad. _(hecho el 2026-11-19: probado con el Bloc de notas,
+   incluida la pestaña inactiva que exigía seleccionar antes de invocar)_
+3. **5.3c — cerrar en bloque.** Filas «La ventana entera» y «Todas las N», solo cuando
+   todas las coincidencias son del mismo programa; el cierre va en serie y se detiene
+   al primer atasco diciendo cuántas cerró. _(hecho el 2026-11-19)_
 4. **5.3d — Spotify.** Aparte, porque no lo necesita el cierre y arrastra OAuth.
 5. **5.3e — apagar el equipo.** Solo si el usuario decide que exista.
 

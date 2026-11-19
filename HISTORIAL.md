@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — «Todas» y cuántas pestañas esconde cada ventana · feat
+
+**Qué:** la lista de cierres dice cuántas pestañas trae cada ventana y ofrece una fila «Todas las N», solo si todas las coincidencias son del mismo programa. Cerrar en serie es una acción propia que reencuentra cada elemento por título y se detiene al primer atasco, diciendo cuántas cerró.
+**Por qué:** con tres ventanas del Bloc —dos de una pestaña y una de cinco— la lista ofrecía títulos indistinguibles, y cerrar todas obligaba a decirlas de a una.
+**Tocó:** `shared/{actions,ipc,diagnostics}.ts`, `app/core/orders/orders.ts`, `electron/{accessibility,executor}.ts` y sus specs.
+**Aprendido:** cerrar mueve los índices: la lista de objetivos se resuelve por título en una lectura fresca antes de cada cierre. Y una ventana con cambios sin guardar devuelve `blocked` con `closed: 0` — no se cerró nada y se dice así.
+**Commits:** `e3ca5a9`
+
 ### 2026-11-19 — Cerrar una ventana o una pestaña por su nombre · feat
 
 **Qué:** `cierra` deja de ser un «no lo hago». La gramática reconoce el nivel («la pestaña de», «la ventana de»), `Orders` empareja por palabra entera, baja al nivel más fino y pregunta si hay varias coincidencias. El main relee y compara títulos antes de invocar, y contesta `blocked` cuando la app sigue pidiendo confirmación.
