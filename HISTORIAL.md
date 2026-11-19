@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — Cerrar una ventana o una pestaña por su nombre · feat
+
+**Qué:** `cierra` deja de ser un «no lo hago». La gramática reconoce el nivel («la pestaña de», «la ventana de»), `Orders` empareja por palabra entera, baja al nivel más fino y pregunta si hay varias coincidencias. El main relee y compara títulos antes de invocar, y contesta `blocked` cuando la app sigue pidiendo confirmación.
+**Por qué:** el 5.3 no puede cerrar «lo que haya en la posición 2»: entre ofrecer y confirmar el escritorio cambia, y cerrar la ventana equivocada es el peor fallo posible aquí.
+**Tocó:** `shared/{actions,grammar,diagnostics,ipc}.ts`, `app/core/orders/orders.ts`, `electron/{accessibility,executor}.ts` y sus specs.
+**Aprendido:** `WindowPattern.Close()` es la petición del botón de cerrar, no un matar: la app decide y puede preguntar. Probado con un Bloc de notas real: cerró y la comprobación posterior lo confirmó.
+**Commits:** `27105cc`
+
 ### 2026-11-19 — Milo puede mirar ventanas y pestañas · feat
 
 **Qué:** `electron/accessibility.ts` enumera las ventanas del sistema por UI Automation con un guion fijo de PowerShell, y `src/shared/accessibility.ts` convierte esa salida en datos utilizables, con tests. El 5.3 queda replanteado en cuatro niveles con sus reglas y sus cortes.
