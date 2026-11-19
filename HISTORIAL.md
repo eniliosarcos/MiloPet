@@ -14,7 +14,7 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** con el AGC apagado este micro entrega 0,0062 en crudo y el dictado mandaba picos de 0,02–0,05 al proveedor. El margen del VAD es 1,9× de mediana, y el techo es la única palanca que sube la señal sin tocar el umbral.
 **Tocó:** `shared/audio.ts`, `docs/BACKLOG-FASE-5.md`.
 **Aprendido:** el techo **no** mejora el margen del VAD: la puerta se calcula sobre el suelo y el suelo escala con la misma ganancia. Con voz/suelo de 8,9 y multiplicador 1,8, el máximo posible es 4,9×. Si hace falta más margen, el número es `FLOOR_MULTIPLIER`.
-**Commits:** pendiente de commit
+**Commits:** `e3eda1f`
 
 ### 2026-11-18 — El VAD medía el suelo del cuantizador, no la sala · fix
 
