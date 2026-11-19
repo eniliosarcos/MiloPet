@@ -14,7 +14,7 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** leer ese campo llevó a concluir que la persona había repetido el nombre en vez de contestar que sí. El registro mentía con datos ciertos.
 **Tocó:** `core/orders/orders.ts`, `core/interaction/interaction.ts`, `app.spec.ts`, `docs/BACKLOG-FASE-5.md`.
 **Aprendido:** un campo llamado `heard` que a veces lleva la transcripción y a veces una etiqueta no se puede leer sin mirar el código. El nombre de un campo es parte del contrato.
-**Commits:** pendiente de commit
+**Commits:** `a889e34`
 
 ### 2026-11-19 — El sí/no llega a la ventana real, pero el «sí» no se dijo · docs
 
