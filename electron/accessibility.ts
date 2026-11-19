@@ -136,8 +136,11 @@ try {
     [System.Windows.Automation.ControlType]::Button
   )
   $win = $list[__WINDOW__]
-  $tabs = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
-  $tab = $tabs.Item(__TAB__)
+  # @() fuerza un array de PowerShell: la colección de UIA se desenvuelve sola y
+  # .Item(0) falla con «índice fuera de los límites» aunque Count valga 1
+  # (medido el 2026-11-19, y el catch lo disfrazaba de unsupported).
+  $tabs = @($win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond))
+  $tab = $tabs[__TAB__]
   try {
     $select = [System.Windows.Automation.SelectionItemPattern]$tab.GetCurrentPattern(
       [System.Windows.Automation.SelectionItemPattern]::Pattern
@@ -147,16 +150,26 @@ try {
     # Sin patrón de selección no hay botón que invocar; se cuenta abajo.
   }
   Start-Sleep -Milliseconds 150
-  $tabs = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
-  $button = $tabs.Item(__TAB__).FindAll(
+  $tabs = @($win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond))
+  $button = @($tabs[__TAB__].FindAll(
     [System.Windows.Automation.TreeScope]::Descendants,
     $buttonCond
-  ).Item(0)
-  if ($null -eq $button) { throw 'sin boton de cerrar' }
-  $invoke = [System.Windows.Automation.InvokePattern]$button.GetCurrentPattern(
-    [System.Windows.Automation.InvokePattern]::Pattern
-  )
-  $invoke.Invoke()
+  )) | Select-Object -First 1
+  if ($null -eq $button) {
+    # Una pestaña modificada puede no exponer su botón (medido el 2026-11-19 en
+    # el Bloc de notas). Si es la única de la ventana, cerrar la ventana es
+    # cerrar esa pestaña, y la app pedirá guardar como debe.
+    if ($tabs.Count -ne 1) { throw 'sin boton de cerrar' }
+    $window = [System.Windows.Automation.WindowPattern]$win.GetCurrentPattern(
+      [System.Windows.Automation.WindowPattern]::Pattern
+    )
+    $window.Close()
+  } else {
+    $invoke = [System.Windows.Automation.InvokePattern]$button.GetCurrentPattern(
+      [System.Windows.Automation.InvokePattern]::Pattern
+    )
+    $invoke.Invoke()
+  }
   '{"ok":true}'
 } catch {
   '{"ok":false,"reason":"unsupported"}'
