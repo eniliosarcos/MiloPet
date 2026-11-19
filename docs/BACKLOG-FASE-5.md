@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                                        |
-| ----- | -------------------------------------------------------- | --------------------------------------------- |
-| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo   |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                             |
+| Corte | Qué                                                      | Estado                                                      |
+| ----- | -------------------------------------------------------- | ----------------------------------------------------------- |
+| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo                 |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante               |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | **en marcha desde el 2026-11-19**; Spotify y apagar esperan |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -395,7 +395,56 @@ La gramática ya reconoce `cierra` y `apaga` para poder contestar «eso todavía
 hago» (`unsupported-verb`, `src/shared/grammar.ts:339`). El sitio donde entran es el
 catálogo cerrado de `src/shared/actions.ts`, con la misma puerta de validación.
 
-**Decisiones que son del usuario, antes de escribir código:**
+### El caso general: cuatro niveles
+
+Los navegadores no son un caso raro, son el caso que obliga a generalizar. Un
+programa puede estar abierto varias veces, y cada vez puede tener varias ventanas y
+varios elementos dentro.
+
+| Nivel     | Ejemplo                        | Cómo se distingue                    |
+| --------- | ------------------------------ | ------------------------------------ |
+| Programa  | `chrome.exe`                   | el nombre del índice                 |
+| Instancia | doce procesos de chrome        | **no se distingue**: solo hay un PID |
+| Ventana   | «Tablero JIRA - Google Chrome» | el título                            |
+| Elemento  | la pestaña «Tablero - JIRA»    | el nombre dentro de la ventana       |
+
+Las reglas, decididas el 2026-11-19:
+
+1. **Se baja hasta el nivel más fino que el usuario pueda nombrar.** «Cierra
+   Spotify» con una ventana la cierra; con dos, lista los títulos.
+2. **Nunca se sube de nivel en silencio.** Si no se supo qué ventana cerrar, no se
+   cierra el programa entero «para cumplir».
+3. **El plural se pide y se confirma.** «Cierra todas las ventanas de Chrome» lista y
+   contesta «Se van a cerrar 3 ventanas de Chrome. ¿Sí o no?» antes de tocar nada.
+4. **Cerrar por posición no sirve.** Al cerrar la pestaña 2, la 3 pasa a ser la 2: se
+   identifica por nombre, se relee el árbol entre cierres, y si el nombre se repite en
+   la misma ventana se pregunta por la posición en ese momento.
+5. **Dos procesos sin ventana ni nombre visible son indistinguibles.** Se dice la
+   verdad en vez de elegir uno al azar.
+
+### Cómo se mira
+
+Por UI Automation, la API de accesibilidad de Windows. Medido en la ventana real el
+2026-11-19: Chrome y Firefox exponen sus pestañas con nombre estando en segundo plano,
+cada una con un botón «Cerrar» invocable, y el recorrido completo tarda ~476 ms sin
+dejar nada residente. El puente y su contrapartida están en `ARQUITECTURA.md` (D52).
+
+Primera pieza hecha: `src/shared/accessibility.ts` (forma y lectura defensiva, con
+tests) y `electron/accessibility.ts` (`listWindows()`, guion fijo, UTF-8 forzado,
+tope de 8 s). Lo que sigue es la identificación y el cierre.
+
+### Cortes
+
+1. **5.3a — mirar sin tocar.** Ventanas y pestañas por nombre, verificadas en la
+   ventana real. _(hecho el 2026-11-19: falta exponerlo por IPC)_
+2. **5.3b — cerrar de a uno.** Identificar y cerrar una ventana o una pestaña; si hay
+   varias coincidencias, lista. Respaldo por proceso (`WM_CLOSE`, sin `/F`) para lo
+   que no exponga accesibilidad.
+3. **5.3c — cerrar en bloque.** Cuantificador explícito, conteo y confirmación `sí/no`.
+4. **5.3d — Spotify.** Aparte, porque no lo necesita el cierre y arrastra OAuth.
+5. **5.3e — apagar el equipo.** Solo si el usuario decide que exista.
+
+### Decisiones que siguen siendo del usuario
 
 - Cómo se autentica Spotify: OAuth con PKCE en el proceso main, credencial cifrada con
   `safeStorage`, y qué pasa si la persona no tiene cuenta.

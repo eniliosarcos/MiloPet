@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — Milo puede mirar ventanas y pestañas · feat
+
+**Qué:** `electron/accessibility.ts` enumera las ventanas del sistema por UI Automation con un guion fijo de PowerShell, y `src/shared/accessibility.ts` convierte esa salida en datos utilizables, con tests. El 5.3 queda replanteado en cuatro niveles con sus reglas y sus cortes.
+**Por qué:** cerrar una pestaña exigía saber cuál es, y Windows no expone pestañas. El plan anterior —cerrar programas por nombre de imagen— se llevaba por delante instancias que el usuario quería conservar.
+**Tocó:** `electron/accessibility.ts`, `src/shared/accessibility.ts` y su spec, `docs/{ARQUITECTURA,BACKLOG-FASE-5}.md`.
+**Aprendido:** PowerShell escribe en la página de códigos de Windows; sin fijar UTF-8, «Creación» llega partido y el emparejamiento miente. Y el guion tiene que viajar como `-EncodedCommand`: dentro del instalador el código vive en un asar, que PowerShell no lee como `.ps1`.
+**Commits:** `e324eba`
+
 ### 2026-11-19 — El 5.2 se cierra con el log delante · docs
 
 **Qué:** el «no» queda medido en la ventana real: cinco eventos `answer` con `outcome: "dismissed"` y `heard: "No."`, y detrás de ninguno se abrió battle.net. El backlog cierra el 5.2 con esos números y deja escrito por qué no lleva test.

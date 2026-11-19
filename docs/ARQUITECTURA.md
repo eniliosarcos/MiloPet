@@ -160,6 +160,31 @@ habla en imperativo. La gramática verbo + objeto es determinista, no necesita
 clave ni red y falla en voz alta cuando no entiende. Un modelo entra, si entra,
 como respaldo de la gramática, leyendo este mismo léxico como catálogo.
 
+### D52: Milo mira por accesibilidad, con un guion fijo (2026-11-19)
+
+Para cerrar una pestaña hay que saber cuál es, y Windows no expone pestañas: expone
+procesos y ventanas. La API de accesibilidad (UI Automation) sí las expone —cada
+pestaña es un `TabItem` con nombre y con un botón hijo «Cerrar» invocable—, medido en
+la ventana real el 2026-11-19 con Chrome y Firefox en segundo plano: seis pestañas de
+Chrome legibles y 476 ms el recorrido completo, arranque de PowerShell incluido.
+
+Node no habla COM, así que había dos salidas: un complemento nativo con node-gyp o un
+proceso del sistema con un guion fijo. Se elige el guion. **La contrapartida, escrita:**
+el proceso main lanza `powershell.exe`, algo que este proyecto no hacía. Se acepta con
+tres condiciones que no se relajan:
+
+1. El guion es una **constante** en `electron/accessibility.ts`. No se genera, no se
+   compone con datos y no acepta texto: los argumentos son números.
+2. No hay proceso residente. Se invoca por orden, con tope de ocho segundos, y el
+   proceso muere. Nada de leer el escritorio cada segundo.
+3. Si el puente falla, se dice. Una lista vacía es un dato —«no hay ventanas»— y un
+   fallo es otro; devolver `[]` cuando PowerShell se cayó convertiría un error en una
+   respuesta.
+
+Viaja como `-EncodedCommand` y no como `.ps1`: dentro del instalador el código vive en
+un asar, que PowerShell no puede leer. Y fija UTF-8 en la salida, porque sin eso los
+títulos con tilde o emoji llegan partidos y el emparejamiento de nombres miente.
+
 ## El flujo completo hoy
 
 ```mermaid
