@@ -132,7 +132,7 @@
       }
 
       <div class="settings__field-head">
-        <label class="settings__label" for="mic-gain">Nivel</label>
+        <label class="settings__label" for="mic-gain">Amplificación de entrada</label>
         <span class="settings__value">×{{ gain() }}</span>
       </div>
 
@@ -149,8 +149,9 @@
       />
 
       <p class="settings__hint">
-        Llévala a la zona verde mientras lees. No hace falta llegar al final: cualquier punto del
-        verde sirve, y el rojo satura.
+        Cuánto se sube lo que entra del micrófono antes de mandarlo; a ×1 no se sube nada. Con la
+        prueba en marcha, muévelo hasta que tu voz caiga en el verde. Se guarda el valor que tenga
+        cuando pulses Detener.
       </p>
 
       @if (microNote(); as note) {
