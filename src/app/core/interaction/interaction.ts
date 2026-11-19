@@ -531,7 +531,7 @@ export class Interaction {
         // El cerrojo del atajo sigue echado hasta que la acción termina: entre
         // el sí y el resultado no hay nada que una pulsación nueva mejore.
         this.awaiting.set(false);
-        const report = await this.orders.confirm(confirm);
+        const report = await this.orders.confirm(confirm, result.text.trim());
         if (!this.alive || round !== this.round) return;
         this.busy = false;
         this.show(report);
@@ -639,7 +639,7 @@ export class Interaction {
           // Se cierra el cerrojo antes de ejecutar: entre el número y el
           // resultado no hay nada que una pulsación nueva mejore.
           this.awaiting.set(false);
-          const done = await this.orders.confirm(chosen);
+          const done = await this.orders.confirm(chosen, result.text.trim());
           if (!this.alive || round !== this.round) return;
           this.busy = false;
           this.show(done);

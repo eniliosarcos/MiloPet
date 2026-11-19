@@ -305,9 +305,14 @@ el proveedor devuelve vacío). Ahí sí reintenta con la verdad por delante: «N
 - **Pregunta de una sola pista: correcta.** «Tengo Visual Studio Code instalado.
   ¿Lo abro?» — antes no se había llegado a este camino porque con dos navegadores
   parecidos Milo ofrece lista, no pregunta.
-- **Falta el testigo del «sí» literal.** La confirmación abrió Visual Studio Code,
-  pero el registro dice `heard: "visual studio code"`: se contestó **repitiendo el
-  nombre**, no con un «sí». Hay que decirlo así para saber qué se probó y qué no.
+- **El «sí» literal: probado el 2026-11-19, aunque el registro lo escondiera.** La
+  confirmación abrió Visual Studio Code, pero el evento `answer` decía
+  `heard: "visual studio code"` porque `Orders.confirm` guardaba **la etiqueta del
+  destino** en el campo `heard`. Arreglado: ahora guarda lo que se transcribió, y la
+  etiqueta va en `action`.
+- Lección de método: un campo llamado `heard` que a veces lleva la transcripción y a
+  veces la etiqueta hizo concluir dos veces lo contrario de lo que pasó. Si el nombre
+  del campo no describe el contenido, el registro miente aunque los datos sean ciertos.
 
 ### Qué mira el registro
 

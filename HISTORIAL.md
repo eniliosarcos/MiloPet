@@ -8,6 +8,14 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-19 — El registro de la respuesta guarda lo que se dijo · fix
+
+**Qué:** `Orders.confirm` recibe el texto transcrito y lo guarda en `heard`; antes escribía la etiqueta del destino (`decision.learn?.alias ?? decision.label`), así que un «sí» aparecía en el log como «visual studio code».
+**Por qué:** leer ese campo llevó a concluir que la persona había repetido el nombre en vez de contestar que sí. El registro mentía con datos ciertos.
+**Tocó:** `core/orders/orders.ts`, `core/interaction/interaction.ts`, `app.spec.ts`, `docs/BACKLOG-FASE-5.md`.
+**Aprendido:** un campo llamado `heard` que a veces lleva la transcripción y a veces una etiqueta no se puede leer sin mirar el código. El nombre de un campo es parte del contrato.
+**Commits:** pendiente de commit
+
 ### 2026-11-19 — El sí/no llega a la ventana real, pero el «sí» no se dijo · docs
 
 **Qué:** el 5.2 se probó con voz real: el silencio cierra sin mensaje, una respuesta que no es sí ni no repregunta, y la pregunta de una sola pista («¿Lo abro?») aparece y abre. El «sí» literal sigue sin probarse: el registro dice que se contestó repitiendo el nombre.

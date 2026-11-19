@@ -755,6 +755,10 @@ describe('App', () => {
     expect(fake.learned).toEqual([
       { alias: 'goooogle', canonical: 'google', url: 'https://google.com' },
     ]);
+    // Y el registro guarda lo que se dijo, no la etiqueta del destino: con la
+    // etiqueta, un «sí» aparecía en el log como «google» y parecía que la persona
+    // había repetido el nombre (medido el 2026-11-19).
+    expect(fake.diagnosed.at(-1)).toMatchObject({ event: 'answer', heard: 'sí' });
     expect(stateOf(fixture)).toBe('idle');
     expect(findBubble(fixture)?.textContent).toContain('Abriendo google.com.');
   });

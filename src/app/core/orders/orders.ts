@@ -548,7 +548,7 @@ export class Orders {
    * programa y no se pisa en silencio. Se abre lo elegido y se dice que no se
    * guardó, porque callarlo dejaría al usuario creyendo que Milo aprendió.
    */
-  async confirm(decision: Option): Promise<OrderReport> {
+  async confirm(decision: Option, heard?: string): Promise<OrderReport> {
     await this.ready;
 
     const { action } = decision;
@@ -563,7 +563,11 @@ export class Orders {
 
     await this.diagnose({
       event: 'answer',
-      heard: decision.learn?.alias ?? decision.label,
+      // Lo que se transcribió, no la etiqueta del destino. Antes esto era
+      // `decision.learn?.alias ?? decision.label`, así que el registro decía
+      // «visual studio code» cuando la persona había dicho «sí» — y leer el log
+      // llevaba a concluir que había repetido el nombre (medido el 2026-11-19).
+      heard: heard ?? detail.action ?? decision.learn?.alias ?? decision.label,
       outcome: report.state,
       ...detail,
       message: report.message,
