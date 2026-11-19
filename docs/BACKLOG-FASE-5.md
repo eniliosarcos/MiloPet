@@ -493,20 +493,52 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
    `SetFocus`; la ventana se reencuentra por título antes de traerla)_
 6. **5.3f — reproducción (SMTC).** Pausa, siguiente, anterior y «qué suena», sobre
    la sesión de medios del sistema. Sin cuenta, sin Premium y sin claves: lo mismo
-   que los botones multimedia del teclado. Medido el 2026-11-19: con Spotify Free
-   sonando y Firefox reproduciendo a la vez, se leen título, artista y álbum de cada
-   sesión, y los controles están disponibles. Si hay varias sesiones, se pregunta
-   cuál, igual que con las ventanas. No busca.
-7. **5.3g — «pon tal canción» (Web API).** Solo tiene sentido con **cuenta Premium**
-   —la API devuelve `403 PREMIUM_REQUIRED` para reproducir con una Free, y el dueño
-   de la app registrada también necesita Premium—. Flujo decidido: **PKCE con
-   redirección local** a `http://127.0.0.1:<puerto>/callback`; el usuario pulsa
-   «Conectar Spotify», acepta en el navegador, y Milo guarda los tokens cifrados con
-   `safeStorage`. **Nunca se le pide un token a mano**: caduca en una hora, se copia
-   mal y acaba en el portapapeles. Límite a no olvidar: una app en modo desarrollo
-   admite **cinco** usuarios autenticados; para uso público hay que pedir ampliación
-   de cuota a Spotify.
-8. **5.3h — apagar el equipo.** Solo si el usuario decide que exista.
+   que los botones multimedia del teclado.
+
+   **Medido el 2026-11-19** con Spotify Free sonando y Firefox reproduciendo a la
+   vez: se lee de cada sesión el `AppUserModelId`, el título, el artista y el álbum
+   (`Timber` / `Pitbull`), su estado y si admite play-pausa, siguiente y anterior.
+
+   **Diseño:** guion fijo nuevo en `electron/media.ts`, sin texto del usuario. El
+   renderer nunca manda el nombre de la app: recibe la lista de sesiones y devuelve
+   un **índice**. Verbos nuevos y acotados en `grammar.ts`: `pausa`, `sigue`,
+   `vuelve`, y el informe de `qué suena`. Con una sola sesión se actúa; con varias
+   se pregunta cuál, con la misma lista que usan las ventanas.
+
+   **No hace:** buscar ni poner una canción concreta. Eso era la Web API y queda
+   descartado: exige Premium (`403 PREMIUM_REQUIRED`, también para el dueño de la
+   app registrada) y un modo desarrollo que solo admite cinco usuarios.
+
+7. **5.3g — apagar el equipo.** Hoy `apaga` contesta «Apagar el equipo no lo hago».
+   Pasa a preguntar y, solo con un «sí», a pedir el apagado.
+
+   **Diseño:** doble red. Primero la pregunta `sí/no` con la acción ya resuelta;
+   después `shutdown /s /t 60`, que deja **un minuto** para arrepentirse. Durante ese
+   minuto, «cancela el apagado» ejecuta `shutdown /a`.
+
+   **Nunca `/f`:** forzar el cierre se lleva por delante lo que las apps tengan sin
+   guardar. Sin `/f`, Windows avisa a cada app y puede negarse, que es exactamente
+   lo que queremos que pase.
+
+   **Riesgo: ítems 1 y 2** — efecto difícil de deshacer y sobre todo el equipo. Por
+   eso el minuto de gracia y la cancelación no son opcionales.
+
+### Cómo arrancar la próxima sesión
+
+1. Leer este corte y `docs/ARQUITECTURA.md` (D52: el puente es un guion fijo, sin
+   texto del usuario, por `-EncodedCommand` y con UTF-8 forzado).
+2. `npm run dev` y comprobar que Milo levanta (`estado: idle`).
+3. **5.3f:** `electron/media.ts` con `listSessions()` y `control(session, action)`;
+   canal IPC y tipo en `MiloBridge`; verbos en `grammar.ts`; resolución en
+   `Orders`; tests de gramática y de `Orders` con puente falso; prueba con Spotify
+   Free sonando **y** con dos sesiones a la vez, que es el caso que obliga a
+   preguntar.
+4. **5.3g:** verbo de cancelación junto al de apagar, y la prueba **sin apagar**:
+   comprobar que programa el minuto y que «cancela» lo deshace (`shutdown /a`
+   contesta distinto si no había nada programado).
+5. `npm run verify` y `npm run history:check` antes de decir que está. El historial
+   está en 337/350 líneas: **la próxima entrada exige archivar** las más antiguas en
+   `docs/archivo/`.
 
 ### Decisiones que siguen siendo del usuario
 
