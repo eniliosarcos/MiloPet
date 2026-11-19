@@ -1,39 +1,262 @@
-# Backlog de la fase 5 — multimedia, sistema y el alta de la persona
+# Backlog de la fase 5 — el instrumento primero
 
-Estado: **recién abierta (2026-11-04)**. Todavía no está planificada por cortes. Lo
-que sigue es lo que ya está decidido, lo que hay que decidir antes de escribir
-código, y lo que se hereda de la fase 4.
+Estado: **cortada el 2026-11-16**. Tres cortes, en este orden. El 5.1 está
+planificado; el 5.3 espera decisiones que son del usuario.
 
-## Lo que ya está decidido
+## Por qué este orden
 
-**1. Multimedia y sistema.** Spotify/OAuth, cerrar programas y apagar el equipo. La
-gramática ya reconoce `cierra` y `apaga` para poder contestar «eso todavía no lo
-hago» (`unsupported-verb` en `src/shared/grammar.ts`), así que el sitio donde entran
-es el catálogo cerrado de `src/shared/actions.ts`, con la misma puerta de validación
-que lo demás.
+La fase 4 se cerró con una deuda que envenena todo lo que venga: **las pruebas de
+voz son una tirada de dados**. Medido el 2026-11-03, tres respuestas volvieron con
+texto vacío (`silent`) con picos de 0.0216, 0.0477 y 0.0681, mientras el «sí» que sí
+se transcribió tenía 0.0898. Con ese micrófono, verificar Spotify o «apagar» por voz
+es verificar a ciegas.
 
-**2. El alta de la persona, con el ajuste de ganancia del micrófono.** Medido el
-2026-11-03: tres respuestas volvieron con texto vacío (`silent`) con picos de 0.0216,
-0.0477 y 0.0681, mientras el «sí» que sí se transcribió tenía 0.0898. El micrófono
-entrega, pero tan flojo que el proveedor no encuentra palabra. No se arregla
-normalizando el clip en el código: cada micro y cada habitación tienen su ganancia, y
-ampliar a ciegas en una sala ruidosa hace que el proveedor «oiga» lo que nadie dijo.
-La pantalla: la persona lee un párrafo, ve en vivo cómo Milo la está oyendo y ajusta
-la ganancia —como hacen las apps de voz—. Es la condición para que las pruebas con
-voz dejen de depender de la suerte.
+Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 usa
+la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
+medición ya sana.
 
-**3. El reintento «¿Sí o no?» con voz real.** Es lo único del vocabulario de
-respuestas (sí / no / cancela) que sigue probado solo con micrófono falso.
+| Corte | Qué                                                      | Estado                              |
+| ----- | -------------------------------------------------------- | ----------------------------------- |
+| 5.1   | Calibración de ganancia del micrófono                    | implementado; falta medirlo con voz |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | bloqueado por 5.1                   |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | espera decisiones                   |
 
-## Lo que hay que decidir antes de escribir código
+**Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
+voz real —prueba con botón, medición automática al detener, guardado con el
+dispositivo—, y el dictado aplica el recorte, el paso alto, el limitador y la
+histéresis del VAD. En la ventana real: cuatro escuchas seguidas cerradas por
+silencio en 2,3–6 s.
 
-- Cómo se autentica Spotify: OAuth con PKCE en el proceso main, con la credencial
-  cifrada como las demás (`safeStorage`), y qué se hace si la persona no tiene cuenta.
+**Lo que queda del 5.1**, en orden:
+
+1. **Aviso del primer arranque** (pieza 8): `promptedAt` está guardado y sin usar.
+   No se escribió porque la medición todavía se estaba ajustando.
+2. **Normalizar cada clip antes de mandarlo.** Hallazgo del 2026-11-17: dentro de
+   una misma sesión la voz del usuario varió **30 veces** (0.023 a 0.72) y el ruido
+   3 veces, mientras la calibración es una foto fija. Como la frase se captura
+   entera, se puede llevar cada clip a un nivel objetivo y que dejar de hablar
+   fuerte o cerca del micro deje de importar.
+3. **Probar la prueba con un segundo micrófono**: la puerta por dispositivo
+   (`sameMicrophone`, por etiqueta y no por `deviceId`, que vale `"default"`) está
+   sin ejercitar con hardware real.
+4. **Tests de la captura y del medidor**: `capture.ts` recorta la señal del VAD
+   (`rms × gain`) y `monitor.ts` mide con el recorte aplicado; ninguno de los dos
+   tiene spec. Hoy lo sostiene la ventana real y una prueba de humo en jsdom.
+
+**Cómo retomar mañana** (estado al cerrar la sesión del 2026-11-17):
+
+- `npm run dev` levanta Milo; Ajustes → Micrófono → «Empezar la prueba», leer el
+  párrafo y «Detener».
+- El registro de lo que oye está en `D:\miloMemoriaTest\log-errors.log`, junto al
+  léxico. Las dos claves para leer una escucha son `durationMs` y `closeReason`:
+  `silence` es que cerró al callar, `maxSpeech` que agotó el tope (el ruido la
+  sostuvo), `maxWait` que no llegó a oír nada.
+- Nada está commiteado: 22 archivos modificados y `src/app/core/audio/monitor.ts`
+  sin seguimiento en git. **Es lo primero que hay que resolver**, porque un `undo`
+  del editor ya casi pisa el trabajo una vez.
+- El corte está cerrado a falta de esos tres puntos; el 5.2 («¿Sí o no?» con voz
+  real) ya se puede hacer con el micrófono funcionando.
+
+Dentro del 5.3, **cerrar programas entra antes que Spotify**: el catálogo cerrado de
+`src/shared/actions.ts` y su puerta de validación ya existen, y no necesita OAuth.
+Spotify es el corte con más incógnitas y merece ir solo.
+
+---
+
+## Corte 5.1 — Calibración de ganancia del micrófono
+
+**Qué quiere la persona:** abre Ajustes → Micrófono, lee un párrafo en voz alta y ve
+una barra que sube mientras habla. Sube el nivel hasta que la barra entra en la zona
+buena y ahí lo deja. No ve decibelios ni números técnicos: ve su propia voz llegando.
+
+### La decisión que hace que esto no rompa nada
+
+El grafo de `capture.ts` tiene **dos ramas paralelas del mismo `source`**:
+
+- `source → analyser` (`capture.ts:158`) — de aquí sale `rms` (`capture.ts:274-275`),
+  que alimenta la calibración y el VAD (`capture.ts:223-258`).
+- `source → processor → mute(0) → destination` (`capture.ts:169-176`) — de aquí salen
+  los `chunks`, que producen `pcm` y `peak` (`capture.ts:208-209`), y que viajan al
+  STT (`interaction.ts:262-265`).
+
+El `GainNode` de `capture.ts:173` **no sirve**: vale 0 y solo existe para que el
+`ScriptProcessor` reciba datos sin devolver el micro a los altavoces.
+
+**La ganancia se inserta entre `source` y `processor`**, en una rama nueva:
+`source → trim → processor → mute(0) → destination`. Así el STT recibe la señal
+ampliada y el VAD sigue midiendo la señal cruda. **El umbral de D44 no se mueve**, y
+el «silencio» que ya funciona sigue funcionando.
+
+Esto se registra en `ARQUITECTURA.md` como D50 cuando esté implementado.
+
+### Consecuencias que hay que escribir, no esconder
+
+1. **`peak` pasa a ser post-ganancia.** Se mide sobre los `chunks` (`capture.ts:209`),
+   es decir, sobre lo que ya lleva el recorte. El evento de diagnóstico suma `gain`
+   para que quien lea el log pueda reconstruir el valor crudo. Sin eso, el 0.0898 que
+   transcribió el 2026-11-03 deja de tener sentido.
+2. **`autoGainControl: true` se queda** (`capture.ts:143`). Chromium ya normaliza
+   aguas arriba; la ganancia manual es un recorte encima. Apagarlo cambiaría la línea
+   base que hoy funciona para todo el mundo, y eso se decide con medición, no de
+   memoria. La consecuencia se documenta como D51.
+3. **Pasarse de ganancia satura, no distorsiona.** `pcmToWav` recorta en `[-1, 1]`
+   (`src/shared/audio.ts:36`). La barra tiene que mostrar ese techo, porque saturar
+   también rompe el STT: el medidor avisa por arriba, no solo por abajo.
+
+### Piezas
+
+**1. El recorte en la captura** — `src/app/core/audio/capture.ts`
+`ListenOptions` gana `gain?: number` (mismo patrón que `threshold?` de D44). El nodo
+`trim` se crea en el arranque de la escucha y el valor se aplica antes de conectar al
+`processor`. Sin ganancia configurada, factor 1: comportamiento idéntico al de hoy.
+
+**2. El medidor** — `src/app/core/audio/monitor.ts` (nuevo)
+No se reutiliza `capture`: su nivel es local y no se publica (`capture.ts:224-258`), y
+atar el medidor a una escucha de push-to-talk ensuciaría el camino ya probado. El
+monitor abre su propio stream, aplica el mismo factor y publica `level` como signal,
+muestreado cada ~50 ms (igual que `FRAME_MS`, `capture.ts:18`) y suavizado para que la
+barra no parpadee. **Mide post-ganancia**: si midiera la señal cruda, la persona
+subiría el nivel y no vería cambiar nada. Suelta los tracks al destruirse.
+
+**3. Las zonas** — constante compartida, no inventada
+La barra pinta tres zonas: flojo, bueno, saturado. Los cortes salen de la medición
+del 2026-11-03 como punto de partida, y **se corrige con la primera prueba de voz
+real**, igual que se hizo con D44. La constante vive junto al resto de umbrales para
+que el ajuste sea un cambio de un número, no una cacería.
+
+**4. La pantalla** — `src/app/features/settings/`
+Pestaña nueva «Micrófono» en la unión `Tab` (`settings.ts:32`) y en el `<nav>`
+(`settings.html:9-40`). Contenido: una frase de instrucción, el párrafo para leer, la
+barra viva, el control de ganancia (×1 a ×8 — se muestra el factor, no decibelios) y
+una nota de guardado. Estilos con las clases BEM que ya existen (`settings.scss:48-138`).
+Ojo: `settings.spec.ts:646-653` fija el orden de pestañas por índice y hay que
+actualizarlo.
+
+**5. La persistencia** — config del main
+No se guarda un número suelto: se guarda **de qué micrófono es ese número**.
+
+```ts
+micCalibration?: {
+  gain: number;              // el factor, 1–8
+  deviceId?: string;         // estable por origen entre sesiones (MDN)
+  deviceLabel?: string;      // «Microphone (Realtek(R) Audio)», para poder nombrarlo
+  calibratedAt: string;      // ISO, para saber cuándo se midió
+  promptedAt?: string;       // ya se le avisó en este micro: no se repite
+}
+```
+
+Vive en `MiloConfig` (`src/shared/ipc.ts:84-99`) y el merge ya tolera configuraciones
+viejas (`config.ts:31-33`). `deviceId` es estable por origen entre sesiones —la
+etiqueta es lo que un humano lee, así que se guardan las dos—. **Hoy no hay validación
+al leer** (`config.ts:30` castea), así que la validación va en el handler: factor
+finito, recortado al rango, y `deviceId`/`deviceLabel` como textos. Para que eso tenga
+test pese a que no existe ningún `electron/**/*.spec.ts`, la validación se extrae como
+función pura a `src/shared/audio.ts`, que ya tiene spec.
+
+**La regla que hace que el número no mienta:** la ganancia se aplica **solo si el
+micrófono activo coincide** con el calibrado. Si no coincide, se aplica 1 y se pide
+calibrar de nuevo. Un ×6 medido en un micro flojo aplicado a ciegas sobre uno potente
+satura todo y empeora el STT justo cuando nadie está mirando la barra.
+
+**6. El canal IPC** — seis sitios, o no compila
+`CHANNELS.setMicGain` (`ipc.ts:21`), tipo en `MiloConfig`, método en `MiloBridge`
+(`ipc.ts:244-392`), literal y método en el preload (`preload.ts:35-64` y `78-138`),
+handler con validación en `main.ts`, y **el fallback de navegador**
+`createBrowserBridge` (`src/app/core/milo/milo-bridge.ts:22-176`).
+
+**7. Enterar a la ventana que escucha**
+La ventana de ajustes y la mascota son renderers distintos. El patrón ya existe para
+el léxico: un evento main → renderer a todas las ventanas (`lexiconChanged`,
+`ipc.ts:72-73`). Se replica para `micCalibration`. La interacción cachea el valor al
+arrancar y lo refresca con el evento; no se pide la configuración en cada dictado.
+
+**8. El aviso del primer arranque — y el del micrófono nuevo**
+
+Es **una sola regla** que cubre los dos casos que pidió el usuario:
+
+- La persona nunca calibró, **o** cambió de micrófono (el `deviceId` guardado no es el
+  activo).
+- Y en este micrófono no se le ha avisado todavía (`promptedAt` ausente o de otro
+  micro) → se avisa **una vez**. Si lo descarta, no se repite; la calibración sigue
+  siempre a mano en Ajustes → Micrófono.
+
+El aviso no bloquea: es la burbuja diciendo que el micrófono está sin ajustar, y abre
+la pestaña exacta. La ventana de Ajustes ya se abre con `?settings=1`
+(`electron/settings.ts:83`), así que se le pasa `&tab=microphone` y no hay que inventar
+router: `openSettings` (`ipc.ts:75`) gana un parámetro opcional de pestaña.
+
+Que la calibración sea **siempre reabrible** —y no un asistente de una sola vez— es el
+punto: cambiar de micro, de habitación o de auriculares es normal, y el número viejo
+deja de valer sin avisar. Por eso el estado guardado lleva el micro dentro.
+
+### Pruebas
+
+- `src/shared/audio.spec.ts`: el recorte del valor de ganancia (rangos, no finitos,
+  negativos) y la clasificación de zona a partir de un nivel.
+- `src/app/core/audio/capture.spec.ts`: hoy solo prueba `peakOf`. El factor aplicado
+  sobre un buffer **no llegó a probarse** en el corte 5.1: la evidencia fue la ventana
+  real, no un test. Queda pendiente.
+- `src/app/features/settings/settings.spec.ts`: la pestaña aparece, el control llama al
+  puente con el valor esperado y la nota de guardado se pinta.
+- El micrófono falso de `app.spec.ts:241-302` se usa para comprobar que la escucha sigue
+  funcionando con ganancia por defecto.
+
+### Cómo se sabe que está bien
+
+Evidencia, no planes. En la ventana real, con el micrófono de verdad:
+
+1. La barra se mueve al hablar y se queda quieta en silencio.
+2. Subir la ganancia sube la barra y bajarla la baja, **de forma monótona**. Si no lo
+   es, `autoGainControl` está peleando y la decisión de D51 se toma con esa medida.
+3. El valor sobrevive a cerrar y abrir Milo.
+4. Tres dictados después de calibrar no dejan ningún `silent` en `log-errors.log`.
+5. El VAD no se movió: los tests de `vad.spec.ts` y el umbral de D44 siguen en verde,
+   y en el log el `threshold` de la misma habitación no cambia.
+6. Con otro micrófono activo, Milo **no aplica** el factor guardado y vuelve a avisar
+   una sola vez; al volver al micro calibrado, el factor vuelve con él.
+7. Descartar el aviso en un micro no lo repite en el siguiente arranque.
+
+Riesgo: toca el contrato IPC, la configuración persistida y la ruta de audio — ítems 1
+y 3 de la lista de riesgo. Exige verificador independiente y prueba en la ventana.
+
+### Fuera de alcance, y por qué
+
+- **Transcripción en vivo dentro de la calibración.** Cuesta una llamada al STT por
+  segundo y añade latencia; la barra ya contesta «¿me oye?». Si no alcanza, va como
+  5.1b con su propia medición.
+- **Apagar `autoGainControl`.** Cambia la línea base probada. Se decide con la medida
+  del punto 2, no antes.
+- **El «alta de la persona» completo** (nombre, preferencias). No hay concepto de
+  persona en el código: sería un modelo sin consumidor. La calibración no lo necesita.
+- **Recordar la calibración de varios micrófonos a la vez.** Se guarda la del último
+  calibrado, con su micro dentro. Volver a ese micro recupera su número; los demás se
+  recalibran en treinta segundos. Un mapa por dispositivo habría que mantenerlo,
+  limpiarlo y explicarlo en la pantalla, y nadie lo pidió todavía.
+
+---
+
+## Corte 5.2 — El reintento «¿Sí o no?» con voz real
+
+Es lo único del vocabulario de respuestas (sí / no / cancela) que sigue probado solo
+con micrófono falso. Con la calibración hecha, es una sesión de ventana: se dicta algo
+que no resuelva, se deja vencer el tiempo y se contesta. Se cierra con el log, no con
+la impresión.
+
+## Corte 5.3 — Multimedia y sistema
+
+La gramática ya reconoce `cierra` y `apaga` para poder contestar «eso todavía no lo
+hago» (`unsupported-verb`, `src/shared/grammar.ts:339`). El sitio donde entran es el
+catálogo cerrado de `src/shared/actions.ts`, con la misma puerta de validación.
+
+**Decisiones que son del usuario, antes de escribir código:**
+
+- Cómo se autentica Spotify: OAuth con PKCE en el proceso main, credencial cifrada con
+  `safeStorage`, y qué pasa si la persona no tiene cuenta.
 - Si «apagar el equipo» existe de verdad en el catálogo o se queda en un «no lo hago»
   explícito, como hoy.
-- Cómo se mide la ganancia sin enseñar un medidor técnico: qué ve la persona mientras
-  lee el párrafo.
 - Qué más entra en «sistema» además de cerrar programas.
+
+---
 
 ## Lo que se hereda de la fase 4
 

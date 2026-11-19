@@ -33,7 +33,28 @@ export interface VadConfig {
   maxTotalMs?: number;
   /** Duración de cada frame. El VAD cuenta con ella, no con el reloj real. */
   frameMs: number;
+  /**
+   * Nivel por debajo del cual la frase se da por terminada.
+   *
+   * Es la histéresis: **abrir es barato y cerrar es exigente**. Sin ella, el mismo
+   * número que abre la frase la mantiene abierta, así que un ruido apenas por
+   * encima del umbral —un ventilador, un teclado, una respiración— impide que la
+   * escucha termine nunca. Con dos números, el ruido de fondo cierra la frase y la
+   * voz la sostiene.
+   *
+   * Por defecto vale lo mismo que `threshold`: sin histéresis, como antes.
+   */
+  closeThreshold?: number;
 }
+
+/**
+ * Por qué terminó una escucha.
+ *
+ * Existe por una queja concreta y no resuelta: «se queda escuchando». Sin saber si
+ * cerró por silencio, por el tope de frase o por el tope de espera, la única salida
+ * era tocar constantes a ciegas.
+ */
+export type VadCloseReason = 'silence' | 'maxSpeech' | 'maxWait' | 'maxTotal';
 
 /**
  * Lo que el VAD le cuenta a quien lo alimenta.
@@ -54,6 +75,8 @@ export class Vad {
   private spokenMs = 0;
   /** Se enciende al abrir la frase: es lo que distingue "nada" de "ya hablaste". */
   private voiced = false;
+  /** Cómo terminó. Nulo mientras la escucha sigue viva. */
+  private closedBy: VadCloseReason | null = null;
 
   constructor(private readonly config: VadConfig) {}
 
@@ -66,6 +89,11 @@ export class Vad {
     return this.voiced;
   }
 
+  /** Por qué terminó la escucha, o `null` si sigue abierta. */
+  get closeReason(): VadCloseReason | null {
+    return this.closedBy;
+  }
+
   /** Alimenta un frame. Devuelve la arista si este frame la cruzó. */
   push(level: number): VadSignal {
     if (this.phase === 'closed') return 'none';
@@ -73,6 +101,11 @@ export class Vad {
     const { threshold, onsetMs, hangoverMs, maxSpeechMs, maxWaitMs, maxTotalMs, frameMs } =
       this.config;
     const voiced = level >= threshold;
+    // El silencio que cuenta para cerrar es más exigente que la voz que abre: por
+    // debajo de este número se considera que ya no estás hablando, aunque el ruido
+    // de la habitación siga por encima del umbral de apertura.
+    const closeAt = this.config.closeThreshold ?? threshold;
+    const silent = level < closeAt;
     this.waitedMs += frameMs;
 
     // El tope duro no distingue fases: si se cumple, la escucha termina. Es lo
@@ -80,6 +113,7 @@ export class Vad {
     // justo antes del límite.
     if (maxTotalMs !== undefined && this.waitedMs >= maxTotalMs) {
       this.phase = 'closed';
+      this.closedBy = 'maxTotal';
       return 'close';
     }
 
@@ -97,6 +131,7 @@ export class Vad {
 
       if (this.waitedMs >= maxWaitMs) {
         this.phase = 'closed';
+        this.closedBy = 'maxWait';
         return 'close';
       }
 
@@ -104,11 +139,18 @@ export class Vad {
     }
 
     this.spokenMs += frameMs;
-    this.silenceRunMs = voiced ? 0 : this.silenceRunMs + frameMs;
+    this.silenceRunMs = silent ? this.silenceRunMs + frameMs : 0;
 
     // Dos finales distintos: el silencio natural o el tope de seguridad.
-    if (this.silenceRunMs >= hangoverMs || this.spokenMs >= maxSpeechMs) {
+    if (this.silenceRunMs >= hangoverMs) {
       this.phase = 'closed';
+      this.closedBy = 'silence';
+      return 'close';
+    }
+
+    if (this.spokenMs >= maxSpeechMs) {
+      this.phase = 'closed';
+      this.closedBy = 'maxSpeech';
       return 'close';
     }
 
@@ -117,14 +159,25 @@ export class Vad {
 }
 
 /**
- * Cuánto tiene que destacar la voz sobre el ruido de fondo.
+ * Cuánto tiene que destacar la voz sobre el ruido de fondo medido **en ese
+ * momento**.
  *
- * Tres veces es el punto de partida, no una ley: con un ventilador o un teclado
- * mecánico el suelo sube y el umbral sube con él. Los topes evitan los dos
- * extremos: un micro muy limpio que dispara con la respiración (suelo) y una
- * sala ruidosa donde nadie hablaría lo bastante fuerte (techo).
+ * Bajó de 3 a 2,5 y luego a 1,8 con medida. Con el micrófono del usuario su voz
+ * está entre 3 y 5 veces por encima del ruido de su cuarto: eso es poco margen, y
+ * un ×3 ponía el umbral tan cerca de la voz que abría unas veces y otras no. Abrir
+ * de más es barato (la tabla cerrada decide después); no abrir obliga a repetir.
  */
-const FLOOR_MULTIPLIER = 3;
+const FLOOR_MULTIPLIER = 1.8;
+
+/**
+ * Por debajo de este múltiplo del ruido se considera que ya no hablas.
+ *
+ * Es la histéresis, y va **por debajo** del umbral de apertura para que el ruido de
+ * fondo cierre la frase en vez de sostenerla: medido el 2026-11-16, con el cierre a
+ * 1,5 veces la apertura y un ambiente de 0.033, la escucha agotó los 15 segundos
+ * porque el ruido nunca bajaba del corte.
+ */
+const CLOSE_MULTIPLIER = 1.3;
 /**
  * El mínimo audible.
  *
@@ -174,4 +227,17 @@ export function medianLevel(levels: readonly number[]): number {
 /** Umbral de voz a partir del ruido de fondo medido, acotado por los dos lados. */
 export function thresholdForFloor(floor: number): number {
   return Math.min(MAX_THRESHOLD, Math.max(MIN_THRESHOLD, floor * FLOOR_MULTIPLIER));
+}
+
+/**
+ * Nivel por debajo del cual la frase se da por terminada.
+ *
+ * Sale del mismo ruido que el umbral de apertura y queda por debajo de él: lo que
+ * se busca es que el fondo cierre la frase, no que la sostenga. La excepción es
+ * una sala muy callada —por debajo de un ruido de 0,0067 los dos chocan con el
+ * mínimo audible y la histéresis se queda en cero—, y ahí no hay margen que
+ * repartir: con el mínimo ya está por encima del fondo.
+ */
+export function closeForFloor(floor: number): number {
+  return Math.min(MAX_THRESHOLD, Math.max(MIN_THRESHOLD, floor * CLOSE_MULTIPLIER));
 }

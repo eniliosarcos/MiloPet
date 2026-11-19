@@ -137,6 +137,143 @@
   color: #fca5a5;
 }
 
+// --- Micrófono --------------------------------------------------------------
+
+// La acción principal va arriba y sola: en medio de un párrafo no se encuentra.
+.settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+// Lo que hay guardado, en una pastilla discreta al lado del botón.
+.settings__chip {
+  padding: 4px 10px;
+  border: 1px solid #1e293b;
+  border-radius: 999px;
+  background: #0b1220;
+  color: #94a3b8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings__test {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  background: #0b1220;
+}
+
+.settings__test .settings__hint {
+  text-align: center;
+}
+
+.settings__field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 16px 0 6px;
+}
+
+.settings__field-head .settings__label {
+  margin-bottom: 0;
+}
+
+.settings__value {
+  color: #38bdf8;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.settings__footer-note {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #1e293b;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.settings__reading {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-left: 3px solid #38bdf8;
+  border-radius: 8px;
+  background: #0b1220;
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+// La barra es logarítmica (`meterPercent`): la voz ocupa una franja estrecha en el
+// extremo bajo y una escala lineal la aplastaba contra el borde izquierdo. Las
+// zonas se pintan de fondo para que la pregunta «¿dónde tengo que estar?» tenga
+// respuesta sin leer nada: el verde es el sitio.
+.settings__meter {
+  position: relative;
+  display: flex;
+  height: 16px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.settings__band {
+  height: 100%;
+}
+
+.settings__band--low {
+  background: rgb(251 191 36 / 18%);
+}
+
+.settings__band--good {
+  background: rgb(74 222 128 / 22%);
+}
+
+// La saturación es una franja corta al final: se ve llegar antes de pisarla.
+.settings__band--hot {
+  background: rgb(248 113 113 / 22%);
+}
+
+.settings__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  // Semitransparente para que el verde se siga viendo a través del nivel: lo que
+  // importa es saber si la barra está dentro de la zona, no taparla.
+  background: rgb(226 232 240 / 55%);
+  border-right: 2px solid #e2e8f0;
+  // Sin transición larga: se actualiza cada 50 ms y un retardo la haría mentir
+  // sobre lo que se está oyendo ahora mismo.
+  transition: width 60ms linear;
+}
+
+.settings__meter[data-zone='good'] .settings__fill {
+  background: rgb(74 222 128 / 45%);
+  border-right-color: #4ade80;
+}
+
+.settings__meter[data-zone='hot'] .settings__fill {
+  background: rgb(248 113 113 / 55%);
+  border-right-color: #f87171;
+}
+
+.settings__slider {
+  width: 100%;
+  margin: 0 0 12px;
+  accent-color: #38bdf8;
+}
+
 // --- Léxico -----------------------------------------------------------------
 
 .settings__list {

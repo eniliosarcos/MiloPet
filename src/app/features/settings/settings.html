@@ -21,6 +21,16 @@
       class="settings__tab"
       type="button"
       role="tab"
+      [class.settings__tab--on]="tab() === 'micro'"
+      [attr.aria-selected]="tab() === 'micro'"
+      (click)="selectTab('micro')"
+    >
+      Micrófono
+    </button>
+    <button
+      class="settings__tab"
+      type="button"
+      role="tab"
       [class.settings__tab--on]="tab() === 'lexico'"
       [attr.aria-selected]="tab() === 'lexico'"
       (click)="selectTab('lexico')"
@@ -84,6 +94,73 @@
       @if (feedback(); as note) {
         <p class="settings__note" [attr.data-tone]="note.tone" role="status">{{ note.text }}</p>
       }
+    </section>
+  }
+
+  @if (tab() === 'micro') {
+    <section class="settings__block">
+      <h2 class="settings__subtitle">Cómo te oye</h2>
+
+      <p class="settings__hint">
+        La prueba mide tu voz y el ruido de la habitación, y de ahí sale la puerta de entrada. En un
+        micro flojo o una sala ruidosa, Milo deja de oírte a ratos.
+      </p>
+
+      <div class="settings__actions">
+        <button class="settings__button" type="button" (click)="toggleMeasurement()">
+          {{ measuring() ? 'Detener' : 'Empezar la prueba' }}
+        </button>
+
+        @if (summary(); as saved) {
+          <span class="settings__chip">{{ saved }}</span>
+        }
+      </div>
+
+      @if (measuring()) {
+        <div class="settings__test">
+          <p class="settings__reading">{{ paragraph }}</p>
+
+          <div class="settings__meter" [attr.data-zone]="monitor.zone()">
+            <span class="settings__band settings__band--low" [style.width.%]="lowWidth"></span>
+            <span class="settings__band settings__band--good" [style.width.%]="goodWidth"></span>
+            <span class="settings__band settings__band--hot" [style.width.%]="hotWidth"></span>
+            <span class="settings__fill" [style.width.%]="levelPercent()"></span>
+          </div>
+
+          <p class="settings__hint">{{ zoneText() }}</p>
+        </div>
+      }
+
+      <div class="settings__field-head">
+        <label class="settings__label" for="mic-gain">Nivel</label>
+        <span class="settings__value">×{{ gain() }}</span>
+      </div>
+
+      <input
+        id="mic-gain"
+        class="settings__slider"
+        type="range"
+        [min]="gainMin"
+        [max]="gainMax"
+        step="0.5"
+        [value]="gain()"
+        (input)="onGainInput($event)"
+        (change)="onGainChange()"
+      />
+
+      <p class="settings__hint">
+        Llévala a la zona verde mientras lees. No hace falta llegar al final: cualquier punto del
+        verde sirve, y el rojo satura.
+      </p>
+
+      @if (microNote(); as note) {
+        <p class="settings__note" [attr.data-tone]="note.tone" role="status">{{ note.text }}</p>
+      }
+
+      <p class="settings__footer-note">
+        Solo se analiza aquí: nada de la prueba se manda fuera. Si cambias de micrófono, repite la
+        prueba — el nivel guardado lleva dentro el equipo con el que se midió.
+      </p>
     </section>
   }
 

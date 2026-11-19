@@ -7,7 +7,9 @@ import type {
   LexiconEditFailure,
   LexiconLocation,
   LexiconLocationFailure,
+  MicCalibration,
   MiloBridge,
+  MiloConfig,
   SttStatus,
 } from '../../../shared/ipc';
 import { MILO } from '../../core/milo/milo-bridge';
@@ -29,8 +31,22 @@ function createBridge(initial: SttStatus) {
   let location: LexiconLocation = { file: 'C:\\Documents\\Milo\\lexicon.json', usable: true };
   let moveFailure: LexiconLocationFailure | null = null;
   let folder: string | null = null;
+  let config: MiloConfig = { hotkey: 'CommandOrControl+Shift+Space' };
+  let calibrationHandler: ((calibration: MicCalibration | undefined) => void) | null = null;
 
   const bridge = {
+    getConfig: vi.fn(async () => config),
+    setMicCalibration: vi.fn(async (calibration: MicCalibration) => {
+      config = { ...config, micCalibration: calibration };
+      calibrationHandler?.(calibration);
+      return config;
+    }),
+    onMicCalibrationChanged: (handler: (calibration: MicCalibration | undefined) => void) => {
+      calibrationHandler = handler;
+      return () => {
+        calibrationHandler = null;
+      };
+    },
     getSttStatus: vi.fn(async () => status),
     setSttKey: vi.fn(async (key: string) => {
       if (key === 'mala') return { ok: false as const, failure: 'auth' as const };
@@ -86,7 +102,9 @@ function createBridge(initial: SttStatus) {
   } as unknown as MiloBridge;
 
   return {
-    bridge,
+    bridge: bridge as unknown as MiloBridge,
+    /** El mismo objeto sin el casteo: los tests miran las llamadas de `vi.fn`. */
+    raw: bridge,
     get status() {
       return status;
     },
@@ -118,6 +136,12 @@ function createBridge(initial: SttStatus) {
     broadcast(value: LexiconEntry[]) {
       entries = value;
       onChange?.(value);
+    },
+    set calibration(value: MicCalibration | undefined) {
+      config = { ...config, micCalibration: value };
+    },
+    get config() {
+      return config;
     },
   };
 }
@@ -640,16 +664,155 @@ describe('Settings', () => {
     expect(fixture.nativeElement.textContent).toContain('Dónde guarda lo que aprende');
     expect(fixture.nativeElement.querySelector('#lexicon-alias')).toBeNull();
   });
+
+  it('no abre el micrófono al entrar en la categoría', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+
+    // Esta ventana no toca el micrófono si no se pide: abrirlo al entrar pondría
+    // a Milo a medir la habitación, y con gente delante eso es escuchar de más.
+    expect(fixture.nativeElement.querySelector('#mic-gain')).toBeNull();
+
+    openTab(fixture, 'micro');
+    await flush();
+    fixture.detectChanges();
+
+    // Entrar enseña la prueba, no la empieza.
+    expect(fixture.nativeElement.textContent).toContain('Empezar la prueba');
+    expect(fixture.nativeElement.querySelector('.settings__reading')).toBeNull();
+    expect(fake.raw.setMicCalibration).not.toHaveBeenCalled();
+  });
+
+  it('avisa en vez de quedarse callado cuando el entorno no da micrófono', async () => {
+    // En jsdom no hay `getUserMedia`; en la app pasaría lo mismo sin permiso.
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+
+    openTab(fixture, 'micro');
+    await flush();
+    fixture.detectChanges();
+
+    startMeasurement(fixture);
+    await flush();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('no me da acceso al micrófono');
+  });
+
+  it('arranca en el nivel ya guardado y lo vuelve a guardar al soltar', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    fake.calibration = {
+      gain: 3,
+      deviceId: 'mic-1',
+      deviceLabel: 'Micro de prueba',
+      calibratedAt: '2026-11-16T10:00:00.000Z',
+    };
+
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+
+    openTab(fixture, 'micro');
+    await flush();
+    fixture.detectChanges();
+
+    const slider = fixture.nativeElement.querySelector('#mic-gain') as HTMLInputElement;
+    // El nivel guardado se ve sin tener que recordarlo.
+    expect(slider.value).toBe('3');
+
+    slider.value = '5';
+    slider.dispatchEvent(new Event('input'));
+    slider.dispatchEvent(new Event('change'));
+    await flush();
+    fixture.detectChanges();
+
+    // Mover el deslizante no puede pisar el micro que se calibró: sin etiqueta,
+    // `sameMicrophone` daría por bueno cualquier micro y el recorte medido se
+    // aplicaría a ciegas sobre uno más potente.
+    expect(fake.raw.setMicCalibration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gain: 5,
+        deviceId: 'mic-1',
+        deviceLabel: 'Micro de prueba',
+        calibratedAt: '2026-11-16T10:00:00.000Z',
+        promptedAt: undefined,
+      }),
+    );
+    expect(fixture.nativeElement.textContent).toContain('Guardado ×5');
+  });
+
+  it('no enseña el párrafo hasta que la prueba empieza', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+
+    openTab(fixture, 'micro');
+    await flush();
+    fixture.detectChanges();
+
+    // En jsdom no hay micrófono, así que la prueba no puede empezar: el párrafo
+    // es parte de la prueba, y sin prueba no hay nada que leer.
+    expect(fixture.nativeElement.querySelector('.settings__reading')).toBeNull();
+  });
 });
 
+/** Pulsa el botón que abre el micrófono y empieza la prueba. */
+function startMeasurement(fixture: ComponentFixture<Settings>): void {
+  const buttons = fixture.nativeElement.querySelectorAll(
+    '.settings__button',
+  ) as NodeListOf<HTMLButtonElement>;
+
+  const button = Array.from(buttons).find((item) =>
+    item.textContent?.includes('Empezar la prueba'),
+  );
+
+  button?.click();
+  fixture.detectChanges();
+}
+
 /** Abre una categoría de ajustes como lo haría una persona. */
-function openTab(fixture: ComponentFixture<Settings>, tab: 'voz' | 'lexico' | 'lugar'): void {
-  const order = { voz: 0, lexico: 1, lugar: 2 };
+function openTab(
+  fixture: ComponentFixture<Settings>,
+  tab: 'voz' | 'micro' | 'lexico' | 'lugar',
+): void {
+  // Por el texto y no por el índice: añadir una pestaña no puede mover las demás
+  // y hacer que un test abra la equivocada sin avisar.
+  const labels = {
+    voz: 'Voz',
+    micro: 'Micrófono',
+    lexico: 'Lo que entiende',
+    lugar: 'Dónde guarda',
+  } as const;
+
   const buttons = fixture.nativeElement.querySelectorAll(
     '.settings__tab',
   ) as NodeListOf<HTMLButtonElement>;
 
-  buttons[order[tab]].click();
+  const button = Array.from(buttons).find((item) => item.textContent?.trim() === labels[tab]);
+
+  button?.click();
   fixture.detectChanges();
 }
 

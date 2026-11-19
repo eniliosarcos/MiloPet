@@ -30,6 +30,30 @@ nombres disputados), 3 (juegos de Steam por `appid`), 4 (registro de diagnóstic
 (verificado con voz, con D34–D49). La fase 5 arranca en `docs/BACKLOG-FASE-5.md` con
 multimedia y el alta de la persona. Nada se aprende sin que el usuario lo confirme.
 
+### La calibración del micrófono (2026-11-17)
+
+El dictado dependía de la suerte: un pico de 0.02 volvía `silent` y con ruido la
+escucha agotaba los 15 s sin cerrar. Ajustes → Micrófono hace una prueba con botón
+que mide la voz y el ruido del equipo, y guarda `micCalibration` en `config.json`
+con el micrófono dentro. Lo que el dictado aplica:
+
+- **Recorte (`gain`)** solo en la rama del STT; el VAD mide la señal multiplicada
+  por el mismo factor, para que sus constantes signifiquen lo mismo en cualquier
+  micrófono.
+- **Paso alto a 120 Hz** y **limitador suave** (`tanh`) antes de construir el WAV:
+  fuera retumbe y zumbido, y un pico no se convierte en onda cuadrada.
+- **Suelo de ruido del momento**, no el de la calibración: con el guardado, el
+  umbral quedaba por debajo del ambiente y la escucha no cerraba nunca.
+- **Histéresis**: abre a 1,8× el ruido y cierra a 1,3×. Un umbral único no separa
+  «empiezo a hablar» de «sigo hablando».
+- **Aviso «Te escucho…»** en cuanto el VAD abre: sin él, la persona repite la orden
+  dentro de la misma escucha.
+
+Límite conocido y siguiente paso: la calibración es **una foto**. En una misma
+sesión la voz varió 30 veces y el ruido 3, así que el número fijo no puede seguirlo.
+Como la frase se captura entera, lo que falta es normalizar cada clip a un nivel
+objetivo antes de mandarlo. Ver `docs/BACKLOG-FASE-5.md`.
+
 La fase 3 **no lleva LLM**, y eso es una decisión, no un aplazamiento. El
 producto no es un compañero que conversa: es un ejecutor de órdenes al que se le
 habla en imperativo. La gramática verbo + objeto es determinista, no necesita

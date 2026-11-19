@@ -8,6 +8,14 @@ Hasta el 2026-10-31 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-11-17 — Calibración del micrófono · feature
+
+**Qué:** Ajustes gana la pestaña «Micrófono»: una prueba con botón mide el ruido de la habitación y la voz, guarda el resultado con el dispositivo y el dictado lo usa —recorte de nivel, paso alto a 120 Hz, limitador suave, cierre con histéresis y aviso «Te escucho…»—.
+**Por qué:** Las pruebas de voz dependían de la suerte: picos de 0.02 volvían `silent`, y con ruido la escucha agotaba los 15 s sin cerrar.
+**Tocó:** `core/audio/{capture,monitor,vad}`, `shared/{audio,ipc,diagnostics}`, `features/settings/*`, `electron/{window,main,preload}`.
+**Aprendido:** Un umbral único no separa «empiezo a hablar» de «sigo hablando», y el suelo de ruido hay que medirlo en el momento: el de la calibración puede ser cuatro veces más bajo que el ambiente actual. Mover el deslizante sin medir tampoco puede pisar el micro guardado: sin etiqueta, la puerta por dispositivo da por bueno cualquier micrófono.
+**Commits:** pendiente de commit
+
 ### 2026-11-04 — Cierre de la fase 4 · docs
 
 **Qué:** la fase 4 se cierra: `docs/BACKLOG-FASE-4.md` pasa a `docs/archivo/` y la fase 5 arranca en `docs/BACKLOG-FASE-5.md` con multimedia y el alta de la persona.

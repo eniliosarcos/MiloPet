@@ -88,6 +88,12 @@ function createFakeBridge() {
     async getConfig() {
       return { hotkey: 'CommandOrControl+Shift+Space' };
     },
+    async setMicCalibration(calibration) {
+      return { hotkey: 'CommandOrControl+Shift+Space', micCalibration: calibration };
+    },
+    onMicCalibrationChanged() {
+      return () => undefined;
+    },
     async setHotkey(accelerator) {
       return { ok: true, accelerator };
     },
@@ -253,6 +259,13 @@ function createFakeVoice() {
     sampleRate: 48_000,
     // Pico bajo cuando no se oyó nada: es lo que el test espera distinguir.
     peak: heardSpeech ? 0.08 : 0.002,
+    // Sin calibración no hay recorte: ×1, el comportamiento de siempre.
+    gain: 1,
+    // Un umbral de manual: el test no juzga el VAD, solo el cableado.
+    floor: 0.003,
+    threshold: 0.012,
+    loudest: 0.08,
+    closeReason: 'silence',
   });
 
   const capture: VoiceCapture = {
@@ -294,6 +307,10 @@ function createFakeVoice() {
     },
     silent() {
       settle?.(clip(false, 6000));
+    },
+    /** Simula que el VAD dio la frase por empezada, sin terminar la escucha. */
+    speaking() {
+      options?.onSpeech?.();
     },
     broken(message = 'No tengo permiso para usar el micrófono.') {
       reject?.(new Error(message));
@@ -556,6 +573,14 @@ describe('App', () => {
     expect(stateOf(fixture)).toBe('idle');
     expect(findBubble(fixture)).toBeNull();
 
+    // Pero deja rastro: sin esta línea, «pulsé y no pasó nada» no se puede
+    // distinguir de «el VAD no abrió aunque estaba hablando».
+    expect(fake.diagnosed).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ event: 'speech', failure: 'timeout', gain: 1 }),
+      ]),
+    );
+
     // Y el bucle queda libre para la siguiente pulsación.
     fake.pressHotkey();
     fixture.detectChanges();
@@ -794,6 +819,32 @@ describe('App', () => {
     // Callarse aquí sería indistinguible de que la app se haya roto.
     expect(stateOf(fixture)).toBe('error');
     expect(findBubble(fixture)?.textContent).toContain('No te oí bien');
+
+    // Y sin la línea del registro, «no me oíste» y «se rompió» son lo mismo al
+    // día siguiente. Con el pico y el recorte al lado, el fallo se puede leer.
+    expect(fake.diagnosed).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ event: 'speech', failure: 'empty', gain: 1 }),
+      ]),
+    );
+  });
+
+  it('avisa en la burbuja en cuanto empieza a oír, sin esperar a transcribir', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+
+    // La captura avisa de que hay voz. Sin esto, la persona no sabe si la están
+    // oyendo y repite la orden dentro de la misma escucha (medido el 2026-11-16).
+    voice.speaking?.();
+    fixture.detectChanges();
+
+    expect(findBubble(fixture)?.textContent).toContain('Te escucho');
+
+    voice.heard();
+    await flush();
   });
 
   it('cuenta el fallo del micrófono y aparta el mensaje solo', async () => {

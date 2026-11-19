@@ -94,25 +94,40 @@ function initialPosition(): Point {
  * Candado de permisos de la sesión.
  *
  * Sin handler, Electron no distingue entre Milo y cualquier otra página: deja
- * pasar lo que pida el renderer. Aquí se cierra a `media` y solo para la ventana
- * de Milo, que además es la única de esta sesión.
+ * pasar lo que pida el renderer. Aquí se cierra a `media` y solo para nuestras
+ * ventanas.
  *
  * Los dos handlers hacen falta. `setPermissionCheckHandler` no sobra: Chromium
  * consulta el estado del permiso antes de pedirlo, y si esa consulta dice que no,
  * `getUserMedia` falla sin llegar nunca al handler de petición.
+ *
+ * **Tienen que ser las dos ventanas y no solo la del personaje.** Las dos comparten
+ * sesión, y la de Ajustes pide el micrófono desde la calibración: mientras el
+ * candado aceptaba una sola, calibrar devolvía un `NotAllowedError` que parecía un
+ * permiso denegado del sistema (medido en la ventana real el 2026-11-16).
  */
 function lockPermissions(win: BrowserWindow): void {
-  const contents = win.webContents;
-  const { session } = contents;
+  const { session } = win.webContents;
 
   session.setPermissionRequestHandler((requester, permission, callback) => {
-    callback(requester === contents && ALLOWED_PERMISSIONS.has(permission));
+    callback(isOurWindow(requester) && ALLOWED_PERMISSIONS.has(permission));
   });
 
   session.setPermissionCheckHandler(
     (requester, permission) =>
-      (requester === null || requester === contents) && ALLOWED_PERMISSIONS.has(permission),
+      (requester === null || isOurWindow(requester)) && ALLOWED_PERMISSIONS.has(permission),
   );
+}
+
+/**
+ * ¿La petición viene de una ventana nuestra?
+ *
+ * No se compara con una lista de `webContents` a mano: se pregunta a Electron si
+ * ese contenido pertenece a una `BrowserWindow`. Un `<webview>` o un iframe no lo
+ * son, así que quedan fuera sin que haya que enumerarlos.
+ */
+function isOurWindow(requester: Electron.WebContents | null): boolean {
+  return requester !== null && BrowserWindow.fromWebContents(requester) !== null;
 }
 
 export function createMascotWindow(): BrowserWindow {

@@ -1,4 +1,11 @@
-import { Vad, floorLevel, medianLevel, thresholdForFloor, type VadConfig } from './vad';
+import {
+  Vad,
+  closeForFloor,
+  floorLevel,
+  medianLevel,
+  thresholdForFloor,
+  type VadConfig,
+} from './vad';
 
 /**
  * VAD con números, sin micrófono.
@@ -162,17 +169,75 @@ describe('medianLevel', () => {
   });
 });
 
-describe('thresholdForFloor', () => {
-  it('exige que la voz destaque sobre el ruido medido', () => {
-    expect(thresholdForFloor(0.02)).toBeCloseTo(0.06);
+describe('histéresis de cierre', () => {
+  /** Abre la frase con voz clara y devuelve el VAD ya hablando. */
+  function speaking(): Vad {
+    const vad = new Vad({ ...BASE, closeThreshold: 0.075 });
+    push(vad, 0.2, 4);
+
+    return vad;
+  }
+
+  it('el ruido por encima del umbral no mantiene la escucha abierta', () => {
+    // Este era el fallo de verdad: con un solo umbral, cualquier ruido que lo
+    // superara reiniciaba el silencio y la frase no cerraba nunca. Medido el
+    // 2026-11-16: Milo se quedaba escuchando cuando la persona ya había callado.
+    const vad = speaking();
+
+    // 0.06 pasa el umbral (0.05) pero no llega a 0.075: es ruido, no voz.
+    const signals = push(vad, 0.06, 16);
+
+    expect(signals).toContain('close');
+    expect(vad.closeReason).toBe('silence');
   });
 
-  it('no baja del suelo: un micro silencioso no dispara con la respiración', () => {
-    // 0.001 x 3 = 0.003, por debajo del mínimo audible y del ruido propio.
+  it('la voz clara sí mantiene la escucha abierta', () => {
+    const vad = speaking();
+
+    expect(push(vad, 0.2, 16)).not.toContain('close');
+    expect(vad.closeReason).toBeNull();
+  });
+
+  it('apunta el tope de frase como motivo, no como silencio', () => {
+    // Sin esto, «se quedó escuchando» y «cerró tarde» eran lo mismo en el log.
+    const vad = new Vad({ ...BASE, maxSpeechMs: 300, closeThreshold: 0.075 });
+    push(vad, 0.2, 4);
+    push(vad, 0.2, 10);
+
+    expect(vad.closeReason).toBe('maxSpeech');
+  });
+
+  it('sin histéresis declarada se comporta como antes', () => {
+    const vad = new Vad(BASE);
+    push(vad, 0.2, 4);
+
+    // 0.06 supera el umbral único, así que sigue contando como voz.
+    expect(push(vad, 0.06, 16)).not.toContain('close');
+  });
+});
+
+describe('thresholdForFloor', () => {
+  it('exige que la voz destaque sobre el ruido de ese momento', () => {
+    // 0.02 x 1.8 = 0.036. La voz del usuario está 3-5 veces por encima de su
+    // ruido, así que el margen tiene que ser pequeño o no abre.
+    expect(thresholdForFloor(0.02)).toBeCloseTo(0.036);
+  });
+
+  it('no baja del mínimo audible: un micro silencioso no dispara con la respiración', () => {
     expect(thresholdForFloor(0.001)).toBeCloseTo(0.012);
   });
 
   it('no sube del techo: en una sala ruidosa todavía se puede hablar', () => {
     expect(thresholdForFloor(0.5)).toBeCloseTo(0.12);
+  });
+});
+
+describe('closeForFloor', () => {
+  it('cierra por debajo de donde abre, y por encima del ruido', () => {
+    // Mismo ruido: abre a 0.036 y cierra a 0.026. El fondo de la casa queda por
+    // debajo del cierre, así que termina la frase en vez de sostenerla.
+    expect(closeForFloor(0.02)).toBeCloseTo(0.026);
+    expect(closeForFloor(0.02)).toBeLessThan(thresholdForFloor(0.02));
+    expect(closeForFloor(0.02)).toBeGreaterThan(0.02);
   });
 });

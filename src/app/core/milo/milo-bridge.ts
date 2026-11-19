@@ -3,6 +3,7 @@ import { InjectionToken } from '@angular/core';
 import {
   DEFAULT_HOTKEY,
   type HotkeyRegistration,
+  type MicCalibration,
   type MiloBridge,
   type MiloConfig,
 } from '../../../shared/ipc';
@@ -23,6 +24,7 @@ function createBrowserBridge(): MiloBridge {
   const hotkeyHandlers = new Set<() => void>();
   const failureHandlers = new Set<(failure: HotkeyRegistration) => void>();
   const lexiconHandlers = new Set<(entries: LexiconEntry[]) => void>();
+  const calibrationHandlers = new Set<(calibration: MicCalibration | undefined) => void>();
   let config: MiloConfig = { hotkey: DEFAULT_HOTKEY };
   /** El léxico del navegador: en memoria, se pierde al recargar. */
   let learned: LexiconEntry[] = [];
@@ -54,6 +56,17 @@ function createBrowserBridge(): MiloBridge {
     },
     async getConfig() {
       return config;
+    },
+    async setMicCalibration(calibration) {
+      config = { ...config, micCalibration: calibration };
+      for (const handler of calibrationHandlers) handler(config.micCalibration);
+      return config;
+    },
+    onMicCalibrationChanged(handler) {
+      calibrationHandlers.add(handler);
+      return () => {
+        calibrationHandlers.delete(handler);
+      };
     },
     async setHotkey(accelerator) {
       config = { ...config, hotkey: accelerator };

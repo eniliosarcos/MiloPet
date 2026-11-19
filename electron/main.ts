@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, type OpenDialogOptions } fro
 import * as path from 'node:path';
 
 import { parseAction } from '../src/shared/actions';
+import { sanitizeMicCalibration } from '../src/shared/audio';
 import type { DiagnosticRecord } from '../src/shared/diagnostics';
 import type { LearnReceipt, LexiconDraft, LexiconEntry } from '../src/shared/lexicon';
 import { checkEntry } from '../src/shared/lexicon';
@@ -13,6 +14,7 @@ import {
   type LexiconLocationResult,
   type LexiconResult,
   type MascotState,
+  type MicCalibration,
   type SetKeyResult,
   type SpeechClip,
   type SttStatus,
@@ -97,6 +99,19 @@ app.on('second-instance', () => {
 
 function registerIpc(): void {
   ipcMain.handle(CHANNELS.getConfig, () => readConfig());
+
+  // La calibración se valida otra vez aquí. El renderer es nuestro, pero eso no
+  // lo hace de fiar, y este es el único sitio por donde un número nuevo entra al
+  // `config.json`. Sin objeto usable no se escribe nada: mejor lo anterior que
+  // basura.
+  ipcMain.handle(CHANNELS.setMicCalibration, (_event, incoming: unknown) => {
+    const calibration = sanitizeMicCalibration(incoming);
+    if (!calibration) return readConfig();
+
+    const saved = writeConfig({ micCalibration: calibration });
+    broadcastMicCalibration(saved.micCalibration);
+    return saved;
+  });
 
   ipcMain.handle(CHANNELS.setHotkey, (_event, accelerator: string) => {
     const registration = registerHotkey(accelerator, notifyHotkeyPress);
@@ -268,6 +283,22 @@ function registerIpc(): void {
 function broadcastLexicon(entries: LexiconEntry[]): void {
   for (const win of [getMascotWindow(), getSettingsWindow()]) {
     if (win && !win.isDestroyed()) win.webContents.send(CHANNELS.lexiconChanged, entries);
+  }
+}
+
+/**
+ * Avisa a las dos ventanas de que la calibración del micrófono cambió.
+ *
+ * Mismo motivo que en el léxico: la ventana que dicta y la de ajustes son
+ * renderers distintos. Sin el aviso, calibrar no cambiaría cómo oye Milo hasta
+ * reiniciar, y el usuario concluiría que el ajuste no sirve. Se manda también a
+ * la que hizo el cambio: lleva el valor ya recortado por el main.
+ */
+function broadcastMicCalibration(calibration: MicCalibration | undefined): void {
+  for (const win of [getMascotWindow(), getSettingsWindow()]) {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send(CHANNELS.micCalibrationChanged, calibration);
+    }
   }
 }
 

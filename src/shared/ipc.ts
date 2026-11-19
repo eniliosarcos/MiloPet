@@ -27,6 +27,10 @@ export const CHANNELS = {
   setInteractive: 'milo:set-interactive',
   /** renderer -> main: pide la configuración guardada. */
   getConfig: 'milo:get-config',
+  /** renderer -> main: guarda la calibración del micrófono y avisa a las ventanas. */
+  setMicCalibration: 'milo:set-mic-calibration',
+  /** main -> renderer: la calibración cambió; se manda a todas las ventanas. */
+  micCalibrationChanged: 'milo:mic-calibration-changed',
   /** renderer -> main: guarda un atajo nuevo y lo vuelve a registrar. */
   setHotkey: 'milo:set-hotkey',
   /** renderer -> main: cómo quedó el atajo que se registró al arrancar. */
@@ -96,6 +100,47 @@ export interface MiloConfig {
    * el archivo se llevaría el puntero consigo y no habría forma de encontrarlo.
    */
   lexiconPath?: string;
+  /**
+   * Calibración del micrófono. **Ausente significa «nunca se calibró»**, que es
+   * justo la señal que necesitará el aviso del primer arranque —todavía no
+   * existe—: por eso no lleva valor en `DEFAULTS`. El número no vive suelto
+   * porque lleva dentro el micro que lo midió; ver `MicCalibration`.
+   */
+  micCalibration?: MicCalibration;
+}
+
+/**
+ * La calibración del micrófono, guardada junto al dispositivo que la midió.
+ *
+ * Lleva el `deviceId` dentro a propósito: un recorte medido en un micro flojo,
+ * aplicado a ciegas sobre uno potente, satura la señal — y durante un dictado
+ * nadie está mirando la barra. Si el micro activo no es el calibrado, el recorte
+ * no se aplica.
+ */
+export interface MicCalibration {
+  /** Factor que se aplica a la señal antes de mandarla al proveedor. */
+  gain: number;
+  /** Estable por origen entre sesiones: es la clave para saber si el micro cambió. */
+  deviceId?: string;
+  /** Nombre legible del dispositivo, para poder nombrarlo en la pantalla. */
+  deviceLabel?: string;
+  /** ISO de cuándo se midió, para saber si el número es viejo. */
+  calibratedAt: string;
+  /**
+   * ISO de cuándo se avisó en este micro: existe para que el aviso del primer
+   * arranque no se repita cada vez que Milo abre. Hoy se guarda y nadie lo lee
+   * todavía — el aviso es la pieza siguiente del corte 5.1.
+   */
+  promptedAt?: string;
+  /**
+   * Ruido de fondo medido con la persona en silencio, **en unidades crudas**.
+   *
+   * Crudas y no después del recorte: el VAD mide la señal sin recortar, y mezclar
+   * las dos unidades pondría el umbral en otra escala que la señal.
+   */
+  floor?: number;
+  /** Nivel de voz medido mientras leía el párrafo, también en unidades crudas. */
+  voice?: number;
 }
 
 /**
@@ -256,6 +301,24 @@ export interface MiloBridge {
 
   getConfig(): Promise<MiloConfig>;
   setHotkey(accelerator: string): Promise<HotkeyRegistration>;
+
+  /**
+   * Guarda la calibración del micrófono y devuelve la configuración resultante.
+   *
+   * Devuelve el valor guardado, no el enviado, porque el main lo recorta al rango
+   * utilizable: quien llama se queda con lo que de verdad se aplicó. El aviso a
+   * las demás ventanas va aparte (`onMicCalibrationChanged`), porque la que dicta
+   * y la de ajustes son procesos de render distintos.
+   */
+  setMicCalibration(calibration: MicCalibration): Promise<MiloConfig>;
+
+  /**
+   * Avisa cuando la calibración cambia, venga de la ventana que venga.
+   *
+   * Es el mismo mecanismo que el léxico (`onLexiconChanged`): sin esto, calibrar
+   * en Ajustes no cambiaría cómo dicta el personaje hasta reiniciar.
+   */
+  onMicCalibrationChanged(handler: (calibration: MicCalibration | undefined) => void): () => void;
 
   /**
    * Los programas instalados en este equipo, leídos del menú Inicio.

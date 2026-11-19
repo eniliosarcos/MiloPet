@@ -66,6 +66,32 @@ export interface DiagnosticRecord {
    * «no hablaste» cuando el log es lo único que queda.
    */
   readonly peak?: number;
+  /**
+   * El recorte que se aplicó al audio antes de mandarlo al proveedor.
+   *
+   * `peak` se mide **después** de este factor, así que sin él dos picos de
+   * capturas distintas no se pueden comparar: 0.09 con ×1 y 0.09 con ×4 no
+   * significan lo mismo.
+   */
+  readonly gain?: number;
+  /**
+   * El suelo de ruido medido y el umbral que se aplicó.
+   *
+   * Separan las dos causas de «no me oyó»: un umbral alto porque la calibración
+   * midió la voz de quien habló demasiado pronto, o un nivel que no llegaba.
+   */
+  readonly floor?: number;
+  readonly threshold?: number;
+  /** El nivel más alto alcanzado; comparado con `threshold`, dice qué falló. */
+  readonly loudest?: number;
+  /**
+   * Cuánto duró la escucha y por qué cerró.
+   *
+   * Es lo que distingue «se quedó escuchando» de «cerró bien pero tarde»: sin
+   * estos dos campos, la queja era indistinguible de un cuelgue.
+   */
+  readonly durationMs?: number;
+  readonly closeReason?: string;
 }
 
 /**

@@ -1,6 +1,16 @@
 import { InjectionToken } from '@angular/core';
 
-import { Vad, floorLevel, thresholdForFloor } from './vad';
+import {
+  calibratedFloor,
+  effectiveGain,
+  levelOf,
+  sameMicrophone,
+  softLimit,
+  trimEdges,
+} from '../../../shared/audio';
+import type { MicCalibration } from '../../../shared/ipc';
+import { Vad, closeForFloor, floorLevel, thresholdForFloor } from './vad';
+import type { VadCloseReason } from './vad';
 
 /**
  * Captura de micrófono con detección de voz.
@@ -31,8 +41,15 @@ const ONSET_MS = 150;
 /** Silencio seguido para cerrarla. Es la pausa que se toma al terminar de hablar. */
 const HANGOVER_MS = 800;
 
-/** Tope de una frase: 15 s cubren de sobra una orden dictada. */
-const MAX_SPEECH_MS = 15_000;
+/**
+ * Tope de una frase: 8 s cubren de sobra una orden dictada.
+ *
+ * Bajó de 15 s con medida: cuando el ruido de la habitación está cerca del nivel de
+ * voz, el cierre por silencio deja de ser fiable y la escucha agota el tope. Medido
+ * el 2026-11-16: 15,17 s de micrófono abierto con la persona ya callada. Un tope
+ * corto no arregla la causa, pero impide que se convierta en un cuelgue.
+ */
+const MAX_SPEECH_MS = 8_000;
 
 /** Tope sin hablar: pulsaste el atajo y te fuiste. */
 const MAX_WAIT_MS = 6_000;
@@ -44,6 +61,9 @@ const MAX_WAIT_MS = 6_000;
  * llenar la memoria (15 s son unas 180 entregas).
  */
 const PROCESSOR_BUFFER = 4096;
+
+/** Corte del paso alto, en hercios. Por debajo de esto no hay voz que sirva. */
+const HIGH_PASS_HZ = 120;
 
 export interface CaptureResult {
   /** Si llegó a haber voz. Sin voz no hay nada que transcribir ni que responder. */
@@ -63,6 +83,32 @@ export interface CaptureResult {
   readonly pcm: Float32Array;
   /** Frecuencia real del contexto de audio; el main decide si remuestrea. */
   readonly sampleRate: number;
+  /**
+   * El recorte que se aplicó antes de mandar el audio al proveedor.
+   *
+   * `peak` se mide **después** de este factor: sin este número en el registro, el
+   * pico de una captura calibrada no se puede comparar con los picos de antes.
+   */
+  readonly gain: number;
+  /**
+   * El nivel de ruido de fondo medido en los primeros frames, tal cual.
+   *
+   * Si esto es alto, la calibración midió voz: alguien empezó a hablar mientras
+   * Milo escuchaba el silencio de la habitación.
+   */
+  readonly floor: number;
+  /** El umbral que se aplicó a partir de ese suelo. `0` si nunca llegó a haberlo. */
+  readonly threshold: number;
+  /**
+   * El nivel más alto medido durante la escucha, sin suavizar.
+   *
+   * Comparado con `threshold` dice de qué lado quedó el fallo: por debajo, no
+   * había señal suficiente; por encima, había y no se sostuvo lo bastante para
+   * que el VAD abriera.
+   */
+  readonly loudest: number;
+  /** Por qué cerró el VAD. `null` si la soltó un `dispose()` o un `cancel`. */
+  readonly closeReason: VadCloseReason | null;
 }
 
 /** Lo que el bucle de interacción necesita del micrófono. */
@@ -105,6 +151,23 @@ export interface ListenOptions {
    * oír. Con la tabla cerrada decidiendo después, abrir de más es barato (D6).
    */
   readonly threshold?: number;
+  /**
+   * La calibración guardada del micrófono.
+   *
+   * Viaja entera y no como un número porque el recorte solo vale para el equipo
+   * con el que se midió: es `effectiveGain` quien decide si se aplica o no. Se
+   * aplica **solo a la rama que va al proveedor de voz**, no a la que mide el VAD.
+   */
+  readonly calibration?: MicCalibration;
+  /**
+   * Avisa en cuanto el VAD da la frase por empezada.
+   *
+   * Existe porque el silencio de la interfaz hace repetir: medido el 2026-11-16,
+   * el usuario dijo la misma orden tres y cuatro veces dentro de una sola escucha
+   * porque Milo no daba ninguna señal de estar oyéndolo. La captura ya sabe cuándo
+   * abre; esto lo cuenta.
+   */
+  readonly onSpeech?: () => void;
 }
 
 /**
@@ -144,7 +207,7 @@ export class MicrophoneCapture implements VoiceCapture {
         },
       });
     } catch (error) {
-      throw describeFailure(error);
+      throw describeMicrophoneFailure(error);
     }
 
     const context = new AudioContext();
@@ -164,9 +227,42 @@ export class MicrophoneCapture implements VoiceCapture {
     const processor = context.createScriptProcessor(PROCESSOR_BUFFER, 1, 1);
     const chunks: Float32Array[] = [];
     processor.onaudioprocess = (event) => {
-      chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+      // Se limita cada bloque al entrar: así el WAV nunca lleva una muestra fuera
+      // de rango, y el pico del diagnóstico es el que de verdad se envió.
+      const chunk = new Float32Array(event.inputBuffer.getChannelData(0));
+      for (let index = 0; index < chunk.length; index += 1) chunk[index] = softLimit(chunk[index]);
+
+      chunks.push(chunk);
     };
-    source.connect(processor);
+
+    // El recorte va SOLO en esta rama. `source → analyser` sigue midiendo la
+    // señal cruda, así que el umbral del VAD —y el «silencio» que ya funciona—
+    // no se mueven aunque la persona suba el micrófono (D50).
+    const activeDevice = stream.getAudioTracks()[0];
+    const identity = {
+      deviceId: activeDevice?.getSettings().deviceId,
+      deviceLabel: activeDevice?.label,
+    };
+    const gain = effectiveGain(options.calibration, identity);
+    // El suelo de la prueba solo vale para el mismo micrófono, por la misma razón
+    // que el recorte: se midió con ESE ruido de fondo.
+    const ownFloor =
+      options.calibration && sameMicrophone(options.calibration, identity)
+        ? calibratedFloor(options.calibration, gain)
+        : undefined;
+    const trim = context.createGain();
+    trim.gain.value = gain;
+    source.connect(trim);
+
+    // Paso alto a 120 Hz: fuera retumbe, golpes de mesa, ventilador y el zumbido
+    // de red (50/60 Hz). La voz por debajo de esa frecuencia aporta casi nada al
+    // reconocimiento, y en cambio es donde vive casi todo el ruido de una casa.
+    const highpass = context.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = HIGH_PASS_HZ;
+    highpass.Q.value = 0.7;
+    trim.connect(highpass);
+    highpass.connect(processor);
 
     // Un `ScriptProcessor` sin destino no siempre recibe datos. Se conecta a una
     // ganancia a cero: el micro no vuelve a los altavoces.
@@ -182,6 +278,26 @@ export class MicrophoneCapture implements VoiceCapture {
     const startedAt = performance.now();
     let vad: Vad | null = null;
     let done = false;
+    /**
+     * El suelo medido y el umbral que se aplicó.
+     *
+     * Se guardan para el diagnóstico. Sin ellos, «no me oyó» tiene dos causas
+     * indistinguibles desde fuera: un umbral que quedó alto porque la calibración
+     * midió la voz de quien empezó a hablar en ese instante, o una señal cruda que
+     * no llega al mínimo. El pico solo no las separa.
+     */
+    let floor = 0;
+    let threshold = 0;
+    /** El aviso de «te escucho» sale una vez por captura, no por frame. */
+    let announced = false;
+    /**
+     * El nivel más alto que se llegó a medir.
+     *
+     * Es el número que dice si una escucha falló por nivel o por tiempo: si no
+     * alcanza el umbral, faltaba señal; si lo alcanza y aun así no abrió, el
+     * problema es que no se sostuvo los tres frames que pide el VAD.
+     */
+    let loudest = 0;
 
     return new Promise<CaptureResult>((resolve) => {
       /** Nulo mientras no hay latido: `dispose()` antes del primer frame no rompe. */
@@ -192,6 +308,8 @@ export class MicrophoneCapture implements VoiceCapture {
         timer = null;
         processor.onaudioprocess = null;
         processor.disconnect();
+        highpass.disconnect();
+        trim.disconnect();
         mute.disconnect();
         // Sin `stop()` la pista sigue viva y Windows mantiene el icono de micro
         // encendido: parece que Milo escucha para siempre.
@@ -205,7 +323,10 @@ export class MicrophoneCapture implements VoiceCapture {
         done = true;
         // Las muestras se copian antes de soltar el contexto: después del
         // `close()` los buffers del procesador ya no son de fiar.
-        const pcm = concat(chunks);
+        //
+        // Se recortan los extremos con el mismo umbral que abrió la frase: fuera
+        // los 300 ms de antes y los 800 de cola, que son ruido pagado por token.
+        const pcm = concat(trimEdges(chunks, threshold));
         const peak = peakOf(chunks);
         release();
         resolve({
@@ -214,6 +335,11 @@ export class MicrophoneCapture implements VoiceCapture {
           pcm,
           peak,
           sampleRate,
+          gain,
+          floor,
+          threshold,
+          loudest,
+          closeReason: vad?.closeReason ?? null,
         });
       };
 
@@ -221,15 +347,34 @@ export class MicrophoneCapture implements VoiceCapture {
       this.cancel = cancel;
 
       timer = setInterval(() => {
-        const level = rms(analyser, samples);
+        // El nivel se mide en la MISMA escala que el audio que va al proveedor.
+        //
+        // Esto es lo que faltaba: el recorte se aplicaba solo a la rama del STT, y
+        // el VAD seguía midiendo la señal cruda. En un micrófono flojo eso significa
+        // exigirle a la puerta el nivel de un micrófono normal, y la persona acaba
+        // hablando más alto para compensar lo que el código no aplica. Con el nivel
+        // recortado, las constantes vuelven a significar lo mismo para todos.
+        const level = rms(analyser, samples) * gain;
+        if (level > loudest) loudest = level;
 
         if (!vad) {
           calibration.push(level);
           // Mientras calibra no se juzga: el umbral todavía no existe.
           if (calibration.length < calibrationFrames) return;
 
+          floor = Math.max(ownFloor ?? 0, floorLevel(calibration));
+          // El umbral se pone por encima del ruido de AHORA, no del que había
+          // cuando se calibró. Medido el 2026-11-16: con el suelo de la prueba
+          // (0.0014) el umbral quedaba en 0.0138, por debajo del ambiente real
+          // (0.033), y la escucha agotó los 15 s sin cerrar jamás.
+          const base = thresholdForFloor(floor);
+          threshold = options.threshold ?? base;
+
           vad = new Vad({
-            threshold: options.threshold ?? thresholdForFloor(floorLevel(calibration)),
+            threshold,
+            // El cierre sale del mismo ruido, no de la apertura: así el fondo de la
+            // habitación termina la frase en vez de mantenerla viva.
+            closeThreshold: options.threshold ? threshold : closeForFloor(floor),
             onsetMs: options.onsetMs ?? ONSET_MS,
             hangoverMs: options.hangoverMs ?? HANGOVER_MS,
             maxSpeechMs: options.maxSpeechMs ?? MAX_SPEECH_MS,
@@ -250,14 +395,24 @@ export class MicrophoneCapture implements VoiceCapture {
             }
           }
 
+          announce();
           // El frame actual ya fue uno de los reproducidos: volver a pasarlo
           // adelantaría el reloj del VAD 50 ms en cada arranque.
           return;
         }
 
         const signal = vad.push(level);
+        announce();
         if (signal === 'close') finish(vad.heardSpeech);
       }, FRAME_MS);
+
+      /** Avisa una sola vez de que ya hay voz, en cuanto el VAD la da por empezada. */
+      function announce(): void {
+        if (announced || !vad?.heardSpeech) return;
+
+        announced = true;
+        options.onSpeech?.();
+      }
     });
   }
 
@@ -273,15 +428,9 @@ export class MicrophoneCapture implements VoiceCapture {
  */
 function rms(analyser: AnalyserNode, samples: Uint8Array<ArrayBuffer>): number {
   analyser.getByteTimeDomainData(samples);
-
-  let sum = 0;
-  for (const sample of samples) {
-    // Los bytes vienen centrados en 128; se normalizan a -1..1 antes de elevar.
-    const centered = (sample - 128) / 128;
-    sum += centered * centered;
-  }
-
-  return Math.sqrt(sum / samples.length);
+  // La cuenta vive en `shared/audio.ts` porque la barra de calibración mide con
+  // la misma: dos varas distintas harían que el umbral no signifique lo que se ve.
+  return levelOf(samples);
 }
 
 /**
@@ -323,7 +472,7 @@ function concat(chunks: readonly Float32Array[]): Float32Array {
 }
 
 /** Traduce el error del navegador a algo que el usuario pueda accionar. */
-function describeFailure(error: unknown): MicrophoneError {
+export function describeMicrophoneFailure(error: unknown): MicrophoneError {
   const name = error instanceof DOMException ? error.name : '';
 
   if (name === 'NotAllowedError' || name === 'SecurityError') {

@@ -21,6 +21,7 @@ import type { ActionResult } from '../../../shared/ipc';
 import type { LearnReceipt, LexiconEntry } from '../../../shared/lexicon';
 import { canonicalOf, namesOf, toDestinationMap } from '../../../shared/lexicon';
 import { MILO } from '../milo/milo-bridge';
+import type { CaptureResult } from '../audio/capture';
 
 /**
  * De una frase dictada a algo que pasó en el equipo.
@@ -239,8 +240,15 @@ export class Orders {
     this.destroyRef.onDestroy(this.milo.onLexiconChanged((entries) => this.learned.set(entries)));
   }
 
-  /** Interpreta la frase, ejecuta lo que entendió y devuelve qué decir. */
-  async run(heard: string, verbFrom?: string): Promise<OrderReport> {
+  /**
+   * Interpreta la frase, ejecuta lo que entendió y devuelve qué decir.
+   *
+   * `audio` es el pico y el recorte de la captura que produjo la frase. Se anotan
+   * en la misma línea que el texto porque el pico se mide **después** del recorte:
+   * sin el factor al lado, 0.32 con ×4 y 0.08 con ×1 parecen cosas distintas y
+   * significan lo mismo.
+   */
+  async run(heard: string, verbFrom?: string, audio?: CaptureResult): Promise<OrderReport> {
     await this.ready;
 
     const detail: Detail = {};
@@ -252,6 +260,13 @@ export class Orders {
       outcome: report.state,
       ...detail,
       message: report.message,
+      peak: audio?.peak,
+      gain: audio?.gain,
+      floor: audio?.floor,
+      threshold: audio?.threshold,
+      loudest: audio?.loudest,
+      durationMs: audio?.durationMs,
+      closeReason: audio?.closeReason ?? undefined,
     });
 
     // La frase no se entendió: no hubo acción **ni** pregunta que ofrecer.

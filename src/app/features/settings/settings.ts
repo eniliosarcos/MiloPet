@@ -1,5 +1,21 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 
+import {
+  MIC_GAIN_MAX,
+  MIC_GAIN_MIN,
+  MIC_LEVEL_HOT,
+  MIC_LEVEL_LOW,
+  clampMicGain,
+  meterPercent,
+  sameMicrophone,
+} from '../../../shared/audio';
 import type { Destination } from '../../../shared/destinations';
 import { SEED_DESTINATIONS } from '../../../shared/destinations';
 import type { LexiconDraft, LexiconEntry } from '../../../shared/lexicon';
@@ -8,10 +24,15 @@ import type {
   LexiconEditFailure,
   LexiconLocation,
   LexiconLocationFailure,
+  MicCalibration,
   SttStatus,
 } from '../../../shared/ipc';
+import { MicMonitor } from '../../core/audio/monitor';
 import { MILO } from '../../core/milo/milo-bridge';
 import { settingsMessage } from '../../core/stt/failure';
+
+/** Una calibración con menos medidas que esto no mide ni el ruido ni la voz. */
+const MIN_CALIBRATION_SAMPLES = 100;
 
 /** Un aviso para el usuario: el tono decide el color, el texto qué pasó. */
 interface Note {
@@ -29,7 +50,7 @@ type DraftKind = 'url' | 'app';
  * ubicación estaba dentro del léxico y se comía la mitad de la pantalla antes de
  * llegar a la lista.
  */
-type Tab = 'voz' | 'lexico' | 'lugar';
+type Tab = 'voz' | 'micro' | 'lexico' | 'lugar';
 
 /**
  * La pantalla de ajustes.
@@ -99,14 +120,114 @@ export class Settings {
   protected readonly location = signal<LexiconLocation | null>(null);
   protected readonly locationNote = signal<Note | null>(null);
 
+  /**
+   * El medidor del micrófono.
+   *
+   * Abre el micro solo cuando la pestaña está delante: esta ventana no toca el
+   * micrófono por diseño (no instancia la máquina de estados del personaje), y
+   * esta es la excepción, acotada a la pestaña. Ver `MicMonitor`.
+   */
+  protected readonly monitor = new MicMonitor();
+
+  protected readonly gain = signal(MIC_GAIN_MIN);
+  protected readonly microNote = signal<Note | null>(null);
+  /**
+   * Hay una prueba en curso: el micrófono está abierto midiendo.
+   *
+   * No se abre nunca solo. Abrir la pestaña mientras alguien entra a la habitación
+   * no puede poner a Milo a medir una conversación: la prueba la empieza la
+   * persona, y el micrófono se suelta al terminar.
+   */
+  protected readonly measuring = signal(false);
+  /** La calibración guardada, para no perder el sello del aviso al regrabar. */
+  private readonly calibration = signal<MicCalibration | null>(null);
+
+  /**
+   * El párrafo que se lee para calibrar.
+   *
+   * Es fijo a propósito: si cambiara, dos mediciones no se podrían comparar. Y
+   * está elegido por los sonidos, no por el texto: sibilantes («jueves», «zinc»,
+   * «cerramos»), números y vocales abiertas, que es donde el proveedor falla
+   * primero cuando el nivel está bajo.
+   */
+  protected readonly paragraph =
+    'Buenas, Milo. Hoy es jueves y el cielo de la esquina parece de zinc. Si llueve, ' +
+    'cerramos la ventana; si no, salimos a correr tres vueltas al parque. Dime qué ves.';
+
+  protected readonly gainMin = MIC_GAIN_MIN;
+  protected readonly gainMax = MIC_GAIN_MAX;
+
+  /**
+   * La barra, en porcentaje del ancho.
+   *
+   * La escala es logarítmica (`meterPercent`): la voz vive entre 0.02 y 0.1, y
+   * con una escala lineal todo eso se aplastaba contra el borde izquierdo.
+   */
+  protected readonly levelPercent = computed(() => meterPercent(this.monitor.level()));
+
+  /** Dónde acaban las zonas, para pintarlas: el verde es el sitio al que apuntar. */
+  protected readonly lowEnd = meterPercent(MIC_LEVEL_LOW);
+  protected readonly goodEnd = meterPercent(MIC_LEVEL_HOT);
+  protected readonly lowWidth = this.lowEnd;
+  protected readonly goodWidth = this.goodEnd - this.lowEnd;
+  protected readonly hotWidth = 100 - this.goodEnd;
+
+  /**
+   * Lo que hay guardado, en una línea, junto al botón.
+   *
+   * Sin esto, después de calibrar no queda a la vista qué se midió: la persona ve
+   * un ×4 y no sabe si la prueba llegó a guardarse.
+   */
+  protected readonly summary = computed(() => {
+    const saved = this.calibration();
+    if (!saved) return null;
+
+    const parts = [`×${saved.gain}`];
+    if (saved.floor !== undefined && saved.voice !== undefined) {
+      parts.push(`ruido ${saved.floor.toFixed(3)}`, `voz ${saved.voice.toFixed(3)}`);
+    }
+
+    return parts.join(' · ');
+  });
+
+  /** La barra en palabras, para quien no distinga el color. */
+  protected readonly zoneText = computed(() => {
+    switch (this.monitor.zone()) {
+      case 'low':
+        return 'Muy bajo: casi no llega. Sube el nivel.';
+      case 'hot':
+        return 'Saturado: así se oye peor. Baja el nivel.';
+      default:
+        return 'Bien: así te oye Milo. Puedes dejarlo donde esté la barra.';
+    }
+  });
+
   constructor() {
     void this.milo.getSttStatus().then((status) => this.status.set(status));
     void this.milo.getLexicon().then((entries) => this.entries.set(entries));
     void this.milo.getLexiconLocation().then((location) => this.location.set(location));
 
+    // La calibración vive en la configuración, no en un almacén aparte: el
+    // proceso main es el único que puede escribirla y el que avisa del cambio.
+    void this.milo.getConfig().then((config) => {
+      const saved = config.micCalibration ?? null;
+      this.calibration.set(saved);
+      if (saved) this.gain.set(clampMicGain(saved.gain));
+    });
+    this.destroyRef.onDestroy(
+      this.milo.onMicCalibrationChanged((saved) => {
+        this.calibration.set(saved ?? null);
+        if (saved) this.gain.set(clampMicGain(saved.gain));
+      }),
+    );
+
     // Sin esta baja, cada ventana que se destruya deja un listener vivo en el
     // main. Y el aviso no sobra: el léxico lo puede tocar la otra ventana (D12).
     this.destroyRef.onDestroy(this.milo.onLexiconChanged((entries) => this.entries.set(entries)));
+
+    // Y sin esta, el micrófono seguiría abierto después de cerrar la ventana: el
+    // icono de Windows encendido sin nadie escuchando.
+    this.destroyRef.onDestroy(() => this.stopMeasurement());
   }
 
   protected get configured(): boolean {
@@ -255,8 +376,166 @@ export class Settings {
 
   /** Cambia de categoría. Cerrar la confirmación es parte del cambio. */
   protected selectTab(tab: Tab): void {
+    if (this.tab() === tab) return;
+
     this.tab.set(tab);
     this.confirming.set(null);
+    this.syncMonitor();
+  }
+
+  /**
+   * Qué pasa con el micrófono al cambiar de categoría.
+   *
+   * Al entrar **no se abre nada**: la prueba la empieza la persona con su botón.
+   * Al salir se cierra como si hubiera pulsado «Detener», que es lo que habría
+   * hecho. Un micrófono abierto que nadie mira enciende el icono del sistema, y
+   * eso, con razón, parece que Milo está escuchando.
+   */
+  private syncMonitor(): void {
+    if (this.tab() !== 'micro' && this.measuring()) void this.stopMeasurement();
+  }
+
+  /** El botón único: abre la prueba o la cierra. */
+  protected toggleMeasurement(): void {
+    if (this.measuring()) {
+      void this.stopMeasurement();
+      return;
+    }
+
+    void this.startMeasurement();
+  }
+
+  /** Empieza la prueba: abre el micrófono con el nivel que esté puesto. */
+  private async startMeasurement(): Promise<void> {
+    if (this.measuring()) return;
+
+    this.microNote.set(null);
+
+    try {
+      await this.monitor.start(this.gain());
+    } catch (error) {
+      // `MicrophoneError` ya trae el mensaje escrito para la burbuja: permiso,
+      // dispositivo ausente y dispositivo ocupado se arreglan distinto.
+      this.microNote.set({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'No pude abrir el micrófono.',
+      });
+      return;
+    }
+
+    this.measuring.set(true);
+    this.microNote.set({
+      tone: 'ok',
+      text: 'Te escucho. Lee el párrafo y pulsa Detener al terminar.',
+    });
+  }
+
+  /**
+   * Detener es el final de la prueba: suelta el micrófono y guarda lo medido.
+   *
+   * La persona decide hasta cuándo escucha Milo. Sin final automático no hay
+   * forma de que la prueba se cierre a mitad de una frase y se pierda la lectura.
+   */
+  private async stopMeasurement(): Promise<void> {
+    if (!this.measuring()) return;
+
+    this.monitor.stop();
+    this.measuring.set(false);
+
+    await this.persist();
+  }
+
+  /** Mueve el nivel mientras se arrastra: el efecto se ve sin soltar. */
+  protected onGainInput(event: Event): void {
+    const value = clampMicGain(Number((event.target as HTMLInputElement).value));
+    this.gain.set(value);
+    this.monitor.setGain(value);
+  }
+
+  /**
+   * ¿Hay ya con qué decidir un umbral?
+   *
+   * Tres condiciones: medidas suficientes, y una voz que doble al ruido. Si no,
+   * lo guardado sería una puerta inventada, peor que la constante global.
+   */
+  private hasGoodMeasurement(): boolean {
+    const floor = this.monitor.floorLevel;
+    const voice = this.monitor.voiceLevel;
+
+    return (
+      this.monitor.measuredCount >= MIN_CALIBRATION_SAMPLES &&
+      floor !== undefined &&
+      voice !== undefined &&
+      voice >= floor * 2
+    );
+  }
+
+  /**
+   * El deslizante guarda al soltarse, y solo el nivel.
+   *
+   * Mover el deslizante es una decisión de la persona, no una medida: se conserva
+   * el micro que se calibró, cuándo se midió y lo que se midió. Si aquí se
+   * escribiera lo que devuelve el medidor, que ya está cerrado, la calibración se
+   * quedaría sin etiqueta — y `sameMicrophone` da por bueno cualquier micro
+   * cuando no hay nada que comparar.
+   */
+  protected async onGainChange(): Promise<void> {
+    await this.persist();
+  }
+
+  /**
+   * Guarda lo medido en la prueba que acaba de terminar.
+   *
+   * No se guarda mientras se lee: la prueba la cierra la persona, y guardar por el
+   * camino la cortaba a mitad de frase (medido en la ventana real el 2026-11-16).
+   */
+  private async persist(): Promise<void> {
+    const gain = this.gain();
+    const stored = this.calibration() ?? undefined;
+    const measured = this.hasGoodMeasurement();
+
+    // Sin prueba en curso el medidor no conoce dispositivo: se conserva el que
+    // estaba guardado en vez de pisarlo con nada.
+    const deviceId = this.monitor.calibratedDeviceId ?? stored?.deviceId;
+    const deviceLabel = this.monitor.deviceLabel() || stored?.deviceLabel;
+
+    // Lo medido en otro micro no vale: el suelo y la voz son de aquel equipo, y
+    // arrastrarlos a este pondría el umbral donde el ruido de aquí no está.
+    const carry =
+      !measured && sameMicrophone(stored, { deviceId, deviceLabel }) ? stored : undefined;
+
+    const floor = measured ? this.monitor.floorLevel : carry?.floor;
+    const voice = measured ? this.monitor.voiceLevel : carry?.voice;
+
+    const saved = await this.milo.setMicCalibration({
+      gain,
+      deviceId,
+      deviceLabel,
+      // `calibratedAt` es cuándo se midió, no cuándo se movió el deslizante. Sin
+      // medición ni calibración previa solo queda la fecha en que se guardó el
+      // nivel: no hay medición que fechar.
+      calibratedAt: carry?.calibratedAt ?? new Date().toISOString(),
+      promptedAt: stored?.promptedAt,
+      floor,
+      voice,
+    });
+
+    // Se guarda lo que devolvió el main, no lo enviado: es el valor ya recortado,
+    // el que de verdad se va a aplicar al dictar.
+    this.calibration.set(saved.micCalibration ?? null);
+
+    if (!measured) {
+      this.microNote.set({
+        tone: 'ok',
+        text: `Guardado ×${gain}. Lee el párrafo entero: aún no te he oído lo suficiente.`,
+      });
+      return;
+    }
+
+    this.microNote.set({
+      tone: 'ok',
+      text: `Listo. Ruido ${floor?.toFixed(3)} · voz ${voice?.toFixed(3)}: el umbral ya es el tuyo.`,
+    });
   }
 
   /** Despliega o contrae un programa para ver sus alias. */

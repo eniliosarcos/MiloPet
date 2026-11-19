@@ -24,6 +24,7 @@ import type {
   LexiconLocationResult,
   LexiconResult,
   MascotState,
+  MicCalibration,
   MiloBridge,
   MiloConfig,
   SetKeyResult,
@@ -37,6 +38,8 @@ const CH = {
   hotkeyFailed: 'milo:hotkey-failed',
   setInteractive: 'milo:set-interactive',
   getConfig: 'milo:get-config',
+  setMicCalibration: 'milo:set-mic-calibration',
+  micCalibrationChanged: 'milo:mic-calibration-changed',
   setHotkey: 'milo:set-hotkey',
   hotkeyStatus: 'milo:hotkey-status',
   installedApps: 'milo:installed-apps',
@@ -83,6 +86,12 @@ const bridge: MiloBridge = {
   setInteractive: (interactive) => ipcRenderer.send(CH.setInteractive, interactive),
 
   getConfig: () => ipcRenderer.invoke(CH.getConfig) as Promise<MiloConfig>,
+
+  setMicCalibration: (calibration) =>
+    ipcRenderer.invoke(CH.setMicCalibration, calibration) as Promise<MiloConfig>,
+
+  onMicCalibrationChanged: (handler) =>
+    subscribe<MicCalibration | undefined>(CH.micCalibrationChanged, handler),
 
   setHotkey: (accelerator) =>
     ipcRenderer.invoke(CH.setHotkey, accelerator) as Promise<HotkeyRegistration>,

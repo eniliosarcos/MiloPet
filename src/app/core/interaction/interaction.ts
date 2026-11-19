@@ -1,8 +1,8 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
-import type { HotkeyRegistration, MascotState } from '../../../shared/ipc';
+import type { HotkeyRegistration, MascotState, MicCalibration } from '../../../shared/ipc';
 import { parseAnswer } from '../../../shared/grammar';
-import { VOICE, type CaptureResult } from '../audio/capture';
+import { VOICE, type CaptureResult, type ListenOptions } from '../audio/capture';
 import { MIN_THRESHOLD } from '../audio/vad';
 import { MILO } from '../milo/milo-bridge';
 import type { OrderReport, Option } from '../orders/orders';
@@ -169,6 +169,13 @@ export class Interaction {
    * mensajes a la vez sobre el mismo micrófono.
    */
   private round = 0;
+  /**
+   * La calibración del micrófono, tal como está guardada.
+   *
+   * Se lee una vez al arrancar y se refresca con el aviso del main: pedir la
+   * configuración en cada dictado añadiría un viaje por IPC a algo que ya se sabe.
+   */
+  private calibration: MicCalibration | undefined;
 
   readonly state = signal<MascotState>('idle');
   readonly message = signal('');
@@ -196,7 +203,39 @@ export class Interaction {
   readonly learning = signal<LearnReceipt | null>(null);
 
   constructor() {
+    // La calibración se lee antes de la primera escucha y se refresca cuando se
+    // guarda en Ajustes: es la única forma de que calibrar cambie cómo dicta Milo
+    // sin reiniciar, y de que no haya un viaje al main por cada pulsación.
+    void this.milo.getConfig().then((config) => {
+      this.calibration = config.micCalibration;
+    });
+    this.destroyRef.onDestroy(
+      this.milo.onMicCalibrationChanged((calibration) => {
+        this.calibration = calibration;
+      }),
+    );
+
     this.destroyRef.onDestroy(() => this.dispose());
+  }
+
+  /**
+   * El único sitio por el que se pide micrófono.
+   *
+   * Todas las escuchas pasan la calibración actual, incluidas las respuestas y la
+   * paginación de la lista: si una sola se saltara el recorte, un «sí» se oiría
+   * distinto que la orden que lo provocó.
+   */
+  private listen(options: ListenOptions = {}): Promise<CaptureResult> {
+    return this.voice.listen({
+      ...options,
+      calibration: this.calibration,
+      // La persona tiene que saber que la están oyendo. Medido el 2026-11-16: sin
+      // esta señal, repitió la misma orden tres y cuatro veces dentro de una sola
+      // escucha, y la transcripción llegó con las repeticiones pegadas.
+      onSpeech: () => {
+        if (this.alive) this.message.set('Te escucho…');
+      },
+    });
   }
 
   /**
@@ -235,7 +274,7 @@ export class Interaction {
     let capture: CaptureResult;
     try {
       // Si había una pregunta abierta, este `listen()` suelta su micrófono.
-      capture = await this.voice.listen();
+      capture = await this.listen();
     } catch (error) {
       if (round !== this.round) return;
       this.busy = false;
@@ -250,6 +289,12 @@ export class Interaction {
     if (!capture.heardSpeech) {
       // Pulsaste y no dijiste nada. No es un error: no hay nada que pensar ni
       // que responder, así que se vuelve a `idle` sin mensaje.
+      //
+      // Pero **sí se anota**. Medido el 2026-11-16: la persona repetía convencida
+      // de que Milo no la oía, y el registro no tenía ni una línea. «Pulsaste y no
+      // hablaste» y «el VAD no abrió aunque hablabas» se ven distintos desde
+      // dentro: aquí queda el pico, y con eso se sabe cuál de los dos fue.
+      this.diagnoseSpeech('timeout', '', capture);
       this.state.set('idle');
       this.busy = false;
       return;
@@ -279,6 +324,9 @@ export class Interaction {
     if (!text) {
       // Hubo voz (el caso "pulsaste y no hablaste" salió antes) y el proveedor no
       // devolvió nada. Callarse aquí es indistinguible de que Milo se haya roto.
+      // Y sin el registro tampoco se distingue del silencio de verdad: medido el
+      // 2026-11-16, dos intentos con el micrófono muteado no dejaron ni una línea.
+      this.diagnoseSpeech('empty', 'No te oí bien. Inténtalo otra vez.', capture);
       this.busy = false;
       this.fail('No te oí bien. Inténtalo otra vez.');
       return;
@@ -287,7 +335,7 @@ export class Interaction {
     // Ya hay una frase. Se interpreta y se ejecuta; abrir algo tarda
     // milisegundos, así que no pasa por `acting` (decisión 7 del backlog): la
     // burbuja cuenta qué pasó y Milo vuelve a `idle`.
-    let report = await this.orders.run(text);
+    let report = await this.orders.run(text, undefined, capture);
 
     if (!this.alive || round !== this.round) return;
 
@@ -317,7 +365,7 @@ export class Interaction {
         this.diagnoseRetry(retried, 'same');
       } else {
         this.diagnoseRetry(retried);
-        report = await this.orders.run(retried, text);
+        report = await this.orders.run(retried, text, capture);
       }
 
       if (!this.alive || round !== this.round) return;
@@ -362,7 +410,7 @@ export class Interaction {
 
       let capture: CaptureResult;
       try {
-        capture = await this.voice.listen(ANSWER_LISTEN);
+        capture = await this.listen(ANSWER_LISTEN);
       } catch (error) {
         if (!this.alive || round !== this.round) return;
         this.endQuestion();
@@ -378,7 +426,7 @@ export class Interaction {
       if (!capture.heardSpeech) {
         // Se deja constancia: sin esta línea, una pregunta que se cierra sola es
         // indistinguible de una que nunca se hizo.
-        this.diagnoseAnswer('', 'timeout', capture.peak);
+        this.diagnoseAnswer('', 'timeout', capture.peak, capture.gain);
         this.endQuestion();
         this.startFade();
         return;
@@ -408,7 +456,7 @@ export class Interaction {
       // una respiración y el proveedor no encontró palabra. Se repite la escucha
       // diciendo la verdad, en vez de reprochar una respuesta que no existió.
       if (result.text.trim().length === 0) {
-        this.diagnoseAnswer('', 'silent', capture.peak);
+        this.diagnoseAnswer('', 'silent', capture.peak, capture.gain);
         fallbackMessage = NO_HEARD_QUESTION;
         continue;
       }
@@ -471,7 +519,7 @@ export class Interaction {
     while (misses < ANSWER_ATTEMPTS) {
       let capture: CaptureResult;
       try {
-        capture = await this.voice.listen(LISTEN_PAGE);
+        capture = await this.listen(LISTEN_PAGE);
       } catch (error) {
         if (!this.alive || round !== this.round) return;
         this.endQuestion();
@@ -484,7 +532,7 @@ export class Interaction {
       // Ni una palabra en el tope: se abandona en silencio, igual que con una
       // pregunta de sí o no. Culpar al usuario de no elegir sería peor.
       if (!capture.heardSpeech) {
-        this.diagnoseAnswer('', 'timeout', capture.peak);
+        this.diagnoseAnswer('', 'timeout', capture.peak, capture.gain);
         this.endQuestion();
         this.startFade();
         return;
@@ -510,7 +558,7 @@ export class Interaction {
 
       // Texto vacío es «no te oí»: misma distinción que en la pregunta de sí o no.
       if (result.text.trim().length === 0) {
-        this.diagnoseAnswer('', 'silent', capture.peak);
+        this.diagnoseAnswer('', 'silent', capture.peak, capture.gain);
         retryMessage = NO_HEARD_LIST;
         misses += 1;
         if (misses < ANSWER_ATTEMPTS) this.message.set(retryMessage);
@@ -696,7 +744,7 @@ export class Interaction {
    * Una burbuja que se apaga en silencio no deja rastro: sin esta línea, «no me
    * oyó» y «se rompió» son indistinguibles cuando lo revisas al día siguiente.
    */
-  private diagnoseSpeech(failure: string, message: string): void {
+  private diagnoseSpeech(failure: string, message: string, capture?: CaptureResult): void {
     void this.milo
       .diagnose({
         at: new Date().toISOString(),
@@ -705,6 +753,13 @@ export class Interaction {
         heard: '',
         failure,
         message,
+        peak: capture?.peak,
+        gain: capture?.gain,
+        floor: capture?.floor,
+        threshold: capture?.threshold,
+        loudest: capture?.loudest,
+        durationMs: capture?.durationMs,
+        closeReason: capture?.closeReason ?? undefined,
       })
       .catch(() => undefined);
   }
@@ -799,7 +854,7 @@ export class Interaction {
    * se rinde con «Lo dejo.» sin dejar rastro. Sin esta línea, «le dije que sí y no
    * entendió» no tiene respuesta posible (log real del 2026-11-01 20:05).
    */
-  private diagnoseAnswer(heard: string, failure?: string, peak?: number): void {
+  private diagnoseAnswer(heard: string, failure?: string, peak?: number, gain?: number): void {
     void this.milo
       .diagnose({
         at: new Date().toISOString(),
@@ -808,6 +863,7 @@ export class Interaction {
         heard,
         failure,
         peak,
+        gain,
       })
       .catch(() => undefined);
   }
