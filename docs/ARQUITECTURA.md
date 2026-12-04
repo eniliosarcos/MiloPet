@@ -215,6 +215,19 @@ viajan como `nowPlaying` y no como verbo.
 Spotify, con Premium y modo desarrollo de cinco usuarios. Queda descartado, y con él
 la idea de que Milo «ponga música»: lo que hay es control de lo que ya suena.
 
+**El nombre del programa (2026-12-04).** El `SourceAppUserModelId` de un navegador es
+un hash (`308046B0AF4A39CB`) que no se puede leer, así que con dos sesiones la lista
+decía «(1) WhatsApp» y «Your Time — Savoy» sin decir de qué app era cada una. El
+guion resuelve el nombre contra `Get-StartApps` (211 ms): el hash de Firefox aparece
+tal cual en el menú Inicio, y `Spotify.exe` se compara por nombre de archivo. Es
+solo para nombrar: el control sigue yendo por índice y sigue verificando identidad.
+
+**La pregunta y la burbuja.** Con varias sesiones la pregunta es «¿Cuál controlo?» y
+las filas dicen canción y programa; el número sigue siendo la forma de elegir. Y al
+contestar, la pregunta y las filas se quitan **antes** de ejecutar, con el personaje
+en `acting`: dejarlas mientras corre la acción parecía que Milo no había oído el
+número (medido el 2026-12-04). El mismo arreglo cubre el «sí» de una pregunta.
+
 ## El flujo completo hoy
 
 ```mermaid

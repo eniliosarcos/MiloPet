@@ -10,11 +10,11 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ### 2026-12-03 — Pausa, siguiente y «qué suena» · feat
 
-**Qué:** Milo controla la sesión de medios del sistema: pausa, reanuda, siguiente, anterior y cuenta qué suena. Con una sesión actúa; con varias pregunta cuál, con la lista de siempre.
+**Qué:** Milo controla la sesión de medios del sistema: pausa, reanuda, siguiente, anterior y cuenta qué suena. Con una sesión actúa; con varias pregunta cuál y cada fila dice la canción y el programa.
 **Por qué:** era el 5.3f y la vía de Spotify con cuenta ya estaba descartada por Premium; el teclado multimedia no le pide permiso a nadie.
-**Tocó:** `electron/{media,executor,main,preload}.ts`, `src/shared/{media,actions,ipc,grammar,diagnostics}.ts`, `src/app/core/{orders/orders,milo/milo-bridge}.ts` y sus specs.
-**Aprendido:** `TryPlayAsync` y `TryPauseAsync` son métodos distintos, así que «pausa» no alterna, y `IsPauseEnabled` es `false` con la sesión ya pausada: el estado cumplido se dice. El dictado se come el «qué» —«¿Qué suena?» llegó como «Suena?»— y la pregunta se reconoce también sin él.
-**Commits:** `a01feb9`, `b9ab0c2`
+**Tocó:** `electron/{media,executor,main,preload}.ts`, `src/shared/{media,actions,ipc,grammar,diagnostics}.ts`, `src/app/core/{orders/orders,interaction/interaction,milo/milo-bridge}.ts` y sus specs.
+**Aprendido:** `TryPlayAsync` y `TryPauseAsync` son métodos distintos, así que «pausa» no alterna, y `IsPauseEnabled` es `false` con la sesión ya pausada: el estado cumplido se dice. El dictado se come el «qué» —«¿Qué suena?» llegó como «Suena?»—. Y el `appId` de un navegador es un hash: el nombre lo resuelve `Get-StartApps`.
+**Commits:** `a01feb9`, `b9ab0c2`, `771d8b1`
 
 ### 2026-11-19 — Avisar del aviso y ofrecer mostrar la ventana · feat
 
