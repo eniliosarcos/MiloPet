@@ -538,10 +538,9 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
 1. Leer este corte y `docs/ARQUITECTURA.md` (D52 y D53: el puente es un guion fijo,
    sin texto del usuario, por `-EncodedCommand` y con UTF-8 forzado).
 2. `npm run dev` y comprobar que Milo levanta (`estado: idle`).
-3. **5.3f, lo que falta:** la prueba con voz en la ventana real con algo sonando —
-   «pausa», «reanuda», «siguiente», «vuelve» y «qué suena»—, y con dos sesiones a la
-   vez, que es el caso que obliga a preguntar. El código está hecho y verificado por
-   API; el oído y la burbuja todavía no.
+3. **5.3f: cerrado el 2026-12-04 con voz en la ventana real** — «pausa», «reanuda»,
+   «siguiente», «para la canción», «coloca la canción», «qué suena» y la lista con
+   dos sesiones, con el registro delante. Lo que queda del corte es lo de 5.3g.
 4. **5.3g:** verbo de cancelación junto al de apagar, y la prueba **sin apagar**:
    comprobar que programa el minuto y que «cancela» lo deshace (`shutdown /a`
    contesta distinto si no había nada programado).
