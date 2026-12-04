@@ -185,6 +185,36 @@ Viaja como `-EncodedCommand` y no como `.ps1`: dentro del instalador el código 
 un asar, que PowerShell no puede leer. Y fija UTF-8 en la salida, porque sin eso los
 títulos con tilde o emoji llegan partidos y el emparejamiento de nombres miente.
 
+### D53: la reproducción se mueve por SMTC, y «pausa» no alterna (2026-12-03)
+
+Los botones multimedia del sistema son la API de sesión de medios de Windows (SMTC).
+Es la misma que pulsan las teclas del teclado, así que no hay cuenta, ni Premium, ni
+claves: Spotify Free se controla igual que Spotify de pago. Medido el 2026-12-03 con
+una sesión real: leerla tarda ~15 ms de API y devuelve app, título, artista, álbum,
+estado y qué controles admite (`IsPlayEnabled`, `IsPauseEnabled`, `IsNextEnabled`,
+`IsPreviousEnabled`).
+
+Se repite D52 en la forma —guion fijo en `electron/media.ts`, `-EncodedCommand`,
+UTF-8, sin proceso residente— y se añade una regla propia: **el renderer manda un
+índice, nunca el nombre de la app**. El main guarda la última foto de sesiones y,
+antes de tocar nada, comprueba que la sesión de ese índice sigue siendo la misma por
+app, título y artista; si la canción cambió sola entre la oferta y el «sí», contesta
+`changed` y no toca nada.
+
+**Cuatro comandos y no un «alterna».** `TryPlayAsync` y `TryPauseAsync` existen por
+separado, así que «pausa» pausa y «reanuda» reproduce. Un `TryTogglePlayPauseAsync`
+habría sido más corto y más barato de explicar, pero un «pausa» que arranca la música
+es un fallo que el usuario no espera; y como pausar sin poder reanudar por voz deja
+un callejón sin salida, «reanuda» entra aunque no se pidiera. Los verbos son
+`pausa/pausar/pausalo/pausala`, `reanuda/reanudar/reanudalo/continúa`,
+`sigue/siguiente/salta/saltar` y `vuelve/volver/anterior`; «qué suena», «qué está
+sonando», «qué canción es» y «qué música suena» son pregunta, no orden, y por eso
+viajan como `nowPlaying` y no como verbo.
+
+**Lo que no hace:** buscar ni poner una canción concreta. Eso exigía la Web API de
+Spotify, con Premium y modo desarrollo de cinco usuarios. Queda descartado, y con él
+la idea de que Milo «ponga música»: lo que hay es control de lo que ya suena.
+
 ## El flujo completo hoy
 
 ```mermaid
@@ -256,20 +286,24 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | `electron/data-root.ts`     | Decide la carpeta de Milo, la apunta en `location.json` y muda los datos de `AppData`. |
 | `electron/secrets.ts`       | Claves cifradas con `safeStorage`. Nunca en `config.json`.                             |
 | `electron/stt/`             | Voz a texto: interfaz `Transcriber` + implementación de Deepgram.                      |
+| `electron/accessibility.ts` | Mira ventanas y pestañas por UI Automation, y las cierra, con guion fijo.              |
+| `electron/media.ts`         | Lee y controla la sesión de medios del sistema (SMTC), con guion fijo.                 |
 | `electron/preload.ts`       | Puente. Traduce métodos del `MiloBridge` a mensajes IPC concretos.                     |
 
 ### Contrato compartido
 
-| Archivo                      | Responsabilidad                                                     |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `src/shared/ipc.ts`          | Nombres de canales y tipos. **Fuente única de verdad.**             |
-| `src/shared/actions.ts`      | Catálogo cerrado de acciones y validador. Falla en cerrado.         |
-| `src/shared/grammar.ts`      | Frase dictada → verbo + objeto. Normalización, difuso y respuestas. |
-| `src/shared/destinations.ts` | Los diez destinos de fábrica y el tipo `Destination`.               |
-| `src/shared/lexicon.ts`      | Lo aprendido: alias → destino, y su validación, pura y sin disco.   |
-| `src/shared/displays.ts`     | Numeración estable de pantallas para el verbo «mover».              |
-| `src/shared/audio.ts`        | WAV, remuestreo, recorte y normalización: puro, sin Electron.       |
-| `src/shared/storage.ts`      | Dónde vive todo: puntero de la carpeta y decisión de la ruta.       |
+| Archivo                       | Responsabilidad                                                        |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `src/shared/ipc.ts`           | Nombres de canales y tipos. **Fuente única de verdad.**                |
+| `src/shared/actions.ts`       | Catálogo cerrado de acciones y validador. Falla en cerrado.            |
+| `src/shared/grammar.ts`       | Frase dictada → verbo + objeto. Normalización, difuso y respuestas.    |
+| `src/shared/destinations.ts`  | Los diez destinos de fábrica y el tipo `Destination`.                  |
+| `src/shared/lexicon.ts`       | Lo aprendido: alias → destino, y su validación, pura y sin disco.      |
+| `src/shared/displays.ts`      | Numeración estable de pantallas para el verbo «mover».                 |
+| `src/shared/audio.ts`         | WAV, remuestreo, recorte y normalización: puro, sin Electron.          |
+| `src/shared/accessibility.ts` | Ventanas, pestañas y avisos: la forma del dato y su lectura defensiva. |
+| `src/shared/media.ts`         | Sesiones de medios: la forma del dato, su lectura y cómo se nombran.   |
+| `src/shared/storage.ts`       | Dónde vive todo: puntero de la carpeta y decisión de la ruta.          |
 
 ### Renderer (Angular)
 
