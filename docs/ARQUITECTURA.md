@@ -238,6 +238,25 @@ contestar, la pregunta y las filas se quitan **antes** de ejecutar, con el perso
 en `acting`: dejarlas mientras corre la acción parecía que Milo no había oído el
 número (medido el 2026-12-04). El mismo arreglo cubre el «sí» de una pregunta.
 
+### D54: el modelo no entra mientras el fallo sea de vocabulario (2026-12-04)
+
+Medido sobre 264 órdenes del registro: 35 salieron `unknown-verb`, pero solo **seis**
+eran órdenes reales de música («Coloca la canción», «Pon música», «Dale play a la
+canción», «Para la canción», «Detén la canción», «Reproduce»). El resto eran pruebas o
+frases que no mandan nada. Eso es un problema de tabla, no de comprensión, y se
+arregló con la tabla (D53).
+
+Criterio para que un modelo entre, si entra: **solo como respaldo del
+`unknown-verb`**, nunca como parser principal. Recibe la frase y el catálogo cerrado,
+y `parseAction` vuelve a validar lo que devuelva — la misma puerta, no una nueva. Se
+enciende cuando el registro muestre **más de una orden real de cada diez** fallando
+por vocabulario después de ampliar la tabla. Antes de eso, paga latencia, una clave y
+una dependencia de red para resolver lo que una lista de palabras resuelve sin red.
+
+Lo que la tabla **no** arregla, y conviene decirlo: el texto que el STT estropea
+(«Dete en la canción», «Edition la canción»). Ahí la primera red es el reintento de
+idioma (D48); si no alcanza, eso sí es trabajo de modelo.
+
 ## El flujo completo hoy
 
 ```mermaid
