@@ -13,8 +13,8 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Qué:** Milo controla la sesión de medios del sistema: pausa, reanuda, siguiente, anterior y cuenta qué suena. Con una sesión actúa; con varias pregunta cuál, con la lista de siempre.
 **Por qué:** era el 5.3f y la vía de Spotify con cuenta ya estaba descartada por Premium; el teclado multimedia no le pide permiso a nadie.
 **Tocó:** `electron/{media,executor,main,preload}.ts`, `src/shared/{media,actions,ipc,grammar,diagnostics}.ts`, `src/app/core/{orders/orders,milo/milo-bridge}.ts` y sus specs.
-**Aprendido:** `TryPlayAsync` y `TryPauseAsync` son métodos distintos, así que «pausa» no alterna; y `IsPauseEnabled` vale `false` con la sesión ya pausada, así que el estado cumplido se dice en vez de pedirle a la API que lo niegue.
-**Commits:** `a01feb9`
+**Aprendido:** `TryPlayAsync` y `TryPauseAsync` son métodos distintos, así que «pausa» no alterna, y `IsPauseEnabled` es `false` con la sesión ya pausada: el estado cumplido se dice. El dictado se come el «qué» —«¿Qué suena?» llegó como «Suena?»— y la pregunta se reconoce también sin él.
+**Commits:** `a01feb9`, `b9ab0c2`
 
 ### 2026-11-19 — Avisar del aviso y ofrecer mostrar la ventana · feat
 
