@@ -13,6 +13,7 @@ import type {
 import type { InstalledApp } from '../shared/installed';
 import type { LexiconEntry } from '../shared/lexicon';
 import { applyEntry, checkEntry, undoLearn } from '../shared/lexicon';
+import type { MediaSessionSnapshot } from '../shared/media';
 import { App } from './app';
 import {
   VOICE,
@@ -71,6 +72,8 @@ function createFakeBridge() {
   let lexiconSeed: LexiconEntry[] = [];
   /** Lo que el renderer mandó al archivo de diagnóstico, en orden. */
   const diagnosed: DiagnosticRecord[] = [];
+  /** Las sesiones de medios que el falso dice que existen. */
+  let media: MediaSessionSnapshot[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -110,7 +113,7 @@ function createFakeBridge() {
     },
     async listMediaSessions() {
       // Sin sesiones de medios: lo que suena no es asunto de esta capa.
-      return [];
+      return media;
     },
     async diagnose(record) {
       diagnosed.push(record);
@@ -242,6 +245,9 @@ function createFakeBridge() {
     },
     reject(failure: SttFailure) {
       pendingAnswers.shift()?.({ ok: false, failure });
+    },
+    setMediaSessions(sessions: MediaSessionSnapshot[]) {
+      media = sessions;
     },
   };
 }
@@ -1006,6 +1012,83 @@ describe('App', () => {
         expect.objectContaining({ event: 'speech', failure: 'empty', gain: 1 }),
       ]),
     );
+  });
+
+  it('reintenta el audio vacío antes de pedir que lo repitas', async () => {
+    // Medido el 2026-12-04: 7 de 17 intentos volvieron vacíos con audio bueno.
+    // El audio ya está capturado, así que se reintenta una vez.
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+
+    // Primera pasada vacía; la segunda —la que ya existía para D39— sí oye.
+    fake.respondOnce('   ');
+    await flush();
+    fake.respond('abre youtube');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.transcriptions).toBe(2);
+    expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://youtube.com' }]);
+    expect(findBubble(fixture)?.textContent).not.toContain('No te oí bien');
+  });
+
+  it('elige la fila de la lista por su nombre, no solo por el número', async () => {
+    // Medido el 2026-12-04: se dijo «spotify» en vez de «el 2» y la lista no
+    // supo qué hacer. Con la etiqueta diciendo el programa, el nombre es natural.
+    fake.setMediaSessions([
+      {
+        appId: '308046B0AF4A39CB',
+        appName: 'Firefox',
+        title: '(1) WhatsApp',
+        artist: '',
+        album: '',
+        status: 'playing',
+        canPlay: false,
+        canPause: true,
+        canNext: false,
+        canPrevious: false,
+      },
+      {
+        appId: 'Spotify.exe',
+        appName: 'Spotify',
+        title: 'Believe',
+        artist: 'Trivecta',
+        album: '',
+        status: 'playing',
+        canPlay: false,
+        canPause: true,
+        canNext: true,
+        canPrevious: true,
+      },
+    ]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fake.respond('pausa la canción');
+    await flush();
+    fixture.detectChanges();
+
+    expect(rowsOf(fixture)).toHaveLength(2);
+
+    voice.heard();
+    await flush();
+    fake.respond('spotify');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 1, command: 'pause' }]);
+    expect(findBubble(fixture)?.textContent).toContain('Pausado');
   });
 
   it('avisa en la burbuja en cuanto empieza a oír, sin esperar a transcribir', async () => {

@@ -75,9 +75,9 @@ export type ParsedCommand =
    *
    * Va aparte de `action` porque el objeto no se dicta: el destino es la sesión
    * de medios, y se elige después, mirando lo que suena. Aquí solo se decide qué
-   * control se pidió.
+   * control se pidió y, si se nombró algo —«reanuda Spotify»—, a quién.
    */
-  | { readonly kind: 'media'; readonly command: MediaCommand }
+  | { readonly kind: 'media'; readonly command: MediaCommand; readonly target?: string }
   /**
    * «¿Qué suena?» (5.3f): no es una orden, es una pregunta.
    *
@@ -502,10 +502,13 @@ export function parseCommand(
     if (findTarget(cleanTarget(rest), destinations) !== undefined) verb = 'open';
   }
 
-  // Reproducción (5.3f): no hace falta objeto —hay una sesión o se pregunta—,
-  // así que lo que siga en la frase se ignora («siguiente canción»).
+  // Reproducción (5.3f): el objeto es opcional, pero no se tira. «Reanuda
+  // Spotify» nombra a quién, y sin eso se preguntaría lo que ya se dijo.
   if (verb === 'play' || verb === 'pause' || verb === 'next' || verb === 'previous') {
-    return { kind: 'media', command: verb };
+    const target = mediaTarget(rest);
+    return target.length === 0
+      ? { kind: 'media', command: verb }
+      : { kind: 'media', command: verb, target };
   }
 
   if (verb === 'move') {
@@ -871,6 +874,57 @@ function readClose(tokens: readonly string[]): { target: string; level?: CloseLe
   return level === undefined ? { target } : { target, level };
 }
 
+/**
+ * El objeto de un control de reproducción, si nombra algo.
+ *
+ * «Reanuda Spotify» → `spotify`. «Siguiente canción», «vuelve a la anterior» o
+ * «dale play» no nombran app: sus palabras son el objeto obvio del verbo y se
+ * descartan. Sin esto, «vuelve a la anterior» buscaría una sesión llamada
+ * «anterior», y con dos reproductores contestaría «No tengo nada sonando en
+ * «anterior»» a una orden perfectamente clara.
+ */
+function mediaTarget(rest: readonly string[]): string {
+  return cleanTarget(rest.filter((word) => !MEDIA_FILLER.has(word)));
+}
+
+/** Palabras que, tras un verbo de medios, no nombran una app. */
+const MEDIA_FILLER = new Set([
+  // El objeto obvio del verbo.
+  'cancion',
+  'canciones',
+  'musica',
+  'tema',
+  'temas',
+  'pista',
+  'pistas',
+  'play',
+  'algo',
+  // Y lo que puede quedar entre el verbo y el nombre.
+  'a',
+  'al',
+  'de',
+  'del',
+  'el',
+  'en',
+  'eso',
+  'esta',
+  'este',
+  'esto',
+  'la',
+  'las',
+  'los',
+  'mi',
+  'mis',
+  'otra',
+  'otro',
+  'un',
+  'una',
+  'anterior',
+  'anteriores',
+  'siguiente',
+  'siguientes',
+]);
+
 /** Quita lo que acompaña al objeto sin serlo y devuelve el nombre limpio. */
 function cleanTarget(tokens: readonly string[]): string {
   let index = 0;
@@ -909,6 +963,55 @@ function stripCourtesy(target: string): string {
   }
 
   return cleaned.trim();
+}
+
+/**
+ * ¿Aparecen todas las palabras dictadas entre las palabras del nombre?
+ *
+ * Con la tolerancia de `nameScore`, no con igualdad: el Bloc de notas se llama
+ * «Bloc» y quien dicta dice «block», y una letra de diferencia no puede dejar al
+ * usuario sin poder cerrar lo que está viendo (medido el 2026-11-19: `parsed:
+ * "close"` y `candidates: []` por esa única letra).
+ *
+ * La tolerancia escala con la longitud de lo dictado, igual que en el léxico, así
+ * que «fig» no alcanza «figma» pero «block» sí alcanza «bloc».
+ */
+export function includesWords(label: string, wanted: readonly string[]): boolean {
+  // Se parte también por el punto: un título real llega como «prueba dos.txt» y
+  // si el punto mantiene «dos.txt» pegado, no hay token que comparar con «dos».
+  const words = normalizePhrase(label)
+    .split(/[.\s]+/)
+    .filter(Boolean);
+
+  return wanted.every((spoken) => words.some((word) => sameToken(spoken, word)));
+}
+
+/**
+ * ¿Son el mismo token?
+ *
+ * Primero por valor cuando los dos son números —«2» y «dos» son lo mismo—, y
+ * después con la misma tolerancia que el léxico (`nameScore`): «block» alcanza
+ * «Bloc» por una letra, y eso no puede dejar a nadie sin cerrar lo que ve
+ * (medido el 2026-11-19).
+ */
+function sameToken(spoken: string, word: string): boolean {
+  const left = numberValue(spoken);
+  const right = numberValue(word);
+  if (left !== undefined && right !== undefined) return left === right;
+
+  return nameScore(spoken, word) !== undefined;
+}
+
+/**
+ * ¿La frase dictada nombra esta fila de una lista?
+ *
+ * Existe para elegir por nombre y no solo por número: con la etiqueta diciendo
+ * «(Spotify)», decir «Spotify» es lo natural (medido el 2026-12-04: se dijo
+ * «spotify» en vez de «el 2» y la lista no supo qué hacer).
+ */
+export function matchesLabel(heard: string, label: string): boolean {
+  const wanted = normalizePhrase(heard).split(' ').filter(Boolean);
+  return wanted.length > 0 && includesWords(label, wanted);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 import type { HotkeyRegistration, MascotState, MicCalibration } from '../../../shared/ipc';
-import { parseAnswer } from '../../../shared/grammar';
+import { matchesLabel, parseAnswer } from '../../../shared/grammar';
 import type { MicIdentity } from '../../../shared/audio';
 import { VOICE, type CaptureResult, type ListenOptions } from '../audio/capture';
 import { MIN_THRESHOLD } from '../audio/vad';
@@ -387,12 +387,32 @@ export class Interaction {
 
     // Silencio con algo de energía, o un modelo que no oyó nada: no hay frase.
     // El proveedor ya recorta, pero un texto en blanco no debe abrir la boca.
-    const text = result.text.trim();
+    let text = result.text.trim();
+
+    // El proveedor devuelve vacío con audio bueno de vez en cuando: medido el
+    // 2026-12-04, 7 de 17 intentos en un rato. El audio ya está capturado, así
+    // que se reintenta una vez —con la segunda pasada de D39— antes de mandar a
+    // la persona a repetir lo que ya dijo.
+    if (!text) {
+      const second = await this.milo.transcribe({
+        pcm: capture.pcm,
+        sampleRate: capture.sampleRate,
+        retry: true,
+      });
+
+      if (!this.alive || round !== this.round) return;
+
+      text = second.ok ? second.text.trim() : '';
+      if (text) this.diagnoseRetry(text);
+      else this.diagnoseRetry('', second.ok ? 'empty' : 'provider');
+    }
+
     if (!text) {
       // Hubo voz (el caso "pulsaste y no hablaste" salió antes) y el proveedor no
-      // devolvió nada. Callarse aquí es indistinguible de que Milo se haya roto.
-      // Y sin el registro tampoco se distingue del silencio de verdad: medido el
-      // 2026-11-16, dos intentos con el micrófono muteado no dejaron ni una línea.
+      // devolvió nada ni a la segunda. Callarse aquí es indistinguible de que Milo
+      // se haya roto; y sin el registro tampoco se distingue del silencio de
+      // verdad: medido el 2026-11-16, dos intentos con el micrófono muteado no
+      // dejaron ni una línea.
       //
       // Una sola llamada a `notHeardText`: el registro guarda lo que se dijo, y si
       // se calculara dos veces el aviso se marcaría dos veces.
@@ -676,26 +696,30 @@ export class Interaction {
       const visible = this.pageOf(all, page);
       const answer = parseAnswer(result.text);
 
+      // Nombrar la fila también vale: ahora que la etiqueta dice el programa,
+      // «Spotify» es tan natural como «el 2». Y si el nombre encaja en dos filas,
+      // no se elige por parecido: se repregunta.
+      const named = answer === null ? this.optionNamed(visible, result.text) : undefined;
+      const chosen = answer?.kind === 'pick' ? visible[answer.position - 1] : named;
+
+      if (chosen) {
+        // Se cierra el cerrojo antes de ejecutar: entre el número y el
+        // resultado no hay nada que una pulsación nueva mejore.
+        this.awaiting.set(false);
+        // La pregunta ya está contestada: se quita de la pantalla antes de
+        // ejecutar. Dejarla ahí mientras corre la acción parecía que Milo no
+        // había oído el número (visto el 2026-12-04).
+        this.clearOptions();
+        this.message.set('');
+        this.state.set('acting');
+        const done = await this.orders.confirm(chosen, result.text.trim());
+        if (!this.alive || round !== this.round) return;
+        this.busy = false;
+        this.show(done);
+        return;
+      }
+
       if (answer?.kind === 'pick') {
-        const chosen = visible[answer.position - 1];
-
-        if (chosen) {
-          // Se cierra el cerrojo antes de ejecutar: entre el número y el
-          // resultado no hay nada que una pulsación nueva mejore.
-          this.awaiting.set(false);
-          // La pregunta ya está contestada: se quita de la pantalla antes de
-          // ejecutar. Dejarla ahí mientras corre la acción parecía que Milo no
-          // había oído el número (visto el 2026-12-04).
-          this.clearOptions();
-          this.message.set('');
-          this.state.set('acting');
-          const done = await this.orders.confirm(chosen, result.text.trim());
-          if (!this.alive || round !== this.round) return;
-          this.busy = false;
-          this.show(done);
-          return;
-        }
-
         // Fuera de rango: se dice qué números hay y no se abre nada (D24). Las
         // filas siguen a la vista para poder contestar sin repetir la orden.
         misses += 1;
@@ -753,6 +777,18 @@ export class Interaction {
   private clearOptions(): void {
     this.options.set([]);
     this.more.set(0);
+  }
+
+  /**
+   * La fila que nombra la frase, si es exactamente una.
+   *
+   * Dos coincidencias no se resuelven eligiendo: el número sigue estando para eso.
+   * Se compara con la misma tolerancia que el resto de nombres del proyecto.
+   */
+  private optionNamed(options: readonly Option[], heard: string): Option | undefined {
+    const hits = options.filter((option) => matchesLabel(heard, option.label));
+
+    return hits.length === 1 ? hits[0] : undefined;
   }
 
   /** Pinta el resultado de una acción ya ejecutada. */

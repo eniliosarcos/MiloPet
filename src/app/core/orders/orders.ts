@@ -11,9 +11,9 @@ import {
 import type { ParsedCommand, CloseLevel } from '../../../shared/grammar';
 import {
   actionForDestination,
+  includesWords,
   nameScore,
   normalizePhrase,
-  numberValue,
   parseCommand,
 } from '../../../shared/grammar';
 import type { WindowSnapshot } from '../../../shared/accessibility';
@@ -301,7 +301,7 @@ export class Orders {
 
     if (parsed.kind === 'close') return this.close(parsed, detail);
 
-    if (parsed.kind === 'media') return this.media(parsed.command, detail);
+    if (parsed.kind === 'media') return this.media(parsed.command, parsed.target, detail);
 
     if (parsed.kind === 'nowPlaying') return this.nowPlaying(detail);
 
@@ -643,7 +643,11 @@ export class Orders {
    * al main es un **índice**, y el main comprueba que esa sesión sigue siendo la
    * misma antes de tocarla.
    */
-  private async media(command: MediaCommand, detail: Detail): Promise<OrderReport> {
+  private async media(
+    command: MediaCommand,
+    target: string | undefined,
+    detail: Detail,
+  ): Promise<OrderReport> {
     let sessions: readonly MediaSessionSnapshot[];
 
     try {
@@ -653,7 +657,19 @@ export class Orders {
       return { message: 'No pude mirar lo que suena.', state: 'failed' };
     }
 
-    const candidates = mediaCandidates(sessions, command);
+    detail.target = target;
+
+    // Si se nombró a quién, se filtra antes de nada: «reanuda Spotify» no tiene
+    // por qué preguntar lo que ya dijo. Se mira la app, el título y el artista,
+    // así que también vale nombrar la canción.
+    const named =
+      target === undefined ? sessions : sessions.filter((session) => mediaNamed(session, target));
+
+    if (target !== undefined && named.length === 0) {
+      return { message: `No tengo nada sonando en «${target}».`, state: 'failed' };
+    }
+
+    const candidates = mediaCandidates(named, command);
     detail.candidates = candidates.map((candidate) => mediaLabel(candidate.session));
 
     if (sessions.length === 0) return { message: 'No hay nada sonando.', state: 'failed' };
@@ -1118,39 +1134,15 @@ function mediaDescription(session: MediaSessionSnapshot): string {
 }
 
 /**
- * ¿Aparecen todas las palabras dictadas entre las palabras del nombre?
- *
- * Con la tolerancia de `nameScore`, no con igualdad: el Bloc de notas se llama
- * «Bloc» y quien dicta dice «block», y una letra de diferencia no puede dejar al
- * usuario sin poder cerrar lo que está viendo (medido el 2026-11-19: `parsed:
- * "close"` y `candidates: []` por esa única letra).
- *
- * La tolerancia escala con la longitud de lo dictado, igual que en el léxico, así
- * que «fig» no alcanza «figma» pero «block» sí alcanza «bloc».
+ * ¿La sesión responde a lo dictado? Mira app, título y artista, porque «reanuda
+ * Spotify» nombra la app y «reanuda Believe» nombra la canción.
  */
-function includesWords(label: string, wanted: readonly string[]): boolean {
-  // Se parte también por el punto: un título real llega como «prueba dos.txt» y
-  // si el punto mantiene «dos.txt» pegado, no hay token que comparar con «dos».
-  const words = normalizePhrase(label)
-    .split(/[.\s]+/)
-    .filter(Boolean);
+function mediaNamed(session: MediaSessionSnapshot, target: string): boolean {
+  const haystack = [displayAppName(session), session.title, session.artist]
+    .filter((part): part is string => part !== undefined && part.length > 0)
+    .join(' ');
 
-  return wanted.every((spoken) => words.some((word) => sameWord(spoken, word)));
-}
-
-/**
- * ¿Son el mismo token?
- *
- * Primero por valor cuando los dos son números —«2» y «dos» son lo mismo—, y
- * después por parecido. Comparar `2` con `dos` como letras dejaba sin cerrar
- * `prueba dos.txt` cuando se decía «prueba 2» (medido el 2026-11-19).
- */
-function sameWord(spoken: string, word: string): boolean {
-  const left = numberValue(spoken);
-  const right = numberValue(word);
-  if (left !== undefined && right !== undefined) return left === right;
-
-  return nameScore(spoken, word) !== undefined;
+  return includesWords(haystack, normalizePhrase(target).split(' ').filter(Boolean));
 }
 
 function describeMiss(parsed: Miss, heard: string, canonical?: string): string {

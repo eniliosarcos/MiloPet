@@ -1,5 +1,12 @@
 import type { DestinationMap } from './destinations';
-import { nameScore, nearestName, normalizePhrase, parseAnswer, parseCommand } from './grammar';
+import {
+  matchesLabel,
+  nameScore,
+  nearestName,
+  normalizePhrase,
+  parseAnswer,
+  parseCommand,
+} from './grammar';
 
 /**
  * La gramática se prueba con frases escritas a mano, que es exactamente lo que
@@ -361,6 +368,20 @@ describe('parseCommand', () => {
     expect(parse('pon la cancion')).toEqual({ kind: 'media', command: 'play' });
   });
 
+  it('se queda con a quién se nombró, y con el objeto obvio del verbo', () => {
+    // «Reanuda Spotify» ya dice a quién; preguntarlo sería no escuchar.
+    expect(parse('reanuda spotify')).toEqual({
+      kind: 'media',
+      command: 'play',
+      target: 'spotify',
+    });
+    // «Canción», «música» o «la anterior» son el objeto del verbo, no una app.
+    expect(parse('pausa la canción')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('siguiente canción')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('vuelve a la anterior')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('dale play a la canción')).toEqual({ kind: 'media', command: 'play' });
+  });
+
   it('entiende «qué suena» aunque el dictado se coma el «qué»', () => {
     // Medido el 2026-12-04: «¿Qué suena?» llegó dos veces como «Suena?» y se
     // contestó «No te entendí» a una frase perfectamente clara.
@@ -479,6 +500,19 @@ describe('nameScore y los números', () => {
     expect(nameScore('counter', 'counter-strike')).toBe(1);
     expect(nameScore('warcraft', 'world of warcraft')).toBe(2);
     expect(nameScore('spotify', 'steam')).toBeUndefined();
+  });
+});
+
+describe('matchesLabel', () => {
+  it('reconoce la fila por el nombre de la app, la canción o el artista', () => {
+    expect(matchesLabel('spotify', 'Believe — Trivecta (Spotify)')).toBe(true);
+    expect(matchesLabel('believe', 'Believe — Trivecta (Spotify)')).toBe(true);
+    expect(matchesLabel('whatsapp', '(1) WhatsApp (Firefox)')).toBe(true);
+  });
+
+  it('no estira el parecido hasta inventar', () => {
+    expect(matchesLabel('netflix', 'Believe — Trivecta (Spotify)')).toBe(false);
+    expect(matchesLabel('', 'Believe — Trivecta (Spotify)')).toBe(false);
   });
 });
 

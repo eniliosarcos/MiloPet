@@ -450,6 +450,39 @@ describe('Orders.run con reproducción', () => {
     ]);
   });
 
+  it('si nombras la app, no pregunta: actúa sobre esa', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session({ status: 'paused', canPlay: true, canPause: false }),
+        session({
+          appId: '308046B0AF4A39CB',
+          appName: 'Firefox',
+          title: '(1) WhatsApp',
+          artist: '',
+          album: '',
+          status: 'playing',
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('reanuda spotify');
+
+    // Sin pregunta: el nombre ya decía cuál.
+    expect(executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'play' }]);
+    expect(report.message).toBe('Reanudado.');
+  });
+
+  it('si nombras algo que no suena, lo dice en vez de preguntar', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, [session()]));
+
+    const report = await TestBed.inject(Orders).run('reanuda netflix');
+
+    expect(executed).toHaveLength(0);
+    expect(report.message).toBe('No tengo nada sonando en «netflix».');
+  });
+
   it('dice que no hay nada sonando', async () => {
     const executed: MiloAction[] = [];
     testbed(bridgeWithMedia(executed, []));
