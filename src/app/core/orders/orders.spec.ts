@@ -450,11 +450,12 @@ describe('Orders.run con reproducción', () => {
     ]);
   });
 
-  it('si nombras la app, no pregunta: actúa sobre esa', async () => {
+  it('si nombras la app, no pregunta y conserva su índice real', async () => {
     const executed: MiloAction[] = [];
     testbed(
       bridgeWithMedia(executed, [
-        session({ status: 'paused', canPlay: true, canPause: false }),
+        // Firefox va PRIMERO, como en la ventana real: filtrar por nombre no puede
+        // renumerar, o «reanuda Spotify» acabaría tocando el 0, que es Firefox.
         session({
           appId: '308046B0AF4A39CB',
           appName: 'Firefox',
@@ -463,13 +464,14 @@ describe('Orders.run con reproducción', () => {
           album: '',
           status: 'playing',
         }),
+        session({ status: 'paused', canPlay: true, canPause: false }),
       ]),
     );
 
     const report = await TestBed.inject(Orders).run('reanuda spotify');
 
-    // Sin pregunta: el nombre ya decía cuál.
-    expect(executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'play' }]);
+    // Sin pregunta, y con el índice de la foto completa.
+    expect(executed).toEqual([{ kind: 'mediaControl', session: 1, command: 'play' }]);
     expect(report.message).toBe('Reanudado.');
   });
 

@@ -659,11 +659,19 @@ export class Orders {
 
     detail.target = target;
 
+    // Cada sesión viaja con **su** índice en la foto completa, y se filtra sobre
+    // esa pareja. Filtrar primero y numerar después renumera: si Firefox iba en el
+    // 0 y Spotify en el 1, «reanuda Spotify» mandaba el 0 y reanudaba Firefox
+    // (medido el 2026-12-04).
+    const entries = sessions.map((session, index) => ({ session, index }));
+
     // Si se nombró a quién, se filtra antes de nada: «reanuda Spotify» no tiene
     // por qué preguntar lo que ya dijo. Se mira la app, el título y el artista,
     // así que también vale nombrar la canción.
     const named =
-      target === undefined ? sessions : sessions.filter((session) => mediaNamed(session, target));
+      target === undefined
+        ? entries
+        : entries.filter((candidate) => mediaNamed(candidate.session, target));
 
     if (target !== undefined && named.length === 0) {
       return { message: `No tengo nada sonando en «${target}».`, state: 'failed' };
@@ -1033,12 +1041,10 @@ interface MediaCandidate {
  * que admitan el control.
  */
 function mediaCandidates(
-  sessions: readonly MediaSessionSnapshot[],
+  entries: readonly MediaCandidate[],
   command: MediaCommand,
 ): readonly MediaCandidate[] {
-  const applicable = sessions
-    .map((session, index) => ({ session, index }))
-    .filter((candidate) => mediaCanHandle(candidate.session, command));
+  const applicable = entries.filter((candidate) => mediaCanHandle(candidate.session, command));
 
   const relevant = applicable.filter(
     (candidate) => candidate.session.status === mediaRelevantStatus(command),
