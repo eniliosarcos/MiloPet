@@ -27,6 +27,15 @@ export type MediaPlaybackStatus = 'playing' | 'paused' | 'stopped' | 'closed' | 
 export interface MediaSessionSnapshot {
   /** Identificador de la app dueña de la sesión (`SourceAppUserModelId`). */
   readonly appId: string;
+  /**
+   * Nombre legible de la app, resuelto en el proceso main contra el menú Inicio.
+   *
+   * El `appId` por sí solo no siempre se puede leer: Firefox publica un hash
+   * (`308046B0AF4A39CB`). Medido el 2026-12-04: `Get-StartApps` lo mapea a
+   * «Firefox», y es lo que permite decir en la lista qué programa es cuál.
+   * Vacío significa «no se supo», no «no hay app».
+   */
+  readonly appName: string;
   /** Título de lo que suena, tal como lo publica la app. Puede estar vacío. */
   readonly title: string;
   /** Artista, si la app lo publica. */
@@ -79,6 +88,7 @@ export function parseMediaSessions(raw: string): readonly MediaSessionSnapshot[]
 
     sessions.push({
       appId,
+      appName: text(record['appName']),
       title: text(record['title']),
       artist: text(record['artist']),
       album: text(record['album']),
@@ -125,15 +135,31 @@ export function mediaAppName(appId: string): string | undefined {
 }
 
 /**
- * Cómo se nombra una sesión en la lista y en la respuesta.
+ * El nombre de la app que se le enseña a la persona.
  *
- * La canción manda: es lo que la persona reconoce. Sin título se cae al nombre de
- * la app, y sin app legible a «una app», que es feo pero no miente.
+ * Manda lo que resolvió el main contra el menú Inicio —`Firefox`, `Spotify`— y,
+ * si no lo hubo, se intenta leer del `appId`. Devolver `undefined` es honesto:
+ * no se inventa una app para rellenar una fila.
+ */
+export function displayAppName(session: MediaSessionSnapshot): string | undefined {
+  const resolved = session.appName.trim();
+  return resolved.length > 0 ? resolved : mediaAppName(session.appId);
+}
+
+/**
+ * Cómo se nombra una sesión en una fila de la lista.
+ *
+ * Primero la canción, porque es lo que se reconoce; y detrás el programa, porque
+ * con dos navegadores o un player de fondo el título solo no dice cuál es cuál
+ * (pedido el 2026-12-04). Sin título se queda el nombre de la app, y sin app
+ * legible, «una app».
  */
 export function mediaLabel(session: MediaSessionSnapshot): string {
-  if (session.title.length > 0) {
-    return session.artist.length > 0 ? `${session.title} — ${session.artist}` : session.title;
-  }
+  const app = displayAppName(session);
 
-  return mediaAppName(session.appId) ?? 'una app';
+  if (session.title.length === 0) return app ?? 'una app';
+
+  const song = session.artist.length > 0 ? `${session.title} — ${session.artist}` : session.title;
+
+  return app === undefined ? song : `${song} (${app})`;
 }

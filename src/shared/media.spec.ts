@@ -11,6 +11,7 @@ describe('parseMediaSessions', () => {
     const raw = JSON.stringify([
       {
         appId: 'Spotify.exe',
+        appName: 'Spotify',
         title: 'Timber',
         artist: 'Pitbull',
         album: 'Global Warming',
@@ -25,6 +26,7 @@ describe('parseMediaSessions', () => {
     expect(parseMediaSessions(raw)).toEqual([
       {
         appId: 'Spotify.exe',
+        appName: 'Spotify',
         title: 'Timber',
         artist: 'Pitbull',
         album: 'Global Warming',
@@ -66,6 +68,7 @@ describe('parseMediaSessions', () => {
     expect(parseMediaSessions(raw)).toEqual([
       {
         appId: 'Spotify.exe',
+        appName: '',
         title: '',
         artist: '',
         album: '',
@@ -142,9 +145,10 @@ describe('mediaAppName', () => {
 });
 
 describe('mediaLabel', () => {
-  it('nombra la canción con su artista', () => {
+  it('nombra la canción con su artista y el programa', () => {
     const label = mediaLabel({
       appId: 'Spotify.exe',
+      appName: 'Spotify',
       title: 'Timber',
       artist: 'Pitbull',
       album: 'Global Warming',
@@ -155,11 +159,30 @@ describe('mediaLabel', () => {
       canPrevious: true,
     });
 
-    expect(label).toBe('Timber — Pitbull');
+    expect(label).toBe('Timber — Pitbull (Spotify)');
+  });
+
+  it('usa el nombre que resolvió el main aunque el appId sea opaco', () => {
+    // Firefox publica un hash; sin el nombre resuelto, la fila no diría qué es.
+    const label = mediaLabel({
+      appId: '308046B0AF4A39CB',
+      appName: 'Firefox',
+      title: '(1) WhatsApp',
+      artist: '',
+      album: '',
+      status: 'paused',
+      canPlay: true,
+      canPause: false,
+      canNext: false,
+      canPrevious: false,
+    });
+
+    expect(label).toBe('(1) WhatsApp (Firefox)');
   });
 
   it('cae al título y luego al nombre de la app', () => {
     const base = {
+      appName: '',
       album: '',
       status: 'playing' as const,
       canPlay: false,
@@ -169,7 +192,7 @@ describe('mediaLabel', () => {
     };
 
     expect(mediaLabel({ ...base, appId: 'Spotify.exe', title: 'Timber', artist: '' })).toBe(
-      'Timber',
+      'Timber (Spotify)',
     );
     expect(mediaLabel({ ...base, appId: 'Spotify.exe', title: '', artist: '' })).toBe('Spotify');
   });

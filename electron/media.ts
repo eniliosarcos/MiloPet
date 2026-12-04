@@ -53,12 +53,35 @@ function MediaManager {
 
 const LIST_SESSIONS = String.raw`
 ${PREAMBLE}
+# El appId de un navegador es un hash que no se puede leer. Get-StartApps lo mapea
+# (Firefox -> 308046B0AF4A39CB) y, para los ejecutables del menú Inicio, se compara
+# por nombre de archivo (Spotify.exe -> Spotify). Sin menú Inicio se sigue leyendo
+# igual, solo que sin nombre de app.
+$apps = @{}
+$byFile = @{}
+try {
+  foreach ($a in Get-StartApps) {
+    $id = [string]$a.AppID
+    if (-not $apps.ContainsKey($id)) { $apps[$id] = [string]$a.Name }
+    $file = ($id -split '\\')[-1]
+    if ($file -and -not $byFile.ContainsKey($file)) { $byFile[$file] = [string]$a.Name }
+  }
+} catch {
+  # Sin menú Inicio no hay nombres: las sesiones se leen igual.
+}
+function AppName($aumid) {
+  $id = [string]$aumid
+  if ($apps.ContainsKey($id)) { return $apps[$id] }
+  if ($byFile.ContainsKey($id)) { return $byFile[$id] }
+  return ''
+}
 $out = @()
 foreach ($s in @((MediaManager).GetSessions())) {
   $props = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
   $info = $s.GetPlaybackInfo()
   $out += [pscustomobject]@{
     appId = $s.SourceAppUserModelId
+    appName = (AppName $s.SourceAppUserModelId)
     title = $props.Title
     artist = $props.Artist
     album = $props.AlbumTitle

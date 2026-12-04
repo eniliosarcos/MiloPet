@@ -484,6 +484,10 @@ export class Interaction {
     let noHeard = 0;
 
     while (wrong < ANSWER_ATTEMPTS && noHeard <= ANSWER_ATTEMPTS) {
+      // Si la vuelta anterior quedó «pensando», la cara vuelve a la pregunta antes
+      // de abrir el micrófono.
+      this.state.set('asking');
+
       if (wrong > 0 || noHeard > 0) this.message.set(fallbackMessage);
 
       let capture: CaptureResult;
@@ -509,6 +513,10 @@ export class Interaction {
         this.startFade();
         return;
       }
+
+      // Se oyó una respuesta: el personaje deja de preguntar y piensa mientras el
+      // proveedor la transcribe.
+      this.state.set('thinking');
 
       // Una respuesta no lleva el vocabulario de los nombres: es una tabla
       // cerrada (sí / no / cancela) y el refuerzo solo puede sesgar el
@@ -547,6 +555,9 @@ export class Interaction {
         // El cerrojo del atajo sigue echado hasta que la acción termina: entre
         // el sí y el resultado no hay nada que una pulsación nueva mejore.
         this.awaiting.set(false);
+        // La pregunta ya está contestada: fuera de la pantalla antes de ejecutar.
+        this.message.set('');
+        this.state.set('acting');
         const report = await this.orders.confirm(confirm, result.text.trim());
         if (!this.alive || round !== this.round) return;
         this.busy = false;
@@ -603,6 +614,10 @@ export class Interaction {
     this.paintPage(question, all, page);
 
     while (misses < ANSWER_ATTEMPTS && noHeard <= ANSWER_ATTEMPTS) {
+      // Cada vuelta vuelve a preguntar: si la anterior quedó «pensando», la
+      // cara tiene que volver a la pregunta antes de abrir el micrófono.
+      this.state.set('asking');
+
       let capture: CaptureResult;
       try {
         capture = await this.listen(LISTEN_PAGE);
@@ -623,6 +638,11 @@ export class Interaction {
         this.startFade();
         return;
       }
+
+      // Ya hay una respuesta que transcribir: el personaje deja de preguntar y se
+      // pone a pensar. Sin esto la pregunta se queda quieta durante el proveedor y
+      // parece colgada (visto el 2026-12-04 al contestar «el 2»).
+      this.state.set('thinking');
 
       // Una respuesta no lleva el vocabulario de los nombres: es una tabla
       // cerrada (sí / no / cancela) y el refuerzo solo puede sesgar el
@@ -663,6 +683,12 @@ export class Interaction {
           // Se cierra el cerrojo antes de ejecutar: entre el número y el
           // resultado no hay nada que una pulsación nueva mejore.
           this.awaiting.set(false);
+          // La pregunta ya está contestada: se quita de la pantalla antes de
+          // ejecutar. Dejarla ahí mientras corre la acción parecía que Milo no
+          // había oído el número (visto el 2026-12-04).
+          this.clearOptions();
+          this.message.set('');
+          this.state.set('acting');
           const done = await this.orders.confirm(chosen, result.text.trim());
           if (!this.alive || round !== this.round) return;
           this.busy = false;

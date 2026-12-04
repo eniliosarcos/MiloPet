@@ -18,7 +18,7 @@ import {
 } from '../../../shared/grammar';
 import type { WindowSnapshot } from '../../../shared/accessibility';
 import type { InstalledApp } from '../../../shared/installed';
-import { mediaAppName, mediaLabel, type MediaSessionSnapshot } from '../../../shared/media';
+import { displayAppName, mediaLabel, type MediaSessionSnapshot } from '../../../shared/media';
 import { rankInstalled } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
 import type { LearnReceipt, LexiconEntry } from '../../../shared/lexicon';
@@ -668,7 +668,9 @@ export class Orders {
 
     if (candidates.length > 1) {
       return {
-        message: `Hay ${candidates.length} reproductores abiertos. ¿Cuál controlo?`,
+        // Sin «N reproductores abiertos»: las filas ya dicen cuáles son y con qué
+        // programa. La pregunta sola es más amable y no miente con las pausadas.
+        message: '¿Cuál controlo?',
         state: 'asking',
         options: candidates.map((candidate) => ({
           label: mediaLabel(candidate.session),
@@ -1099,7 +1101,7 @@ function mediaRefusal(command: MediaCommand): string {
 
 /** La canción, con artista si lo hay. Sin título, el nombre de la app. */
 function mediaMention(session: MediaSessionSnapshot): string {
-  if (session.title.length === 0) return mediaAppName(session.appId) ?? 'algo';
+  if (session.title.length === 0) return displayAppName(session) ?? 'algo';
 
   return session.artist.length > 0
     ? `«${session.title}», de ${session.artist}`
@@ -1109,7 +1111,7 @@ function mediaMention(session: MediaSessionSnapshot): string {
 /** La frase de «qué suena» para una sola sesión, con la app cuando se puede leer. */
 function mediaDescription(session: MediaSessionSnapshot): string {
   const mention = mediaMention(session);
-  const app = session.title.length > 0 ? mediaAppName(session.appId) : undefined;
+  const app = session.title.length > 0 ? displayAppName(session) : undefined;
   const withApp = app === undefined ? mention : `${mention}, en ${app}`;
 
   return session.status === 'paused' ? `En pausa: ${withApp}.` : `Suena ${withApp}.`;

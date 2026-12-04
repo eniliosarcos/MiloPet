@@ -374,6 +374,7 @@ describe('Orders.run al cerrar', () => {
 describe('Orders.run con reproducción', () => {
   const session = (over: Partial<MediaSessionSnapshot> = {}): MediaSessionSnapshot => ({
     appId: 'Spotify.exe',
+    appName: '',
     title: 'Timber',
     artist: 'Pitbull',
     album: 'Global Warming',
@@ -442,9 +443,9 @@ describe('Orders.run con reproducción', () => {
 
     expect(executed).toHaveLength(0);
     expect(report.state).toBe('asking');
-    expect(report.message).toBe('Hay 2 reproductores abiertos. ¿Cuál controlo?');
+    expect(report.message).toBe('¿Cuál controlo?');
     expect(report.options?.map((option) => option.label)).toEqual([
-      'Timber — Pitbull',
+      'Timber — Pitbull (Spotify)',
       'Otra cosa',
     ]);
   });
