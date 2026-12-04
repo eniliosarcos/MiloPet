@@ -221,6 +221,22 @@ mismo mapa de destinos que usa «abre»: si lo que sigue nombra un destino conoc
 abrir; si no, es reproducir. Sin esa separación, «pon Spotify» reanudaría una canción
 que nadie nombró.
 
+**El objeto de un verbo de medios se usa, no se tira (2026-12-04).** «Reanuda Spotify»
+llegó a preguntar «¿Cuál controlo?» aunque ya había dicho a quién. Ahora el destino se
+filtra contra app, título y artista antes de decidir: una sola sesión nombrada se
+controla directo, ninguna contesta «No tengo nada sonando en «X»», y varias preguntan
+igual que siempre. «Canción», «música» y «la anterior» se descartan como objeto obvio
+del verbo, para no buscar una sesión llamada «anterior».
+
+**Elegir por nombre, no solo por número.** Con la etiqueta diciendo el programa, decir
+«Spotify» es tan natural como «el 2»; la lista acepta las dos. Si un nombre encaja en
+dos filas, no se elige por parecido: se repregunta.
+
+**El audio vacío se reintenta (2026-12-04).** Medido: 7 de 17 intentos volvieron con
+texto vacío y audio bueno (nivel y duración normales). Milo mandaba a repetir con el
+audio ya capturado. Ahora hace una segunda pasada con el mismo clip —la de D39— antes
+de decir «No te oí bien»; solo cuesta cuando algo ya falló.
+
 **Lo que no hace:** buscar ni poner una canción concreta. Eso exigía la Web API de
 Spotify, con Premium y modo desarrollo de cinco usuarios. Queda descartado, y con él
 la idea de que Milo «ponga música»: lo que hay es control de lo que ya suena.
