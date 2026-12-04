@@ -117,19 +117,61 @@ const VERBS: Readonly<Record<string, CommandVerb>> = {
   pausar: 'pause',
   pausalo: 'pause',
   pausala: 'pause',
+  // Medido el 2026-12-04: «Para la canción» y «Detén la canción» se dijeron de
+  // verdad y se contestó «No te entendí».
+  para: 'pause',
+  parar: 'pause',
+  parala: 'pause',
+  deten: 'pause',
+  detener: 'pause',
+  detenla: 'pause',
+  frena: 'pause',
+  frenar: 'pause',
   reanuda: 'play',
   reanudar: 'play',
   reanudalo: 'play',
   continua: 'play',
   continuar: 'play',
+  // «Coloca la canción», «Pon música», «Dale play a la canción» y «Reproduce»
+  // están en el registro del 2026-12-04. «Pon» con un destino conocido se trata
+  // como abrir: «pon YouTube» abre, «pon música» reproduce.
+  reproduce: 'play',
+  reproducir: 'play',
+  pon: 'play',
+  ponme: 'play',
+  poner: 'play',
+  coloca: 'play',
+  colocame: 'play',
+  colocar: 'play',
+  dale: 'play',
   sigue: 'next',
   siguiente: 'next',
   salta: 'next',
   saltar: 'next',
+  pasa: 'next',
+  pasar: 'next',
+  cambia: 'next',
+  cambiar: 'next',
+  adelanta: 'next',
+  adelantar: 'next',
   vuelve: 'previous',
   volver: 'previous',
   anterior: 'previous',
+  atras: 'previous',
+  retrocede: 'previous',
+  retroceder: 'previous',
+  regresa: 'previous',
+  regresar: 'previous',
 };
+
+/**
+ * Verbos de «poner», que son reproducir o abrir según lo que venga detrás.
+ *
+ * «Pon música» es reanudar; «pon YouTube» es abrir. Decidirlo con el mismo mapa
+ * de destinos que usa «abre» es lo único que evita que «pon Spotify» se convierta
+ * en reanudar una canción que nadie nombró.
+ */
+const PUT_WORDS = new Set(['pon', 'ponme', 'poner', 'coloca', 'colocame', 'colocar']);
 
 /**
  * Niveles en los que se puede cerrar algo.
@@ -453,6 +495,12 @@ export function parseCommand(
   }
 
   if (verb === 'shutdown') return { kind: 'unsupported-verb', verb };
+
+  // «Pon X» es ambiguo: con un destino conocido es abrir («pon YouTube»); sin él
+  // es reproducir («pon música»). Se decide con el mapa de siempre.
+  if (verb === 'play' && PUT_WORDS.has(tokens[0]) && rest.length > 0) {
+    if (findTarget(cleanTarget(rest), destinations) !== undefined) verb = 'open';
+  }
 
   // Reproducción (5.3f): no hace falta objeto —hay una sesión o se pregunta—,
   // así que lo que siga en la frase se ignora («siguiente canción»).

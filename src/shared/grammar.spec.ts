@@ -330,6 +330,37 @@ describe('parseCommand', () => {
     expect(parse('que musica suena')).toEqual({ kind: 'nowPlaying' });
   });
 
+  it('entiende las formas que el registro midió el 2026-12-04', () => {
+    // Cada frase de aquí se dijo de verdad y se contestó «No te entendí».
+    expect(parse('coloca la cancion')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('pon musica')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('ponme musica')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('dale play a la cancion')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('reproduce')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('para la cancion')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('deten la cancion')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('frena la musica')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('pasa de cancion')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('cambia la cancion')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('retrocede')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('regresa')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('atras')).toEqual({ kind: 'media', command: 'previous' });
+  });
+
+  it('«pon» con un destino conocido abre, no reproduce', () => {
+    // «Pon música» y «pon YouTube» empiezan igual. Si no se separan, «pon
+    // Spotify» reanudaría una canción que nadie nombró.
+    expect(parse('pon youtube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+    expect(parse('coloca spotify')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+    expect(parse('pon la cancion')).toEqual({ kind: 'media', command: 'play' });
+  });
+
   it('entiende «qué suena» aunque el dictado se coma el «qué»', () => {
     // Medido el 2026-12-04: «¿Qué suena?» llegó dos veces como «Suena?» y se
     // contestó «No te entendí» a una frase perfectamente clara.
@@ -371,7 +402,9 @@ describe('parseCommand', () => {
   });
 
   it('no inventa una orden cuando la frase no manda nada', () => {
-    for (const phrase of ['hola milo', 'ponme música', 'qué hora es', '']) {
+    // «Ponme música» salió de esta lista el 2026-12-04: el registro demostró que
+    // se dice como orden de verdad, no como charla.
+    for (const phrase of ['hola milo', 'qué hora es', '']) {
       expect(parse(phrase)).toEqual({ kind: 'unknown-verb' });
     }
   });

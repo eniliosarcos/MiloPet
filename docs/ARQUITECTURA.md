@@ -205,11 +205,21 @@ app, título y artista; si la canción cambió sola entre la oferta y el «sí»
 separado, así que «pausa» pausa y «reanuda» reproduce. Un `TryTogglePlayPauseAsync`
 habría sido más corto y más barato de explicar, pero un «pausa» que arranca la música
 es un fallo que el usuario no espera; y como pausar sin poder reanudar por voz deja
-un callejón sin salida, «reanuda» entra aunque no se pidiera. Los verbos son
-`pausa/pausar/pausalo/pausala`, `reanuda/reanudar/reanudalo/continúa`,
-`sigue/siguiente/salta/saltar` y `vuelve/volver/anterior`; «qué suena», «qué está
-sonando», «qué canción es» y «qué música suena» son pregunta, no orden, y por eso
-viajan como `nowPlaying` y no como verbo.
+un callejón sin salida, «reanuda» entra aunque no se pidiera.
+
+**La tabla crece con el registro, no con la imaginación.** El 2026-12-04 el log de la
+ventana real mostró las formas que fallaban —«Coloca la canción», «Pon música»,
+«Dale play a la canción», «Para la canción», «Detén la canción»— y se añadieron esas
+y sus parientes: `reproduce`, `pon`, `ponme`, `coloca`, `dale` para reproducir;
+`para`, `deten`, `frena` para pausar; `pasa`, `cambia`, `adelanta` para la siguiente;
+`atras`, `retrocede`, `regresa` para la anterior. «Qué suena», «qué está sonando»,
+«qué canción es» y «qué música suena» son pregunta, no orden, y viajan como
+`nowPlaying`.
+
+**«Pon» es dos verbos.** «Pon música» reproduce; «pon YouTube» abre. Se decide con el
+mismo mapa de destinos que usa «abre»: si lo que sigue nombra un destino conocido, es
+abrir; si no, es reproducir. Sin esa separación, «pon Spotify» reanudaría una canción
+que nadie nombró.
 
 **Lo que no hace:** buscar ni poner una canción concreta. Eso exigía la Web API de
 Spotify, con Premium y modo desarrollo de cinco usuarios. Queda descartado, y con él
