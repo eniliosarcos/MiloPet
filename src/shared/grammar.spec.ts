@@ -330,6 +330,14 @@ describe('parseCommand', () => {
     expect(parse('que musica suena')).toEqual({ kind: 'nowPlaying' });
   });
 
+  it('entiende «qué suena» aunque el dictado se coma el «qué»', () => {
+    // Medido el 2026-12-04: «¿Qué suena?» llegó dos veces como «Suena?» y se
+    // contestó «No te entendí» a una frase perfectamente clara.
+    expect(parse('suena')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('Suena?')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('sonando')).toEqual({ kind: 'nowPlaying' });
+  });
+
   it('no confunde una orden de abrir con una pregunta de lo que suena', () => {
     expect(parse('abre youtube')).toEqual({
       kind: 'action',

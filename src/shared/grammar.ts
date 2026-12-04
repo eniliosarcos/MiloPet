@@ -376,15 +376,24 @@ function verbOf(text: string): CommandVerb | undefined {
 /**
  * ¿La frase pregunta qué está sonando? (5.3f)
  *
- * No busca un verbo porque en español no lo lleva: «qué suena», «qué canción
- * es». Exige la palabra «qué» al principio y una de las palabras que hablan de
- * música; sin las dos, «que abra youtube» no es una pregunta.
+ * Dos formas, porque el dictado hace de las suyas:
+ *
+ * - La completa: «qué suena», «qué canción es esta». Exige la palabra «qué» al
+ *   principio y una de las palabras que hablan de música; sin las dos, «que abra
+ *   youtube» no es una pregunta.
+ * - La que llega sin «qué»: medido el 2026-12-04, «¿Qué suena?» se transcribió
+ *   como «Suena?» dos veces seguidas. Sin verbo delante, «suena» o «sonando» no
+ *   son otra cosa, así que se toman por la pregunta en vez de mandar a repetir
+ *   una frase que ya estaba bien dicha.
  */
 function readNowPlaying(tokens: readonly string[]): boolean {
-  if (tokens[0] !== 'que') return false;
+  const [first] = tokens;
+  if (first === undefined) return false;
 
-  const words = new Set(tokens.slice(1));
-  return NOW_PLAYING_WORDS.some((word) => words.has(word));
+  const words = new Set(tokens);
+  if (first === 'que') return NOW_PLAYING_WORDS.some((word) => words.has(word));
+
+  return first === 'suena' || first === 'sonando';
 }
 
 /** Lo que convierte un «qué» en una pregunta de música y no en otra cosa. */
@@ -406,11 +415,6 @@ export function parseCommand(
   verbFrom?: string,
 ): ParsedCommand {
   const tokens = stripCalls(normalizePhrase(firstSentence(heard)).split(' ').filter(Boolean));
-
-  // «Qué suena» no lleva verbo: es una pregunta. Se mira antes de nada porque
-  // «que» no es una orden y caer en `unknown-verb` mandaría a repetir una frase
-  // perfectamente clara.
-  if (readNowPlaying(tokens)) return { kind: 'nowPlaying' };
 
   let verb = tokens.length > 0 ? matchVerb(tokens[0]) : undefined;
   let rest: readonly string[] = tokens.slice(1);
@@ -434,7 +438,11 @@ export function parseCommand(
     if (verb) rest = tokens;
   }
 
-  if (!verb) return { kind: 'unknown-verb' };
+  // Sin verbo puede ser el final del camino… o la pregunta de qué suena, que no
+  // lleva verbo. Antes de mandar a repetir, se mira.
+  if (!verb) {
+    return readNowPlaying(tokens) ? { kind: 'nowPlaying' } : { kind: 'unknown-verb' };
+  }
 
   // Cerrar y apagar se reconocen para poder contestar. Cerrar ya se hace (5.3);
   // apagar sigue siendo un «eso todavía no lo hago» explícito, que es mejor que
