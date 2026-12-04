@@ -312,6 +312,36 @@ describe('parseCommand', () => {
     expect(parse('cierra la pestaña')).toEqual({ kind: 'missing-target', verb: 'close' });
   });
 
+  it('reconoce los verbos de reproducción como acciones de medios', () => {
+    expect(parse('pausa la musica')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('pausalo')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('reanuda')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('continua la cancion')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('siguiente cancion')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('sigue')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('vuelve a la anterior')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('anterior')).toEqual({ kind: 'media', command: 'previous' });
+  });
+
+  it('entiende «qué suena» como una pregunta, no como un verbo', () => {
+    expect(parse('que suena')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('¿qué está sonando?')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('que cancion es esta')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('que musica suena')).toEqual({ kind: 'nowPlaying' });
+  });
+
+  it('no confunde una orden de abrir con una pregunta de lo que suena', () => {
+    expect(parse('abre youtube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+    expect(parse('abre la cancion')).toEqual({
+      kind: 'unknown-target',
+      verb: 'open',
+      target: 'cancion',
+    });
+  });
+
   it('tolera la letra que el dictado cambia en el verbo', () => {
     // Con seseo, "cierra" y "sierra" suenan igual y el proveedor escribe la
     // segunda: sin esta tolerancia, el verbo nunca se reconoce en esas voces.

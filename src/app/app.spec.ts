@@ -108,6 +108,10 @@ function createFakeBridge() {
       // por accesibilidad se prueba en `accessibility.spec.ts` y en la ventana.
       return [];
     },
+    async listMediaSessions() {
+      // Sin sesiones de medios: lo que suena no es asunto de esta capa.
+      return [];
+    },
     async diagnose(record) {
       diagnosed.push(record);
       return true;

@@ -5,6 +5,7 @@ import { shell } from 'electron';
 import type { ActionResult } from '../src/shared/ipc';
 import type { MiloAction } from '../src/shared/actions';
 import { closeElement, closeElements, showWindow } from './accessibility';
+import { controlMedia } from './media';
 import { moveWindowToScreen } from './window';
 
 /**
@@ -38,6 +39,11 @@ export async function executeAction(action: MiloAction): Promise<ActionResult> {
 
     case 'showWindow':
       return showWindow(action.window);
+
+    case 'mediaControl':
+      // Como el cierre: se comprueba dentro que la sesión sigue siendo la misma,
+      // y una sesión que cambió se contesta `changed` en vez de tocar otra.
+      return controlMedia(action.session, action.command);
 
     case 'moveMilo': {
       const outcome = moveWindowToScreen(action.screen);

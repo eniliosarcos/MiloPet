@@ -103,6 +103,29 @@ export interface ShowWindowAction {
 /** Tope de cierres en una sola orden: más que eso es limpiar el escritorio. */
 const MAX_CLOSES = 12;
 
+/**
+ * Los controles de reproducción que Milo sabe pedir (5.3f).
+ *
+ * Son cuatro y no uno: «pausa» pausa y «reanuda» reproduce. No hay un «alterna»
+ * porque un «pausa» que arranca la música es peor que dos palabras.
+ */
+export type MediaCommand = 'play' | 'pause' | 'next' | 'previous';
+
+/**
+ * Mover la sesión de medios del sistema (5.3f).
+ *
+ * Lleva un **índice** y un comando del catálogo, nunca el nombre de la app: el
+ * proceso main es el único que sabe qué estaba sonando cuando se ofreció el
+ * control, y comprueba que la sesión sigue siendo la misma antes de tocarla. Un
+ * índice inventado no controla «otra app»: no coincide y se rechaza.
+ */
+export interface MediaControlAction {
+  readonly kind: 'mediaControl';
+  /** Posición de la sesión en la última foto de la reproducción. */
+  readonly session: number;
+  readonly command: MediaCommand;
+}
+
 /** Todo lo que Milo puede ejecutar hoy. Si un caso no está aquí, no se ejecuta. */
 export type MiloAction =
   | OpenUrlAction
@@ -111,7 +134,8 @@ export type MiloAction =
   | OpenSteamGameAction
   | CloseElementAction
   | CloseElementsAction
-  | ShowWindowAction;
+  | ShowWindowAction
+  | MediaControlAction;
 
 /**
  * Por qué se rechazó algo que decía ser una acción.
@@ -120,7 +144,7 @@ export type MiloAction =
  * esquema era `javascript:`" de "la URL no parsea". Las dos cosas significan lo
  * mismo en la burbuja: solo abro enlaces http o https.
  */
-export type ActionRejection = 'kind' | 'url' | 'app' | 'appid' | 'screen' | 'element';
+export type ActionRejection = 'kind' | 'url' | 'app' | 'appid' | 'screen' | 'element' | 'media';
 
 /** Resultado de validar algo que viene de fuera. El rechazo viaja, no se lanza. */
 export type ParsedAction =
@@ -268,6 +292,22 @@ export function parseAction(value: unknown): ParsedAction {
         : { ok: false, rejection: 'element' };
     }
 
+    case 'mediaControl': {
+      const session = candidate['session'];
+      const command = candidate['command'];
+
+      // Índice, no nombre, y comando de una tabla cerrada. Un «stop», un «toggle»
+      // o un comando en mayúsculas no están en el catálogo: se rechazan sin
+      // "arreglarlos" por el camino.
+      if (!isIndex(session)) return { ok: false, rejection: 'media' };
+      if (!isMediaCommand(command)) return { ok: false, rejection: 'media' };
+
+      return {
+        ok: true,
+        action: { kind: 'mediaControl', session: session as number, command },
+      };
+    }
+
     // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no
     // conozcamos: el catálogo es cerrado y no tiene casos "parecidos".
     default:
@@ -278,6 +318,11 @@ export function parseAction(value: unknown): ParsedAction {
 /** Un índice de lista: entero y no negativo. Cero es la primera ventana. */
 function isIndex(value: unknown): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+/** ¿Es uno de los cuatro controles que Milo sabe pedir? */
+function isMediaCommand(value: unknown): value is MediaCommand {
+  return value === 'play' || value === 'pause' || value === 'next' || value === 'previous';
 }
 
 /**

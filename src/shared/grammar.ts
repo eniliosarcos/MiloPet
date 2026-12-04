@@ -1,4 +1,4 @@
-import type { MiloAction } from './actions';
+import type { MediaCommand, MiloAction } from './actions';
 import type { Destination, DestinationMap } from './destinations';
 
 /**
@@ -16,7 +16,8 @@ import type { Destination, DestinationMap } from './destinations';
  */
 
 /** Los verbos que Milo reconoce, aunque todavía no sepa cumplirlos todos. */
-export type CommandVerb = 'open' | 'move' | 'close' | 'shutdown';
+export type CommandVerb =
+  'open' | 'move' | 'close' | 'shutdown' | 'play' | 'pause' | 'next' | 'previous';
 
 /** Lo que salió de una frase. */
 export type ParsedCommand =
@@ -69,6 +70,21 @@ export type ParsedCommand =
     }
   /** El verbo se reconoce a propósito para poder decir que no se hace. */
   | { readonly kind: 'unsupported-verb'; readonly verb: CommandVerb }
+  /**
+   * Un control de reproducción (5.3f).
+   *
+   * Va aparte de `action` porque el objeto no se dicta: el destino es la sesión
+   * de medios, y se elige después, mirando lo que suena. Aquí solo se decide qué
+   * control se pidió.
+   */
+  | { readonly kind: 'media'; readonly command: MediaCommand }
+  /**
+   * «¿Qué suena?» (5.3f): no es una orden, es una pregunta.
+   *
+   * No tiene verbo porque en español se pregunta así —«qué suena», «qué canción
+   * es»—, y tratarla como `unknown-verb` mandaría a repetir una frase clarísima.
+   */
+  | { readonly kind: 'nowPlaying' }
   /** No se entendió ni el verbo. */
   | { readonly kind: 'unknown-verb' };
 
@@ -94,6 +110,25 @@ const VERBS: Readonly<Record<string, CommandVerb>> = {
   apaga: 'shutdown',
   apagar: 'shutdown',
   apagame: 'shutdown',
+  // Reproducción (5.3f). «pausa» pausa y «reanuda» reproduce: no son el mismo
+  // verbo porque un «pausa» que arranca la música es peor que dos palabras. Se
+  // listan las formas que la gente dice, no todas las del diccionario.
+  pausa: 'pause',
+  pausar: 'pause',
+  pausalo: 'pause',
+  pausala: 'pause',
+  reanuda: 'play',
+  reanudar: 'play',
+  reanudalo: 'play',
+  continua: 'play',
+  continuar: 'play',
+  sigue: 'next',
+  siguiente: 'next',
+  salta: 'next',
+  saltar: 'next',
+  vuelve: 'previous',
+  volver: 'previous',
+  anterior: 'previous',
 };
 
 /**
@@ -339,6 +374,23 @@ function verbOf(text: string): CommandVerb | undefined {
 }
 
 /**
+ * ¿La frase pregunta qué está sonando? (5.3f)
+ *
+ * No busca un verbo porque en español no lo lleva: «qué suena», «qué canción
+ * es». Exige la palabra «qué» al principio y una de las palabras que hablan de
+ * música; sin las dos, «que abra youtube» no es una pregunta.
+ */
+function readNowPlaying(tokens: readonly string[]): boolean {
+  if (tokens[0] !== 'que') return false;
+
+  const words = new Set(tokens.slice(1));
+  return NOW_PLAYING_WORDS.some((word) => words.has(word));
+}
+
+/** Lo que convierte un «qué» en una pregunta de música y no en otra cosa. */
+const NOW_PLAYING_WORDS = ['suena', 'sonando', 'cancion', 'musica', 'tema'];
+
+/**
  * Interpreta una frase contra un mapa de destinos.
  *
  * No valida las URLs ni las rutas: eso es trabajo del catálogo, que es una sola
@@ -354,6 +406,11 @@ export function parseCommand(
   verbFrom?: string,
 ): ParsedCommand {
   const tokens = stripCalls(normalizePhrase(firstSentence(heard)).split(' ').filter(Boolean));
+
+  // «Qué suena» no lleva verbo: es una pregunta. Se mira antes de nada porque
+  // «que» no es una orden y caer en `unknown-verb` mandaría a repetir una frase
+  // perfectamente clara.
+  if (readNowPlaying(tokens)) return { kind: 'nowPlaying' };
 
   let verb = tokens.length > 0 ? matchVerb(tokens[0]) : undefined;
   let rest: readonly string[] = tokens.slice(1);
@@ -388,6 +445,12 @@ export function parseCommand(
   }
 
   if (verb === 'shutdown') return { kind: 'unsupported-verb', verb };
+
+  // Reproducción (5.3f): no hace falta objeto —hay una sesión o se pregunta—,
+  // así que lo que siga en la frase se ignora («siguiente canción»).
+  if (verb === 'play' || verb === 'pause' || verb === 'next' || verb === 'previous') {
+    return { kind: 'media', command: verb };
+  }
 
   if (verb === 'move') {
     const screen = screenFrom(rest);

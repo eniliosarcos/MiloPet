@@ -155,6 +155,8 @@ export function describeAction(action: MiloAction): string {
       return `closeElements ${action.elements.length}`;
     case 'showWindow':
       return `showWindow ${action.window}`;
+    case 'mediaControl':
+      return `mediaControl ${action.session} ${action.command}`;
   }
 }
 

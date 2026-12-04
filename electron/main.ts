@@ -22,6 +22,7 @@ import {
 } from '../src/shared/ipc';
 import { discoverInstalledApps } from './app-index';
 import { listWindows } from './accessibility';
+import { listMediaSessions } from './media';
 import { readConfig, resetConfigCache, writeConfig } from './config';
 import { carryDataFiles, ensureDataRoot, setDataRoot } from './data-root';
 import { carryDiagnostics, recordDiagnostic } from './diagnostics';
@@ -139,6 +140,10 @@ function registerIpc(): void {
   // mentiría en cuanto se abre o cierra una ventana, que es justo lo que se va a
   // hacer con ella. Si el puente falla, el error viaja y el renderer lo dice.
   ipcMain.handle(CHANNELS.windows, () => listWindows());
+
+  // Igual que las ventanas: rechaza si el puente falla, para que el renderer
+  // distinga «nada suena» de «no pude mirar».
+  ipcMain.handle(CHANNELS.mediaSessions, () => listMediaSessions());
 
   // El diagnóstico se escribe al lado del léxico. Un fallo aquí no puede romper
   // una orden: se contesta `false` y la vida sigue.

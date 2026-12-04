@@ -166,6 +166,33 @@ describe('parseAction', () => {
   });
 });
 
+describe('parseAction con reproducción', () => {
+  it('acepta un control de medios con índice y comando del catálogo', () => {
+    expect(parseAction({ kind: 'mediaControl', session: 0, command: 'pause' })).toEqual({
+      ok: true,
+      action: { kind: 'mediaControl', session: 0, command: 'pause' },
+    });
+  });
+
+  it('rechaza un comando que no está en el catálogo', () => {
+    for (const command of ['stop', 'PAUSE', 'toggle', '', null, 42]) {
+      expect(parseAction({ kind: 'mediaControl', session: 0, command })).toEqual({
+        ok: false,
+        rejection: 'media',
+      });
+    }
+  });
+
+  it('rechaza una sesión que no es un índice', () => {
+    for (const session of [-1, 1.5, '0', null, undefined]) {
+      expect(parseAction({ kind: 'mediaControl', session, command: 'next' })).toEqual({
+        ok: false,
+        rejection: 'media',
+      });
+    }
+  });
+});
+
 describe('normalizeUrl', () => {
   it('quita espacios de los extremos, como los que deja un dictado', () => {
     expect(normalizeUrl('  https://a.dev  ')).toBe('https://a.dev/');
