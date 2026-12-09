@@ -157,6 +157,10 @@ export function describeAction(action: MiloAction): string {
       return `showWindow ${action.window}`;
     case 'mediaControl':
       return `mediaControl ${action.session} ${action.command}`;
+    case 'powerOff':
+      return 'powerOff';
+    case 'cancelPowerOff':
+      return 'cancelPowerOff';
   }
 }
 

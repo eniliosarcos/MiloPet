@@ -174,7 +174,10 @@ function destinationKey(action: MiloAction): string {
 }
 
 /** Lo que no llegó a ser una acción. */
-type Miss = Exclude<ParsedCommand, { kind: 'action' }>;
+type Miss = Exclude<
+  ParsedCommand,
+  { kind: 'action' } | { kind: 'powerOff' } | { kind: 'cancelPowerOff' }
+>;
 
 /** Lo que se va anotando por el camino, para poder reconstruir la orden. */
 interface Detail {
@@ -284,6 +287,8 @@ export class Orders {
       detail.parsed !== 'close' &&
       detail.parsed !== 'media' &&
       detail.parsed !== 'nowPlaying' &&
+      detail.parsed !== 'powerOff' &&
+      detail.parsed !== 'cancelPowerOff' &&
       report.state === 'failed';
 
     return missed ? { ...report, missed: true } : report;
@@ -304,6 +309,10 @@ export class Orders {
     if (parsed.kind === 'media') return this.media(parsed.command, parsed.target, detail);
 
     if (parsed.kind === 'nowPlaying') return this.nowPlaying(detail);
+
+    if (parsed.kind === 'powerOff') return this.powerOff(detail);
+
+    if (parsed.kind === 'cancelPowerOff') return this.cancelPowerOff(detail);
 
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
@@ -791,6 +800,56 @@ export class Orders {
    * canónico del elegido, así que aprender sirve para esa variante y no para
    * las otras dos.
    */
+  /**
+   * «Apaga el equipo» (5.3g): preguntar y **no** ejecutar.
+   *
+   * Es lo único del catálogo sin vuelta atrás, así que la acción viaja ya
+   * resuelta dentro de la pregunta —misma regla que D6: un sí confirma lo que se
+   * preguntó, no lo que se recalcule después—. El minuto de gracia no se anuncia
+   * aquí, sino cuando ya está programado, junto a la frase que lo cancela.
+   */
+  private powerOff(detail: Detail): OrderReport {
+    const action: MiloAction = { kind: 'powerOff' };
+    detail.action = describeAction(action);
+
+    return {
+      message: '¿Apago el equipo? Te dejaré un minuto para arrepentirte.',
+      state: 'asking',
+      confirm: { label: 'Apagar el equipo', action },
+    };
+  }
+
+  /**
+   * «Cancela el apagado» (5.3g): deshacer sin preguntar.
+   *
+   * No hay confirmación porque no hay nada que confirmar: el usuario acaba de
+   * pedir que no se apague, y una pregunta extra sería frenar la única orden que
+   * corre contra el reloj. Si no había nada programado se dice, en vez de fingir
+   * una cancelación que no ocurrió.
+   */
+  private async cancelPowerOff(detail: Detail): Promise<OrderReport> {
+    const action: MiloAction = { kind: 'cancelPowerOff' };
+    detail.action = describeAction(action);
+
+    let result: ActionResult;
+    try {
+      result = await this.milo.execute(action);
+    } catch {
+      return { message: 'No pude cancelar el apagado.', state: 'failed' };
+    }
+
+    if (result.ok) return { message: 'Cancelado. El equipo no se apagará.', state: 'done' };
+
+    detail.failure = result.failure;
+    return {
+      message:
+        result.failure === 'not-scheduled'
+          ? 'No había ningún apagado programado.'
+          : 'No pude cancelar el apagado.',
+      state: 'failed',
+    };
+  }
+
   private suggestList(candidates: readonly Candidate[]): OrderReport {
     return {
       message: `Tengo ${candidates.length} parecidos. ¿Cuál abro?`,
@@ -1167,7 +1226,9 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
         ? '¿A qué pantalla?'
         : parsed.verb === 'close'
           ? '¿Qué cierro?'
-          : '¿Qué abro?';
+          : parsed.verb === 'cancel'
+            ? '¿Qué cancelo?'
+            : '¿Qué abro?';
 
     case 'close':
       // No se llega aquí: cerrar resuelve antes. Se contesta algo honesto por si
@@ -1225,6 +1286,14 @@ function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: tr
       // Mismo texto que el camino de medios: un solo sitio donde decidir qué
       // dice Milo cuando el control salió bien.
       return mediaDone(action.command);
+
+    case 'powerOff':
+      // El minuto y la frase que lo deshace, juntos: el aviso de Windows llega
+      // aparte y no siempre se lee.
+      return 'Se apagará en un minuto. Di «cancela el apagado» para cancelarlo.';
+
+    case 'cancelPowerOff':
+      return 'Cancelado. El equipo no se apagará.';
   }
 }
 
@@ -1252,6 +1321,12 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
 
     case 'no-tab':
       return 'No puedo cerrar solo esa pestaña desde aquí.';
+
+    case 'power':
+      return 'No pude programarlo.';
+
+    case 'not-scheduled':
+      return 'No había ningún apagado programado.';
 
     case 'unknown':
       return 'No pude abrirlo.';

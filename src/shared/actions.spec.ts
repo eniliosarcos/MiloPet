@@ -193,6 +193,28 @@ describe('parseAction con reproducción', () => {
   });
 });
 
+describe('parseAction con apagado', () => {
+  it('acepta programar y cancelar el apagado, que no llevan datos', () => {
+    expect(parseAction({ kind: 'powerOff' })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff' },
+    });
+    expect(parseAction({ kind: 'cancelPowerOff' })).toEqual({
+      ok: true,
+      action: { kind: 'cancelPowerOff' },
+    });
+  });
+
+  it('no deja pasar el retardo como dato: el minuto es del catálogo', () => {
+    // Un `t` abierto dejaría elegir 0, que es el apagado sin vuelta atrás que no
+    // queremos. Los campos de más se ignoran y la acción sale sin ellos.
+    expect(parseAction({ kind: 'powerOff', t: 0, force: true })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff' },
+    });
+  });
+});
+
 describe('normalizeUrl', () => {
   it('quita espacios de los extremos, como los que deja un dictado', () => {
     expect(normalizeUrl('  https://a.dev  ')).toBe('https://a.dev/');

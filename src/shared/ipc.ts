@@ -246,7 +246,11 @@ export type ActionFailure =
   /** Se pidió cerrar y el elemento sigue ahí: la app está pidiendo confirmación. */
   | 'blocked'
   /** Esa app no expone el cierre de una pestaña suelta: no se pudo ni pedir. */
-  | 'no-tab';
+  | 'no-tab'
+  /** El sistema no aceptó programar o cancelar el apagado. */
+  | 'power'
+  /** Se pidió cancelar el apagado y no había ninguno programado (5.3g). */
+  | 'not-scheduled';
 
 /** Dónde quedó Milo al moverse: su número de pantalla y cuántas hay en total. */
 export interface ScreenPlacement {

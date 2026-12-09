@@ -298,9 +298,19 @@ describe('parseCommand', () => {
     });
   });
 
-  it('reconoce cerrar con su objeto y apagar como «no se hace»', () => {
+  it('reconoce cerrar con su objeto y apagar el equipo', () => {
     expect(parse('cierra spotify')).toEqual({ kind: 'close', target: 'spotify' });
-    expect(parse('apaga el ordenador')).toEqual({ kind: 'unsupported-verb', verb: 'shutdown' });
+    // Apagar se entiende, pero no se ejecuta al entenderlo: la pregunta resuelve
+    // y solo un sí llega al main (5.3g).
+    expect(parse('apaga el ordenador')).toEqual({ kind: 'powerOff' });
+    expect(parse('apaga')).toEqual({ kind: 'powerOff' });
+  });
+
+  it('reconoce cancelar el apagado y exige el objeto', () => {
+    expect(parse('cancela el apagado')).toEqual({ kind: 'cancelPowerOff' });
+    expect(parse('cancelar el apagado del equipo')).toEqual({ kind: 'cancelPowerOff' });
+    // «cancela» solo no es una orden: Milo no tiene un deshacer genérico.
+    expect(parse('cancela')).toEqual({ kind: 'missing-target', verb: 'cancel' });
   });
 
   it('se queda con el nivel cuando se dice qué se cierra', () => {

@@ -17,7 +17,7 @@ import type { Destination, DestinationMap } from './destinations';
 
 /** Los verbos que Milo reconoce, aunque todavía no sepa cumplirlos todos. */
 export type CommandVerb =
-  'open' | 'move' | 'close' | 'shutdown' | 'play' | 'pause' | 'next' | 'previous';
+  'open' | 'move' | 'close' | 'shutdown' | 'cancel' | 'play' | 'pause' | 'next' | 'previous';
 
 /** Lo que salió de una frase. */
 export type ParsedCommand =
@@ -85,6 +85,16 @@ export type ParsedCommand =
    * es»—, y tratarla como `unknown-verb` mandaría a repetir una frase clarísima.
    */
   | { readonly kind: 'nowPlaying' }
+  /**
+   * Apagar el equipo (5.3g): se entiende, pero no se ejecuta al entenderlo.
+   *
+   * Va aparte de `action` porque apagar pregunta antes: la acción `powerOff` que
+   * viaja al main solo existe después de un sí. Entender y ejecutar no pueden ser
+   * el mismo paso en lo único que no tiene vuelta atrás.
+   */
+  | { readonly kind: 'powerOff' }
+  /** Cancelar el apagado programado (5.3g). */
+  | { readonly kind: 'cancelPowerOff' }
   /** No se entendió ni el verbo. */
   | { readonly kind: 'unknown-verb' };
 
@@ -110,6 +120,11 @@ const VERBS: Readonly<Record<string, CommandVerb>> = {
   apaga: 'shutdown',
   apagar: 'shutdown',
   apagame: 'shutdown',
+  // Cancelar (5.3g). Solo hay una cosa que cancelar hoy, y el objeto se exige
+  // más abajo: «cancela» a secas no es una orden.
+  cancela: 'cancel',
+  cancelar: 'cancel',
+  cancelalo: 'cancel',
   // Reproducción (5.3f). «pausa» pausa y «reanuda» reproduce: no son el mismo
   // verbo porque un «pausa» que arranca la música es peor que dos palabras. Se
   // listan las formas que la gente dice, no todas las del diccionario.
@@ -191,6 +206,16 @@ const CLOSE_LEVELS: Readonly<Record<string, CloseLevel>> = {
   ventana: 'window',
   ventanas: 'window',
 };
+
+/**
+ * Lo que puede ser objeto de «cancela» hoy (5.3g).
+ *
+ * Milo solo sabe cancelar una cosa: el apagado que él mismo programó. Exigir la
+ * palabra evita que un «cancela» suelto se lea como un deshacer genérico que no
+ * existe —y que prometería más de lo que hay—. «apagar» entra porque el dictado
+ * alterna «el apagado» y «el apagar»; «apagón» llega sin tilde, ya normalizado.
+ */
+const CANCEL_WORDS = new Set(['apagado', 'apagon', 'apagar']);
 
 /**
  * El valor de un token que es un número, en cifra o en letra.
@@ -486,15 +511,22 @@ export function parseCommand(
     return readNowPlaying(tokens) ? { kind: 'nowPlaying' } : { kind: 'unknown-verb' };
   }
 
-  // Cerrar y apagar se reconocen para poder contestar. Cerrar ya se hace (5.3);
-  // apagar sigue siendo un «eso todavía no lo hago» explícito, que es mejor que
-  // un «no te entendí» mandando a repetir una frase perfectamente clara.
+  // Cerrar ya se hace (5.3). El verbo se reconoce con o sin objeto.
   if (verb === 'close') {
     const close = readClose(rest);
     return close === null ? { kind: 'missing-target', verb } : { kind: 'close', ...close };
   }
 
-  if (verb === 'shutdown') return { kind: 'unsupported-verb', verb };
+  // Apagar ya se hace (5.3g), pero no al entenderlo: la pregunta resuelve y solo
+  // un sí llega al main. Cancelar no pregunta: deshacer una cuenta atrás que el
+  // usuario mismo pidió no necesita otra confirmación.
+  if (verb === 'shutdown') return { kind: 'powerOff' };
+
+  if (verb === 'cancel') {
+    return rest.some((word) => CANCEL_WORDS.has(word))
+      ? { kind: 'cancelPowerOff' }
+      : { kind: 'missing-target', verb };
+  }
 
   // «Pon X» es ambiguo: con un destino conocido es abrir («pon YouTube»); sin él
   // es reproducir («pon música»). Se decide con el mapa de siempre.

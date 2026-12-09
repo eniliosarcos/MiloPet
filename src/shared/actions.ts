@@ -126,6 +126,29 @@ export interface MediaControlAction {
   readonly command: MediaCommand;
 }
 
+/**
+ * Apagar el equipo (5.3g), con un minuto de gracia.
+ *
+ * No lleva ningún campo a propósito: el retardo no es un parámetro, es parte de
+ * la decisión —un minuto, siempre, con la cancelación a mano—. Un `t` abierto
+ * dejaría al modelo elegir `0`, que es justo el apagado sin vuelta atrás que no
+ * queremos. El ejecutor solo acepta `/s /t 60`, sin `/f`.
+ */
+export interface PowerOffAction {
+  readonly kind: 'powerOff';
+}
+
+/**
+ * Cancelar un apagado ya programado (5.3g).
+ *
+ * Existe como acción propia y no como un «deshaz» genérico: lo único que Milo
+ * sabe deshacer hoy es el minuto que él mismo programó, y decirlo así evita
+ * prometer una cancelación que no se puede cumplir.
+ */
+export interface CancelPowerOffAction {
+  readonly kind: 'cancelPowerOff';
+}
+
 /** Todo lo que Milo puede ejecutar hoy. Si un caso no está aquí, no se ejecuta. */
 export type MiloAction =
   | OpenUrlAction
@@ -135,7 +158,9 @@ export type MiloAction =
   | CloseElementAction
   | CloseElementsAction
   | ShowWindowAction
-  | MediaControlAction;
+  | MediaControlAction
+  | PowerOffAction
+  | CancelPowerOffAction;
 
 /**
  * Por qué se rechazó algo que decía ser una acción.
@@ -307,6 +332,16 @@ export function parseAction(value: unknown): ParsedAction {
         action: { kind: 'mediaControl', session: session as number, command },
       };
     }
+
+    // Las dos acciones de apagado no llevan datos: cualquier campo extra se
+    // ignora y la acción canónica sale sin él. Programar y cancelar son las
+    // únicas operaciones de energía del catálogo, con sus argumentos fijos en el
+    // ejecutor.
+    case 'powerOff':
+      return { ok: true, action: { kind: 'powerOff' } };
+
+    case 'cancelPowerOff':
+      return { ok: true, action: { kind: 'cancelPowerOff' } };
 
     // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no
     // conozcamos: el catálogo es cerrado y no tiene casos "parecidos".

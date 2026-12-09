@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import type { MiloAction } from '../shared/actions';
 import type { DiagnosticRecord } from '../shared/diagnostics';
 import type {
+  ActionFailure,
   HotkeyRegistration,
   MiloBridge,
   SpeechClip,
@@ -46,6 +47,8 @@ function createFakeBridge() {
   let settingsOpened = 0;
   /** Acciones que el bucle mandó ejecutar, en orden. */
   const executed: MiloAction[] = [];
+  /** Fallo que devolverá la próxima ejecución; `null` es «salió bien». */
+  let executeFailure: ActionFailure | null = null;
   /** Transcripción pendiente: la resuelve el test con `respond` o `reject`. */
   /**
    * Transcripciones pendientes, en orden.
@@ -133,7 +136,9 @@ function createFakeBridge() {
     },
     async execute(action) {
       executed.push(action);
-      return { ok: true };
+      return executeFailure === null
+        ? { ok: true }
+        : { ok: false as const, failure: executeFailure };
     },
     transcribe(clip) {
       transcriptionCount += 1;
@@ -209,6 +214,10 @@ function createFakeBridge() {
     executed,
     diagnosed,
     pressHotkey: () => press?.(),
+    /** La próxima ejecución del puente devuelve este fallo una vez. */
+    failNextExecute(failure: ActionFailure) {
+      executeFailure = failure;
+    },
     setStartupHotkey(failure: HotkeyRegistration | null) {
       startupHotkey = failure;
     },
@@ -2011,5 +2020,82 @@ describe('App', () => {
     } finally {
       history.replaceState({}, '', '/');
     }
+  });
+
+  describe('Apagar el equipo', () => {
+    /** Pulsa el atajo, suelta y dicta una orden: el camino completo del bucle. */
+    async function order(fixture: ComponentFixture<App>, text: string): Promise<void> {
+      fake.pressHotkey();
+      fixture.detectChanges();
+      voice.heard();
+      await flush();
+      fixture.detectChanges();
+      fake.respond(text);
+      await flush();
+      fixture.detectChanges();
+    }
+
+    /** Contesta a la pregunta abierta: se oye la respuesta y se transcribe. */
+    async function answer(fixture: ComponentFixture<App>, text: string): Promise<void> {
+      voice.heard(400);
+      await flush();
+      fixture.detectChanges();
+      fake.respond(text);
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('pregunta antes de apagar y no programa nada sin un sí', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el ordenador');
+
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Apago el equipo?');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('programa el apagado con un sí y anuncia cómo deshacerlo', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga');
+      await answer(fixture, 'sí');
+
+      expect(fake.executed).toEqual([{ kind: 'powerOff' }]);
+      expect(findBubble(fixture)?.textContent).toContain('Se apagará en un minuto.');
+      expect(findBubble(fixture)?.textContent).toContain('cancela el apagado');
+    });
+
+    it('un no no programa ningún apagado', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el ordenador');
+      await answer(fixture, 'no');
+
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('cancela el apagado sin preguntar', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'cancela el apagado');
+
+      expect(fake.executed).toEqual([{ kind: 'cancelPowerOff' }]);
+      expect(findBubble(fixture)?.textContent).toContain('Cancelado. El equipo no se apagará.');
+    });
+
+    it('dice la verdad cuando no había nada programado', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      fake.failNextExecute('not-scheduled');
+      await order(fixture, 'cancelar el apagado');
+
+      expect(findBubble(fixture)?.textContent).toContain('No había ningún apagado programado.');
+    });
   });
 });
