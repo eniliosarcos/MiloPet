@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                                                          |
-| ----- | -------------------------------------------------------- | --------------------------------------------------------------- |
-| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo                     |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante                   |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | **en marcha desde el 2026-11-19**; 5.3a–f hechos, apagar espera |
+| Corte | Qué                                                      | Estado                                                             |
+| ----- | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo                        |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante                      |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | **5.3a–g hechos**; queda la configuración por aplicación, aplazada |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -519,8 +519,9 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
    descartado: exige Premium (`403 PREMIUM_REQUIRED`, también para el dueño de la
    app registrada) y un modo desarrollo que solo admite cinco usuarios.
 
-7. **5.3g — apagar el equipo.** Hoy `apaga` contesta «Apagar el equipo no lo hago».
-   Pasa a preguntar y, solo con un «sí», a pedir el apagado.
+7. **5.3g — apagar el equipo.** `apaga` pregunta y, solo con un «sí», pide el
+   apagado. _(hecho el 2026-12-09: `electron/power.ts` con `shutdown.exe` por ruta
+   absoluta, `/s /t 60` y `/a`; el 1116 se cuenta como «no había nada programado»)_
 
    **Diseño:** doble red. Primero la pregunta `sí/no` con la acción ya resuelta;
    después `shutdown /s /t 60`, que deja **un minuto** para arrepentirse. Durante ese
@@ -531,28 +532,30 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
    lo que queremos que pase.
 
    **Riesgo: ítems 1 y 2** — efecto difícil de deshacer y sobre todo el equipo. Por
-   eso el minuto de gracia y la cancelación no son opcionales.
+   eso el minuto de gracia y la cancelación no son opcionales. _(La decisión está en
+   `docs/ARQUITECTURA.md`, D55.)_
 
 ### Cómo arrancar la próxima sesión
 
-1. Leer este corte y `docs/ARQUITECTURA.md` (D52 y D53: el puente es un guion fijo,
-   sin texto del usuario, por `-EncodedCommand` y con UTF-8 forzado).
+1. Leer este corte y `docs/ARQUITECTURA.md` (D52, D53 y D55: puente fijo y apagado con
+   minuto de gracia).
 2. `npm run dev` y comprobar que Milo levanta (`estado: idle`).
 3. **5.3f: cerrado el 2026-12-04 con voz en la ventana real** — «pausa», «reanuda»,
    «siguiente», «para la canción», «coloca la canción», «qué suena» y la lista con
-   dos sesiones, con el registro delante. Lo que queda del corte es lo de 5.3g.
-4. **5.3g:** verbo de cancelación junto al de apagar, y la prueba **sin apagar**:
-   comprobar que programa el minuto y que «cancela» lo deshace (`shutdown /a`
-   contesta distinto si no había nada programado).
-5. `npm run verify` y `npm run history:check` antes de decir que está. El historial
-   está en 345/350 líneas: **la próxima entrada exige archivar** las más antiguas en
-   `docs/archivo/`.
+   dos sesiones, con el registro delante.
+4. **5.3g: cerrado el 2026-12-09** con 454 tests y el build en verde; la prueba en la
+   ventana real queda pendiente y se hace **sin apagar**: decir «apaga el equipo»,
+   contestar que sí, comprobar el aviso de Windows, y «cancela el apagado».
+5. `npm run verify` y `npm run history:check` antes de decir que está. El historial se
+   archivó el 2026-12-09: 289/350 líneas, con las entradas hasta el 2026-11-02 en
+   `docs/archivo/2026.md`.
 
 ### Decisiones que siguen siendo del usuario
 
-- Si «apagar el equipo» existe de verdad en el catálogo o se queda en un «no lo hago»
-  explícito, como hoy.
-- Qué más entra en «sistema» además de cerrar programas y controlar la reproducción.
+- Si el apagado gana más red de la que tiene —otra confirmación, otro retardo— o así
+  está bien. Hoy: pregunta, un minuto y la cancelación a mano (D55).
+- Qué más entra en «sistema» además de cerrar programas, controlar la reproducción y
+  apagar.
 - La autenticación de Spotify **ya no es una decisión abierta**: la Web API exige
   Premium y modo desarrollo de cinco usuarios, así que se descartó y el control va
   por SMTC, sin cuenta. Buscar y poner una canción concreta queda fuera.

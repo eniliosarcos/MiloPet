@@ -273,6 +273,30 @@ Lo que la tabla **no** arregla, y conviene decirlo: el texto que el STT estropea
 («Dete en la canción», «Edition la canción»). Ahí la primera red es el reintento de
 idioma (D48); si no alcanza, eso sí es trabajo de modelo.
 
+### D55: apagar pregunta, y el minuto es la red (2026-12-09)
+
+Es la única acción del catálogo sin vuelta atrás, así que se parte en dos pasos: la
+gramática **entiende** «apaga», pero no ejecuta —devuelve `powerOff` como intención,
+no como acción—; la pregunta resuelve, y solo un «sí» manda `powerOff` al main. Un
+«no», un silencio o un «cancela» dejan el equipo como estaba.
+
+Tres decisiones dentro:
+
+- **El retardo no es un parámetro.** La acción `powerOff` no lleva campos, así que
+  nadie puede pedir `t: 0`. El minuto vive en `electron/power.ts` junto a la ausencia
+  de `/f`: forzar el cierre se lleva por delante lo que las apps tengan sin guardar,
+  y sin `/f` Windows avisa a cada app y puede negarse, que es lo que queremos.
+- **`shutdown.exe` por ruta absoluta**, compuesta desde `SystemRoot`. Sin shell —los
+  argumentos van como array— y sin búsqueda en PATH: un `shutdown.exe` suelto en el
+  directorio de trabajo se ejecutaría antes que el del sistema.
+- **Cancelar es una acción propia y no pregunta.** Es lo único que Milo sabe
+  deshacer, y una confirmación sería frenar la única orden que corre contra el reloj.
+  El código 1116 de Windows no se trata como fallo: significa «no había nada
+  programado», y decirlo así es más honesto que fingir una cancelación.
+
+Lo que **no** se probó: apagar. La verificación programa el minuto y lo cancela, que
+es el único camino que se puede recorrer sin consecuencias.
+
 ## El flujo completo hoy
 
 ```mermaid

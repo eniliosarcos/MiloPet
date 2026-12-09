@@ -583,6 +583,15 @@ URI se compone **aquí**, con un número que `parseAction` ya validó; el render
 nunca manda un esquema. Si Steam no está instalado, `openExternal` rechaza y eso
 se cuenta como fallo.
 
+### `power.ts` — el único que pide energía al sistema
+
+`requestShutdown()` y `cancelShutdown()` lanzan `shutdown.exe` **por ruta absoluta**
+(`%SystemRoot%\System32`), con argumentos fijos y sin shell: `/s /t 60` y `/a`. El
+minuto no es un parámetro —la acción `powerOff` no lleva datos— y `/f` no existe en
+esta casa: forzar el cierre se lleva por delante lo que las apps tengan sin guardar
+(D55). El código de salida se lee: `0` es hecho y `1116` es «no había nada
+programado», que no es un fallo sino la verdad que hay que decir.
+
 ### `vdf.ts` y `steam.ts` — leer lo que Steam escribe
 
 Steam no guarda los juegos en el registro: los guarda en dos textos (D27).
@@ -676,7 +685,7 @@ datos del usuario.
 9. core/orders/orders.ts     gramática (verbo + objeto) → catálogo → acción
         │                    si duda: state = 'asking' y pregunta con la acción dentro
         ▼
-10. milo.execute(action)     IPC → electron/executor.ts → web, programa, juego o pantalla
+10. milo.execute(action)     IPC → electron/executor.ts → web, programa, juego, pantalla o apagado
         │
         ▼
 11. state = 'idle'           la burbuja dice qué pasó ("Abriendo youtube.com")
