@@ -10,11 +10,11 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ### 2026-12-14 — «Apaga» mira el objeto antes de apagar · fix
 
-**Qué:** «apaga» ya no descarta el resto de la frase: objeto del equipo → pregunta; objeto de medios («la música», «la canción») → pausa; objeto desconocido o mezclado («apaga spotify», «el equipo de música») → «Eso no lo apago.»; y «apaga» pelado pregunta «¿Qué apago?». `shutdown.exe` exige un `SystemRoot` absoluto.
+**Qué:** «apaga» ya no descarta el resto de la frase: sin objeto o con objeto del equipo → pregunta «¿Apago el equipo?» (solo un sí programa); objeto de medios o un nombre que no es del equipo («apaga la música», «apaga spotify») → pausa esa sesión si está sonando; la mezcla («el equipo de música») → «Eso no lo apago.». `shutdown.exe` exige un `SystemRoot` absoluto.
 **Por qué:** «apaga la música» preguntaba «¿Apago el equipo?» y un «sí» programaba el apagado. Lo encontró el verificador independiente del 5.3g.
 **Tocó:** `src/shared/grammar.ts` y su spec, `src/app/core/orders/orders.ts`, `electron/power.ts`, `src/app/app.spec.ts`, `docs/ARQUITECTURA.md` (D55).
-**Aprendido:** clasificar por objeto exacto y no por palabra contenida: «equipo de música» tiene dos lecturas y se contesta que no se apaga, en vez de elegir una.
-**Commits:** `9621366`
+**Aprendido:** clasificar por objeto exacto y no por palabra contenida: «equipo de música» tiene dos lecturas y se contesta que no se apaga, en vez de elegir una. Y preguntar no es asumir: «apaga» pelado puede llevar a «¿Apago el equipo?» porque nada se ejecuta sin un sí.
+**Commits:** `9621366`, `eb55cf9`
 
 ### 2026-12-09 — Apagar el equipo con un minuto para arrepentirse · feat
 

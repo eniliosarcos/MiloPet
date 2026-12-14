@@ -281,11 +281,12 @@ no como acción—; la pregunta resuelve, y solo un «sí» manda `powerOff` al 
 «no», un silencio o un «cancela» dejan el equipo como estaba.
 
 El objeto de la frase decide qué se pidió, y se compara **exacto** —sin artículos,
-relleno ni cortesías—, nunca por palabra contenida: uno del equipo («apaga el
-equipo», «la pc») pide apagar; uno de medios («apaga la música») es un alias de
-pausar; una mezcla como «apaga el equipo de música» no encaja y contesta «Eso no lo
-apago.»; y «apaga» pelado ya no asume el equipo: pregunta «¿Qué apago?». Asumir el
-objeto en lo único sin vuelta atrás era justo lo que no queríamos.
+relleno ni cortesías—, nunca por palabra contenida: sin objeto, o con uno del equipo
+(«apaga el equipo», «la pc»), se pregunta «¿Apago el equipo?» —aquí no se ejecuta
+nada sin un sí—; uno de medios («apaga la música») o cualquier nombre que no sea del
+equipo («apaga Spotify») pausa la reproducción, y el camino de medios dice si no hay
+nada sonando con ese nombre; una mezcla como «apaga el equipo de música» tiene dos
+lecturas y contesta «Eso no lo apago.».
 
 Tres decisiones dentro:
 
