@@ -218,6 +218,39 @@ const CLOSE_LEVELS: Readonly<Record<string, CloseLevel>> = {
 const CANCEL_WORDS = new Set(['apagado', 'apagon', 'apagar']);
 
 /**
+ * Lo que puede ser objeto de «apaga» cuando se quiere apagar el equipo (5.3g).
+ *
+ * «Apaga» mira su objeto antes de decidir, porque «apaga la música» y «apaga el
+ * equipo» empiezan igual y piden cosas distintas. El objeto se compara **exacto**
+ * —después de quitar artículos, relleno y cortesías—, nunca por palabra
+ * contenida: «apaga el equipo de música» tiene dos lecturas y se queda en «no lo
+ * apago» en vez de resolver por suposición.
+ */
+const SYSTEM_OBJECTS = new Set([
+  'equipo',
+  'pc',
+  'computadora',
+  'computador',
+  'ordenador',
+  'maquina',
+  'sistema',
+  'laptop',
+  'portatil',
+]);
+
+/**
+ * Lo que «apaga» cuando se habla de reproducción: un alias de pausar.
+ *
+ * Es una entrada de tabla, como «para» → pausar, y el error si la frase era otra
+ * cosa es pausar: reversible y sin consecuencia. Lo que no está aquí —un nombre
+ * de app, una luz, una mezcla— no se apaga.
+ */
+const MEDIA_OBJECTS = new Set(['musica', 'cancion', 'reproduccion', 'audio', 'sonido', 'video']);
+
+/** Palabras que acompañan al objeto sin serlo; los artículos ya los quita `cleanTarget`. */
+const OBJECT_FILLERS = new Set(['de', 'del', 'al', 'mi', 'mis']);
+
+/**
  * El valor de un token que es un número, en cifra o en letra.
  *
  * El dictado alterna las dos formas —«prueba 2» y «prueba dos»— y para comparar
@@ -518,9 +551,11 @@ export function parseCommand(
   }
 
   // Apagar ya se hace (5.3g), pero no al entenderlo: la pregunta resuelve y solo
-  // un sí llega al main. Cancelar no pregunta: deshacer una cuenta atrás que el
-  // usuario mismo pidió no necesita otra confirmación.
-  if (verb === 'shutdown') return { kind: 'powerOff' };
+  // un sí llega al main. El objeto decide qué se pidió —el equipo, la música— y
+  // una frase que no encaja no se resuelve por suposición. Cancelar no pregunta:
+  // deshacer una cuenta atrás que el usuario mismo pidió no necesita otra
+  // confirmación.
+  if (verb === 'shutdown') return readShutdown(rest);
 
   if (verb === 'cancel') {
     return rest.some((word) => CANCEL_WORDS.has(word))
@@ -904,6 +939,31 @@ function readClose(tokens: readonly string[]): { target: string; level?: CloseLe
   if (target.length === 0) return null;
 
   return level === undefined ? { target } : { target, level };
+}
+
+/**
+ * «Apaga…» decide con su objeto (5.3g).
+ *
+ * La frase no se resuelve por una palabra contenida sino por el objeto exacto,
+ * ya limpio de artículos, relleno y cortesías: uno del equipo pide apagar; uno de
+ * medios pausa la reproducción; una mezcla o cualquier otra cosa contesta que no
+ * se apaga. Y un «apaga» pelado ya no asume el equipo: pide el objeto, porque
+ * asumirlo en lo único sin vuelta atrás es exactamente lo que no queremos.
+ */
+function readShutdown(rest: readonly string[]): ParsedCommand {
+  const object = cleanTarget(rest)
+    .split(' ')
+    .filter((word) => word.length > 0 && !OBJECT_FILLERS.has(word));
+
+  if (object.length === 0) return { kind: 'missing-target', verb: 'shutdown' };
+
+  if (object.length === 1) {
+    const [only] = object;
+    if (only !== undefined && SYSTEM_OBJECTS.has(only)) return { kind: 'powerOff' };
+    if (only !== undefined && MEDIA_OBJECTS.has(only)) return { kind: 'media', command: 'pause' };
+  }
+
+  return { kind: 'unsupported-verb', verb: 'shutdown' };
 }
 
 /**

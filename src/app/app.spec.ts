@@ -2056,11 +2056,57 @@ describe('App', () => {
       expect(fake.executed).toEqual([]);
     });
 
-    it('programa el apagado con un sí y anuncia cómo deshacerlo', async () => {
+    it('un «apaga» sin objeto pide el objeto y no asume el equipo', async () => {
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
 
       await order(fixture, 'apaga');
+
+      expect(findBubble(fixture)?.textContent).toContain('¿Qué apago?');
+      expect(stateOf(fixture)).not.toBe('asking');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('«apaga la música» pausa la reproducción y no pregunta por el equipo', async () => {
+      fake.setMediaSessions([
+        {
+          appId: 'Spotify.exe',
+          appName: 'Spotify',
+          title: 'Believe',
+          artist: 'Trivecta',
+          album: '',
+          status: 'playing',
+          canPlay: false,
+          canPause: true,
+          canNext: true,
+          canPrevious: true,
+        },
+      ]);
+
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga la música');
+
+      expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+      expect(findBubble(fixture)?.textContent).not.toContain('¿Apago el equipo?');
+    });
+
+    it('un objeto que no es del equipo ni un medio no apaga nada', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga spotify');
+
+      expect(findBubble(fixture)?.textContent).toContain('Eso no lo apago.');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('programa el apagado con un sí y anuncia cómo deshacerlo', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo');
       await answer(fixture, 'sí');
 
       expect(fake.executed).toEqual([{ kind: 'powerOff' }]);

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 import type { ActionResult } from '../src/shared/ipc';
 
@@ -72,7 +72,16 @@ function runShutdown(args: readonly string[]): Promise<number | undefined> {
   });
 }
 
-/** `%SystemRoot%\System32\shutdown.exe`, con `C:\Windows` como último recurso. */
+/**
+ * `%SystemRoot%\System32\shutdown.exe`, con `C:\Windows` como último recurso.
+ *
+ * `SystemRoot` puede faltar **o estar vacío**: con `??` un vacío pasaba y `join`
+ * devolvía `System32\shutdown.exe`, una ruta relativa que Windows buscaría en el
+ * directorio de trabajo antes que en el del sistema. Se exige que sea absoluta, y
+ * si no lo es se usa la ruta de siempre.
+ */
 function shutdownExe(): string {
-  return join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'shutdown.exe');
+  const root = process.env['SystemRoot'];
+  const base = root !== undefined && isAbsolute(root) ? root : 'C:\\Windows';
+  return join(base, 'System32', 'shutdown.exe');
 }
