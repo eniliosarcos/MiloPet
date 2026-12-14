@@ -302,18 +302,21 @@ describe('parseCommand', () => {
     expect(parse('cierra spotify')).toEqual({ kind: 'close', target: 'spotify' });
     // Apagar se entiende, pero no se ejecuta al entenderlo: la pregunta resuelve
     // y solo un sí llega al main (5.3g).
+    expect(parse('apaga')).toEqual({ kind: 'powerOff' });
     expect(parse('apaga el ordenador')).toEqual({ kind: 'powerOff' });
     expect(parse('apaga la pc')).toEqual({ kind: 'powerOff' });
     expect(parse('apaga el equipo por favor')).toEqual({ kind: 'powerOff' });
-    // Sin objeto no se asume el equipo: pide el objeto.
-    expect(parse('apaga')).toEqual({ kind: 'missing-target', verb: 'shutdown' });
   });
 
-  it('«apaga la música» pausa; un objeto que no es del equipo no apaga', () => {
+  it('«apaga la música» y «apaga spotify» pausan; la mezcla no apaga', () => {
     expect(parse('apaga la música')).toEqual({ kind: 'media', command: 'pause' });
     expect(parse('apaga la canción')).toEqual({ kind: 'media', command: 'pause' });
-    expect(parse('apaga spotify')).toEqual({ kind: 'unsupported-verb', verb: 'shutdown' });
-    expect(parse('apaga la luz')).toEqual({ kind: 'unsupported-verb', verb: 'shutdown' });
+    expect(parse('apaga spotify')).toEqual({
+      kind: 'media',
+      command: 'pause',
+      target: 'spotify',
+    });
+    expect(parse('apaga la luz')).toEqual({ kind: 'media', command: 'pause', target: 'luz' });
     // Dos lecturas a la vez: no se resuelve por suposición.
     expect(parse('apaga el equipo de música')).toEqual({
       kind: 'unsupported-verb',

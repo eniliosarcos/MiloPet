@@ -945,25 +945,33 @@ function readClose(tokens: readonly string[]): { target: string; level?: CloseLe
  * «Apaga…» decide con su objeto (5.3g).
  *
  * La frase no se resuelve por una palabra contenida sino por el objeto exacto,
- * ya limpio de artículos, relleno y cortesías: uno del equipo pide apagar; uno de
- * medios pausa la reproducción; una mezcla o cualquier otra cosa contesta que no
- * se apaga. Y un «apaga» pelado ya no asume el equipo: pide el objeto, porque
- * asumirlo en lo único sin vuelta atrás es exactamente lo que no queremos.
+ * ya limpio de artículos, relleno y cortesías:
+ *
+ * - sin objeto, o con un objeto del equipo, pregunta por el apagado del equipo
+ *   (siempre pregunta: aquí no se ejecuta nada);
+ * - con un objeto de medios, o con cualquier nombre que no sea del equipo, pausa
+ *   la reproducción: «apaga la música» pausa lo que suena y «apaga Spotify» pausa
+ *   la sesión que se llame así, si está sonando;
+ * - si el objeto mezcla el equipo con otra cosa («el equipo de música»), hay dos
+ *   lecturas y se contesta que no se apaga, en vez de elegir una.
  */
 function readShutdown(rest: readonly string[]): ParsedCommand {
   const object = cleanTarget(rest)
     .split(' ')
     .filter((word) => word.length > 0 && !OBJECT_FILLERS.has(word));
 
-  if (object.length === 0) return { kind: 'missing-target', verb: 'shutdown' };
+  if (object.length === 0) return { kind: 'powerOff' };
 
-  if (object.length === 1) {
-    const [only] = object;
-    if (only !== undefined && SYSTEM_OBJECTS.has(only)) return { kind: 'powerOff' };
-    if (only !== undefined && MEDIA_OBJECTS.has(only)) return { kind: 'media', command: 'pause' };
+  if (object.every((word) => SYSTEM_OBJECTS.has(word))) return { kind: 'powerOff' };
+
+  if (object.some((word) => SYSTEM_OBJECTS.has(word))) {
+    return { kind: 'unsupported-verb', verb: 'shutdown' };
   }
 
-  return { kind: 'unsupported-verb', verb: 'shutdown' };
+  const target = object.filter((word) => !MEDIA_OBJECTS.has(word));
+  return target.length === 0
+    ? { kind: 'media', command: 'pause' }
+    : { kind: 'media', command: 'pause', target: target.join(' ') };
 }
 
 /**

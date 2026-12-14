@@ -2056,14 +2056,14 @@ describe('App', () => {
       expect(fake.executed).toEqual([]);
     });
 
-    it('un «apaga» sin objeto pide el objeto y no asume el equipo', async () => {
+    it('un «apaga» sin objeto pregunta por el equipo y no ejecuta nada', async () => {
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
 
       await order(fixture, 'apaga');
 
-      expect(findBubble(fixture)?.textContent).toContain('¿Qué apago?');
-      expect(stateOf(fixture)).not.toBe('asking');
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Apago el equipo?');
       expect(fake.executed).toEqual([]);
     });
 
@@ -2092,11 +2092,45 @@ describe('App', () => {
       expect(findBubble(fixture)?.textContent).not.toContain('¿Apago el equipo?');
     });
 
-    it('un objeto que no es del equipo ni un medio no apaga nada', async () => {
+    it('«apaga spotify» pausa Spotify si está sonando', async () => {
+      fake.setMediaSessions([
+        {
+          appId: 'Spotify.exe',
+          appName: 'Spotify',
+          title: 'Believe',
+          artist: 'Trivecta',
+          album: '',
+          status: 'playing',
+          canPlay: false,
+          canPause: true,
+          canNext: true,
+          canPrevious: true,
+        },
+      ]);
+
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
 
       await order(fixture, 'apaga spotify');
+
+      expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+    });
+
+    it('«apaga spotify» con nada sonando lo dice y no apaga el equipo', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga spotify');
+
+      expect(findBubble(fixture)?.textContent).toContain('No tengo nada sonando en «spotify».');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('«apaga el equipo de música» no apaga: tiene dos lecturas', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo de música');
 
       expect(findBubble(fixture)?.textContent).toContain('Eso no lo apago.');
       expect(fake.executed).toEqual([]);

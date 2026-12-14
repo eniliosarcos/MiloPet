@@ -1228,9 +1228,7 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
           ? '¿Qué cierro?'
           : parsed.verb === 'cancel'
             ? '¿Qué cancelo?'
-            : parsed.verb === 'shutdown'
-              ? '¿Qué apago? ¿El equipo o la música?'
-              : '¿Qué abro?';
+            : '¿Qué abro?';
 
     case 'close':
       // No se llega aquí: cerrar resuelve antes. Se contesta algo honesto por si
@@ -1246,8 +1244,7 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
       return 'No pude mirar lo que suena.';
 
     case 'unsupported-verb':
-      // «Apaga» con un objeto que no es el equipo ni un medio: no se apaga.
-      // Ya no se llega aquí con un «apaga» pelado: ese pide objeto.
+      // «Apaga el equipo de música»: dos lecturas a la vez, no se apaga.
       return parsed.verb === 'shutdown' ? 'Eso no lo apago.' : 'Eso todavía no lo hago.';
 
     case 'unknown-verb':
