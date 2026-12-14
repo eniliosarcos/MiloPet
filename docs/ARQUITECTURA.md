@@ -280,22 +280,32 @@ gramática **entiende** «apaga», pero no ejecuta —devuelve `powerOff` como i
 no como acción—; la pregunta resuelve, y solo un «sí» manda `powerOff` al main. Un
 «no», un silencio o un «cancela» dejan el equipo como estaba.
 
+El objeto de la frase decide qué se pidió, y se compara **exacto** —sin artículos,
+relleno ni cortesías—, nunca por palabra contenida: uno del equipo («apaga el
+equipo», «la pc») pide apagar; uno de medios («apaga la música») es un alias de
+pausar; una mezcla como «apaga el equipo de música» no encaja y contesta «Eso no lo
+apago.»; y «apaga» pelado ya no asume el equipo: pregunta «¿Qué apago?». Asumir el
+objeto en lo único sin vuelta atrás era justo lo que no queríamos.
+
 Tres decisiones dentro:
 
 - **El retardo no es un parámetro.** La acción `powerOff` no lleva campos, así que
   nadie puede pedir `t: 0`. El minuto vive en `electron/power.ts` junto a la ausencia
   de `/f`: forzar el cierre se lleva por delante lo que las apps tengan sin guardar,
   y sin `/f` Windows avisa a cada app y puede negarse, que es lo que queremos.
-- **`shutdown.exe` por ruta absoluta**, compuesta desde `SystemRoot`. Sin shell —los
-  argumentos van como array— y sin búsqueda en PATH: un `shutdown.exe` suelto en el
-  directorio de trabajo se ejecutaría antes que el del sistema.
+- **`shutdown.exe` por ruta absoluta**, compuesta desde `SystemRoot` solo si es una
+  ruta absoluta —un `SystemRoot` vacío daría una relativa y volvería a buscar en el
+  directorio de trabajo—. Sin shell —los argumentos van como array— y sin búsqueda en
+  PATH: un `shutdown.exe` suelto en el directorio de trabajo se ejecutaría antes que
+  el del sistema.
 - **Cancelar es una acción propia y no pregunta.** Es lo único que Milo sabe
   deshacer, y una confirmación sería frenar la única orden que corre contra el reloj.
   El código 1116 de Windows no se trata como fallo: significa «no había nada
   programado», y decirlo así es más honesto que fingir una cancelación.
 
-Lo que **no** se probó: apagar. La verificación programa el minuto y lo cancela, que
-es el único camino que se puede recorrer sin consecuencias.
+Lo que **no** se probó todavía: apagar. Los tests cubren la intención, la pregunta,
+la clasificación del objeto y el mapeo del código 1116; la prueba en la ventana real
+—programar el minuto y cancelarlo— queda pendiente.
 
 ## El flujo completo hoy
 

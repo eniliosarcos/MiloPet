@@ -8,6 +8,14 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-14 — «Apaga» mira el objeto antes de apagar · fix
+
+**Qué:** «apaga» ya no descarta el resto de la frase: objeto del equipo → pregunta; objeto de medios («la música», «la canción») → pausa; objeto desconocido o mezclado («apaga spotify», «el equipo de música») → «Eso no lo apago.»; y «apaga» pelado pregunta «¿Qué apago?». `shutdown.exe` exige un `SystemRoot` absoluto.
+**Por qué:** «apaga la música» preguntaba «¿Apago el equipo?» y un «sí» programaba el apagado. Lo encontró el verificador independiente del 5.3g.
+**Tocó:** `src/shared/grammar.ts` y su spec, `src/app/core/orders/orders.ts`, `electron/power.ts`, `src/app/app.spec.ts`, `docs/ARQUITECTURA.md` (D55).
+**Aprendido:** clasificar por objeto exacto y no por palabra contenida: «equipo de música» tiene dos lecturas y se contesta que no se apaga, en vez de elegir una.
+**Commits:** `9621366`
+
 ### 2026-12-09 — Apagar el equipo con un minuto para arrepentirse · feat
 
 **Qué:** «apaga» pregunta y, solo con un sí, programa el apagado con un minuto de gracia; «cancela el apagado» lo deshace y dice la verdad si no había nada programado. Nunca `/f`.
