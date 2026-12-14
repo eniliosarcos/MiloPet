@@ -543,9 +543,10 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
 3. **5.3f: cerrado el 2026-12-04 con voz en la ventana real** — «pausa», «reanuda»,
    «siguiente», «para la canción», «coloca la canción», «qué suena» y la lista con
    dos sesiones, con el registro delante.
-4. **5.3g: cerrado el 2026-12-09** con 454 tests y el build en verde; la prueba en la
-   ventana real queda pendiente y se hace **sin apagar**: decir «apaga el equipo»,
-   contestar que sí, comprobar el aviso de Windows, y «cancela el apagado».
+4. **5.3g: cerrado el 2026-12-09** con 454 tests y el build en verde; **probado en la
+   ventana real el 2026-12-14 sin apagar** —pregunta y «no», «sí» → aviso de un minuto
+   → «cancela el apagado», cancelación sin nada programado, «apaga la música» y «apaga
+   el equipo de música»—, con el registro delante.
 5. `npm run verify` y `npm run history:check` antes de decir que está. El historial se
    archivó el 2026-12-09: 289/350 líneas, con las entradas hasta el 2026-11-02 en
    `docs/archivo/2026.md`.
@@ -578,6 +579,26 @@ mezclarlas:
 
 Antes de abrirlo hace falta refinarlo: forma de la tabla, qué gana el alias de app
 sobre el global, y cómo se enseña en pantalla sin convertirlo en un editor de scripts.
+
+### Aplazado: fluidez percibida de la interacción (2026-12-14)
+
+Idea del usuario, **no decidida y no implementada**. Nace de comparar la interacción
+de Milo con agentes de computer-use que actúan mientras se les habla (Skydive).
+Lo que ya está medido y falta:
+
+1. **La burbuja queda vacía mientras trabaja.** Solo se pinta con mensaje no vacío, así
+   que no dice nada durante el STT ni durante `orders.run`/`orders.confirm`. `acting`
+   existe en `MascotState` pero casi no se usa: abrir webs o programas no pasa por él.
+2. **Sin pasos intermedios.** El resultado aparece solo al terminar; no hay texto en
+   streaming ni progreso.
+3. **Sin corrección ni cancelación en marcha.** Durante `listening`/`thinking` el
+   segundo hotkey se ignora; una vez ejecutando no hay token de cancelación (salvo el
+   apagado, que tiene su minuto de gracia).
+4. **STT sin streaming:** una sola petición PCM por frase, sin transcripción parcial.
+
+Fuera de alcance por ahora: wake word, escucha continua y barge-in. Nada de esto está
+en las tareas de la fase; antes de abrirlo hay que decidir cuánto se acerca al modelo
+de interacción sin tocar el catálogo cerrado.
 
 ---
 
