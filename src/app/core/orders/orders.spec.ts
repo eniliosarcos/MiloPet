@@ -428,7 +428,7 @@ describe('Orders.run con reproducción', () => {
     const report = await TestBed.inject(Orders).run('pausa');
 
     expect(executed).toHaveLength(0);
-    expect(report.message).toBe('Ya estaba en pausa.');
+    expect(report.message).toBe('No hay nada que pausar: ya estaba en pausa.');
   });
 
   it('pregunta cuál cuando hay dos reproduciendo', async () => {
@@ -568,13 +568,13 @@ describe('Orders.run con reproducción', () => {
     expect(report.message).toBe('Suena «Timber», de Pitbull, en Spotify.');
   });
 
-  it('distingue la pausa al contar lo que suena', async () => {
+  it('si todo está en pausa, «qué suena» dice que no hay nada sonando', async () => {
     const executed: MiloAction[] = [];
     testbed(bridgeWithMedia(executed, [session({ status: 'paused' })]));
 
     const report = await TestBed.inject(Orders).run('que esta sonando');
 
-    expect(report.message).toBe('En pausa: «Timber», de Pitbull, en Spotify.');
+    expect(report.message).toBe('No hay nada sonando.');
   });
 
   it('cuenta todas cuando suenan varias', async () => {

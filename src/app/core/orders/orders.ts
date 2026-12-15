@@ -822,8 +822,10 @@ export class Orders {
   /**
    * «¿Qué suena?» (5.3f): contar la sesión, no controlarla.
    *
-   * Solo cuentan las que están reproduciendo o en pausa: una sesión cerrada o
-   * parada no «suena», y decir lo contrario sería inventarse la respuesta.
+   * Solo cuenta lo que está **reproduciendo**: una sesión cerrada, parada o en
+   * pausa no «suena», y decir «En pausa: X» a la pregunta «¿qué suena?» era
+   * contestar otra cosa (decidido el 2026-12-15). Si todo está en pausa, no hay
+   * nada sonando.
    */
   private async nowPlaying(detail: Detail): Promise<OrderReport> {
     let sessions: readonly MediaSessionSnapshot[];
@@ -834,33 +836,19 @@ export class Orders {
       return { message: 'No pude mirar lo que suena.', state: 'failed' };
     }
 
-    const audible = sessions.filter(
-      (session) => session.status === 'playing' || session.status === 'paused',
-    );
-    const visible = audible.filter((session) => session.pref !== 'blocked');
-    const hidden = audible.filter((session) => session.pref === 'blocked');
-
-    // Lo que suena va antes que lo pausado: un «En pausa: Spotify» no puede tapar
-    // un Firefox que está sonando, aunque esté bloqueado (medido el 2026-12-15).
-    const playingVisible = visible.filter((session) => session.status === 'playing');
-    const playingHidden = hidden.filter((session) => session.status === 'playing');
-
-    if (playingVisible.length > 0) {
-      detail.candidates = playingVisible.map(mediaLabel);
-      return describeAudible(playingVisible);
-    }
-
-    if (playingHidden.length > 0) {
-      return { message: hiddenPlayingMessage(playingHidden), state: 'done' };
-    }
+    const playing = sessions.filter((session) => session.status === 'playing');
+    const visible = playing.filter((session) => session.pref !== 'blocked');
+    const hidden = playing.filter((session) => session.pref === 'blocked');
 
     if (visible.length > 0) {
       detail.candidates = visible.map(mediaLabel);
       return describeAudible(visible);
     }
 
-    // Lo bloqueado en pausa no se menciona: no suena, y además está apagado para
-    // Milo. Si no hay nada playing, la respuesta es que no hay nada sonando.
+    if (hidden.length > 0) {
+      return { message: hiddenPlayingMessage(hidden), state: 'done' };
+    }
+
     detail.candidates = [];
     return { message: 'No hay nada sonando.', state: 'failed' };
   }
@@ -1287,9 +1275,9 @@ function mediaDone(command: MediaCommand): string {
 function mediaAlready(command: MediaCommand): string {
   switch (command) {
     case 'play':
-      return 'Ya estaba sonando.';
+      return 'No hay nada que reanudar: ya estaba sonando.';
     case 'pause':
-      return 'Ya estaba en pausa.';
+      return 'No hay nada que pausar: ya estaba en pausa.';
     case 'next':
     case 'previous':
       return 'No hay nada que cambiar.';
