@@ -8,6 +8,14 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — El cierre dice cuántas pestañas se llevó · feat
+
+**Qué:** al cerrar una ventana que escondía varias pestañas, Milo contesta «Cerrado: … con sus 4 pestañas.»; una pestaña concreta o una ventana sin pestañas siguen diciendo «Cerrado.».
+**Por qué:** «Sierra Firefox.» (medido el 2026-12-14) cerró la ventana con sus cuatro pestañas y la respuesta solo decía «Cerrado.», sin alcance.
+**Tocó:** `src/app/core/orders/orders.ts`, `src/app/app.spec.ts` (el falso gana `setWindows`).
+**Aprendido:** no hace falta preguntar antes de cerrar lo que el usuario nombró; hace falta decir lo que se cerró. El dato de pestañas es el mismo que ya usa la lista.
+**Commits:** `7a54bf8`
+
 ### 2026-12-15 — El artículo delante del verbo de medios · fix
 
 **Qué:** «El siguiente.», «La siguiente canción» y «El anterior» dejan de contestar «No te entendí»: si la primera palabra es un artículo y la siguiente es un verbo, se toma esa como verbo.
