@@ -1,7 +1,7 @@
 # Backlog de la fase 5 — el instrumento primero
 
-Estado: **cortada el 2026-11-16**. Tres cortes, en este orden. El 5.1 y el 5.2
-están cerrados; el 5.3 espera decisiones que son del usuario.
+Estado: **cerrada el 2026-12-15**. Tres cortes, en este orden. El 5.1, el 5.2 y el
+5.3 están cerrados; lo que queda abierto pasa a `docs/BACKLOG-FASE-6.md`.
 
 ## Por qué este orden
 
@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                                                             |
-| ----- | -------------------------------------------------------- | ------------------------------------------------------------------ |
-| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo                        |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante                      |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | **5.3a–g hechos**; queda la configuración por aplicación, aplazada |
+| Corte | Qué                                                      | Estado                                                          |
+| ----- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; queda la deuda del segundo micrófono |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante                   |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | **cerrado el 2026-12-15**: 5.3a–g y la configuración por app    |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -557,10 +557,10 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
 
 ### Decisiones que siguen siendo del usuario
 
-- Si el apagado gana más red de la que tiene —otra confirmación, otro retardo— o así
-  está bien. Hoy: pregunta, un minuto y la cancelación a mano (D55).
-- Qué más entra en «sistema» además de cerrar programas, controlar la reproducción y
-  apagar.
+- El apagado: **decidido el 2026-12-15** — se queda como está (pregunta, un minuto
+  por defecto, cancelación a mano y tiempo pedido opcional de 1 a 1440 minutos).
+- «Sistema»: **decidido el 2026-12-15** — por ahora no se añade nada más que cerrar
+  programas, controlar la reproducción y apagar.
 - La autenticación de Spotify **ya no es una decisión abierta**: la Web API exige
   Premium y modo desarrollo de cinco usuarios, así que se descartó y el control va
   por SMTC, sin cuenta. Buscar y poner una canción concreta queda fuera.

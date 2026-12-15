@@ -27,8 +27,10 @@ La fase 4 está cerrada y su plan vive en
 [`docs/archivo/BACKLOG-FASE-4.md`](archivo/BACKLOG-FASE-4.md): cortes 1 (descubrir en
 el menú Inicio), 1b (canónico + alias), 2 (lista de candidatos, elegir por voz y
 nombres disputados), 3 (juegos de Steam por `appid`), 4 (registro de diagnóstico) y 5
-(verificado con voz, con D34–D49). La fase 5 arranca en `docs/BACKLOG-FASE-5.md` con
-multimedia y el alta de la persona. Nada se aprende sin que el usuario lo confirme.
+(verificado con voz, con D34–D49). La fase 5 está cerrada
+([`docs/archivo/BACKLOG-FASE-5.md`](archivo/BACKLOG-FASE-5.md)): multimedia, apagado
+y configuración por aplicación. La fase 6 sigue en `docs/BACKLOG-FASE-6.md`. Nada se
+aprende sin que el usuario lo confirme.
 
 ### La calibración del micrófono (2026-11-17)
 
@@ -63,7 +65,7 @@ con el micrófono dentro. Lo que el dictado aplica:
 Límite conocido y siguiente paso: la calibración es **una foto**. En una misma
 sesión la voz varió 30 veces y el ruido 3, así que el número fijo no puede seguirlo.
 Como la frase se captura entera, lo que falta es normalizar cada clip a un nivel
-objetivo antes de mandarlo. Ver `docs/BACKLOG-FASE-5.md`.
+objetivo antes de mandarlo. Ver `docs/archivo/BACKLOG-FASE-5.md`.
 
 ### Una sola carpeta para todo, y un puntero que la encuentra (2026-11-18)
 

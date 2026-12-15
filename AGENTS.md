@@ -83,6 +83,6 @@ ventana se vea: `baseHref` y CSP solo fallan bajo `file://`.
 | Entender el código en orden   | `docs/RECORRIDO-DEL-CODIGO.md`      |
 | Mapa de archivos y decisiones | `docs/ARQUITECTURA.md`              |
 | Qué cambió y por qué          | `HISTORIAL.md`                      |
-| Qué falta y qué se decidió    | `docs/BACKLOG-FASE-5.md` (en curso) |
+| Qué falta y qué se decidió    | `docs/BACKLOG-FASE-6.md` (en curso) |
 | Lo congelado: fases cerradas  | `docs/archivo/`                     |
 | Cómo se trabaja en este repo  | este archivo                        |

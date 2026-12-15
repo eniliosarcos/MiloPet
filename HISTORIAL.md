@@ -8,6 +8,14 @@ Hasta el 2026-11-03 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — Cierre de la fase 5 y apertura de la 6 · docs
+
+**Qué:** la fase 5 se da por cerrada (5.1, 5.2 y 5.3, con la configuración por aplicación y las decisiones del apagado y «sistema» tomadas); su backlog pasa a `docs/archivo/` y abre la fase 6 con lo que queda: respuestas con audio sonando, fluidez percibida y alias por app en espera de evidencia.
+**Por qué:** el backlog activo vuelve a hablar de lo que falta, y lo cerrado queda congelado en `docs/archivo/`.
+**Tocó:** `docs/BACKLOG-FASE-6.md`, `docs/archivo/BACKLOG-FASE-5.md`, `AGENTS.md`, `docs/ARQUITECTURA.md`.
+**Aprendido:** una fase no se cierra por terminar lo planeado, sino cuando lo que queda ya tiene dueño: aquí, la fase 6.
+**Commits:** —
+
 ### 2026-12-15 — Tests de la captura y del medidor de micrófono · test
 
 **Qué:** `capture.spec.ts` y `monitor.spec.ts` cubren con dobles de `AudioContext` y `getUserMedia` los filtros sin AGC, el recorte solo si el micro coincide, el tope sin voz, la voz que abre/cierra con `onSpeech` una vez, `dispose`, el clamp de ganancia, el suavizado de la barra y el `stop` que suelta la pista.
