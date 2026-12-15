@@ -823,44 +823,36 @@ export class Orders {
     }
 
     const audible = sessions.filter(
-      (session) =>
-        (session.status === 'playing' || session.status === 'paused') && session.pref !== 'blocked',
+      (session) => session.status === 'playing' || session.status === 'paused',
     );
-    detail.candidates = audible.map(mediaLabel);
+    const visible = audible.filter((session) => session.pref !== 'blocked');
+    const hidden = audible.filter((session) => session.pref === 'blocked');
 
-    if (audible.length === 0) {
-      // Algo suena pero está bloqueado: se dice, sin volver a preguntar.
-      const blockedPlaying = sessions.filter(
-        (session) =>
-          (session.status === 'playing' || session.status === 'paused') &&
-          session.pref === 'blocked',
-      );
+    // Lo que suena va antes que lo pausado: un «En pausa: Spotify» no puede tapar
+    // un Firefox que está sonando, aunque esté bloqueado (medido el 2026-12-15).
+    const playingVisible = visible.filter((session) => session.status === 'playing');
+    const playingHidden = hidden.filter((session) => session.status === 'playing');
 
-      if (blockedPlaying.length === 1) {
-        const only = blockedPlaying[0];
-        if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
-        return {
-          message: `Suena ${promptName(only)}, pero está bloqueado en Ajustes.`,
-          state: 'done',
-        };
-      }
-      if (blockedPlaying.length > 1) {
-        return { message: 'Suena algo, pero está bloqueado en Ajustes.', state: 'done' };
-      }
-
-      return { message: 'No hay nada sonando.', state: 'failed' };
+    if (playingVisible.length > 0) {
+      detail.candidates = playingVisible.map(mediaLabel);
+      return describeAudible(playingVisible);
     }
 
-    if (audible.length === 1) {
-      const [only] = audible;
-      return {
-        message: only === undefined ? 'No hay nada sonando.' : mediaDescription(only),
-        state: 'done',
-      };
+    if (playingHidden.length > 0) {
+      return { message: hiddenPlayingMessage(playingHidden), state: 'done' };
     }
 
-    const parts = audible.map(mediaMention);
-    return { message: `Suenan ${audible.length}: ${parts.join(' y ')}.`, state: 'done' };
+    if (visible.length > 0) {
+      detail.candidates = visible.map(mediaLabel);
+      return describeAudible(visible);
+    }
+
+    if (hidden.length > 0) {
+      return { message: 'Hay algo en pausa, pero está bloqueado en Ajustes.', state: 'done' };
+    }
+
+    detail.candidates = [];
+    return { message: 'No hay nada sonando.', state: 'failed' };
   }
 
   private suggestInstalled(option: Option, heardTarget: string): OrderReport {
@@ -1337,6 +1329,30 @@ function closedMessage(action: MiloAction, windows: readonly WindowSnapshot[]): 
   if (window === undefined || window.tabs.length <= 1) return 'Cerrado.';
 
   return `Cerrado: ${window.title}, con sus ${window.tabs.length} pestañas.`;
+}
+
+/** Las sesiones que se enseñan en «qué suena»: una se describe, varias se cuentan. */
+function describeAudible(audible: readonly MediaSessionSnapshot[]): OrderReport {
+  if (audible.length === 1) {
+    const [only] = audible;
+    return {
+      message: only === undefined ? 'No hay nada sonando.' : mediaDescription(only),
+      state: 'done',
+    };
+  }
+
+  const parts = audible.map(mediaMention);
+  return { message: `Suenan ${audible.length}: ${parts.join(' y ')}.`, state: 'done' };
+}
+
+/** Algo está sonando pero bloqueado: se dice cuál si es uno, y nunca se pregunta. */
+function hiddenPlayingMessage(playing: readonly MediaSessionSnapshot[]): string {
+  if (playing.length === 1) {
+    const only = playing[0];
+    if (only !== undefined) return `Suena ${promptName(only)}, pero está bloqueado en Ajustes.`;
+  }
+
+  return 'Suena algo, pero está bloqueado en Ajustes.';
 }
 
 function mediaDescription(session: MediaSessionSnapshot): string {

@@ -620,6 +620,28 @@ describe('Orders.run con reproducción', () => {
     expect(report.message).toBe('Suena Google Chrome. ¿Lo controlo?');
   });
 
+  it('«qué suena» no deja que una activa en pausa tape a una bloqueada que suena', async () => {
+    // Medido el 2026-12-15: con Spotify en pausa y Firefox sonando pero
+    // bloqueado, «¿Qué suena?» contestaba «En pausa: … Spotify.»
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session({ status: 'paused', canPause: false, canPlay: true }),
+        session({
+          appId: '308046B0AF4A39CB',
+          appName: 'Firefox',
+          title: 'Video',
+          artist: '',
+          pref: 'blocked',
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('que suena');
+
+    expect(report.message).toBe('Suena Firefox, pero está bloqueado en Ajustes.');
+  });
+
   it('«qué suena» recorta un título larguísimo para que quepa en la burbuja', async () => {
     const executed: MiloAction[] = [];
     testbed(
