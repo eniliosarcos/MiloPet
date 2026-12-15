@@ -41,6 +41,10 @@ la mitad de las escuchas no abrían. Ver `docs/ARQUITECTURA.md`.
 2. **Tests de la captura y del medidor**: `capture.ts` y `monitor.ts` no tienen spec.
    Hoy los sostiene la ventana real — y el bug del cuantizador vivió justo ahí, sin
    una sola prueba que midiera el nivel. Se hacen al cerrar el 5.2, como se acordó.
+   _(hecho el 2026-12-15: `src/app/core/audio/capture.spec.ts` y `monitor.spec.ts`
+   con dobles de `AudioContext` y `getUserMedia`: filtros sin AGC, recorte solo si
+   el micro coincide, tope sin voz, voz que abre/cierra y avisa una vez, dispose,
+   clamp de ganancia, suavizado de la barra y stop que suelta el micro)_
 
 **Cómo retomar** (estado al cerrar el 2026-11-19):
 
@@ -54,8 +58,8 @@ la mitad de las escuchas no abrían. Ver `docs/ARQUITECTURA.md`.
 - Para leer un dictado moderno: `gain` (recorte), `loudest` (nivel que vio el VAD),
   `threshold` (la puerta), `normalization` (cuánto se subió la frase) y `peak` (lo que
   salió). Margen sano: `loudest / threshold` ≥ 2,5.
-- La calibración del equipo está en ×16 con `floor` 0,00035. El 5.1 está cerrado; las
-  dos deudas de arriba siguen abiertas.
+- La calibración del equipo está en ×16 con `floor` 0,00035. El 5.1 está cerrado; de
+  las dos deudas de arriba queda abierta la del segundo micrófono.
 - El 5.2 se cerró el mismo 2026-11-19 con el registro delante; lo que queda de la
   fase es el 5.3, que espera decisiones.
 

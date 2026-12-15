@@ -8,6 +8,14 @@ Hasta el 2026-11-03 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — Tests de la captura y del medidor de micrófono · test
+
+**Qué:** `capture.spec.ts` y `monitor.spec.ts` cubren con dobles de `AudioContext` y `getUserMedia` los filtros sin AGC, el recorte solo si el micro coincide, el tope sin voz, la voz que abre/cierra con `onSpeech` una vez, `dispose`, el clamp de ganancia, el suavizado de la barra y el `stop` que suelta la pista.
+**Por qué:** era la deuda del 5.1: `capture.ts` y `monitor.ts` vivían solo de la ventana real, y el bug del cuantizador de 8 bits no lo cazó ninguna prueba.
+**Tocó:** `src/app/core/audio/capture.spec.ts`, `src/app/core/audio/monitor.spec.ts`, `docs/BACKLOG-FASE-5.md`.
+**Aprendido:** el grafo se prueba sin hardware sustituyendo solo los nodos de Web Audio y el nivel que devuelve el analizador; el reloj de 50 ms con temporizadores falsos deja medir el VAD de verdad.
+**Commits:** `d214eff`
+
 ### 2026-12-15 — Al pausar la activa, avisar de la bloqueada que sigue sonando · feat
 
 **Qué:** si al pausar una app activa otra bloqueada sigue sonando, la burbuja añade «Firefox sigue sonando, pero está bloqueado en Ajustes.»; solo aplica a `pausa`.
