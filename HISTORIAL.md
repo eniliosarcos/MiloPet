@@ -8,6 +8,14 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — Reproductores en Ajustes: una casilla por app · feat
+
+**Qué:** la pestaña Reproductores cambia el botón de texto (Activado/Bloqueado/Sin decidir) por una casilla por app: marcada = activada, desmarcada = bloqueada; las no decididas llevan la nota «Sin decidir».
+**Por qué:** pedido del usuario: un interruptor se lee mejor que un botón que cambia de etiqueta.
+**Tocó:** `src/app/features/settings/settings.{ts,html,scss,spec.ts}`.
+**Aprendido:** la casilla es reversible por diseño: marcar una bloqueada la activa sin paso extra.
+**Commits:** `c7c3bb9`
+
 ### 2026-12-15 — «Pausa» no se esconde detrás de una app ya pausada · fix
 
 **Qué:** al decidir candidatos de medios se mira primero lo que tiene trabajo pendiente (activadas o sin decidir que están sonando) y después lo que ya está en el estado pedido. «Pausa» con Spotify en pausa y Firefox sonando pregunta por Firefox en vez de contestar «Ya estaba en pausa». Tras un «no» a controlar una app se dice que quedó bloqueada y que se activa en Ajustes.
