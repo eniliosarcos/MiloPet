@@ -664,6 +664,28 @@ describe('Orders.run con reproducción', () => {
     expect(report.message).toBe('Pausado. Firefox sigue sonando, pero está bloqueado en Ajustes.');
   });
 
+  it('«qué suena» nombra también lo bloqueado que suena junto a lo controlable', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session(),
+        session({
+          appId: '308046B0AF4A39CB',
+          appName: 'Firefox',
+          title: 'Video',
+          artist: '',
+          pref: 'blocked',
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('que suena');
+
+    expect(report.message).toBe(
+      'Suena «Timber», de Pitbull, en Spotify. Firefox también suena, pero está bloqueado en Ajustes.',
+    );
+  });
+
   it('«qué suena» no deja que una activa en pausa tape a una bloqueada que suena', async () => {
     // Medido el 2026-12-15: con Spotify en pausa y Firefox sonando pero
     // bloqueado, «¿Qué suena?» contestaba «En pausa: … Spotify.»

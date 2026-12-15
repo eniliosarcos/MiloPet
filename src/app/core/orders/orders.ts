@@ -843,7 +843,18 @@ export class Orders {
 
     if (visible.length > 0) {
       detail.candidates = visible.map(mediaLabel);
-      return describeAudible(visible);
+
+      const visibleReport = describeAudible(visible);
+      if (hidden.length === 0) return visibleReport;
+
+      // Si además suena algo bloqueado, también se dice: la pregunta es por todo
+      // lo que se oye, no solo por lo que Milo puede controlar.
+      const note =
+        hidden.length === 1 && hidden[0] !== undefined
+          ? `${promptName(hidden[0])} también suena, pero está bloqueado en Ajustes.`
+          : 'Y hay algo más sonando, bloqueado en Ajustes.';
+
+      return { ...visibleReport, message: `${visibleReport.message} ${note}` };
     }
 
     if (hidden.length > 0) {
