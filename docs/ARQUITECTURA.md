@@ -315,8 +315,9 @@ Tres decisiones dentro:
 
 Lo que **no** se probó: apagar de verdad. La ventana real se probó el 2026-12-14 sin
 apagar: pregunta y «no», «sí» → aviso de un minuto → «cancela el apagado», y la
-cancelación sin nada programado. El tiempo pedido se probará igual: programar y
-cancelar.
+cancelación sin nada programado. El tiempo pedido se probó el 2026-12-15 igual:
+«en una hora» y «en 5 minutos» programados y cancelados; «en 10» sin unidad y «en 25
+horas» contestan que no entendieron el tiempo.
 
 ## El flujo completo hoy
 
