@@ -585,12 +585,13 @@ se cuenta como fallo.
 
 ### `power.ts` — el único que pide energía al sistema
 
-`requestShutdown()` y `cancelShutdown()` lanzan `shutdown.exe` **por ruta absoluta**
-(`%SystemRoot%\System32`), con argumentos fijos y sin shell: `/s /t 60` y `/a`. El
-minuto no es un parámetro —la acción `powerOff` no lleva datos— y `/f` no existe en
-esta casa: forzar el cierre se lleva por delante lo que las apps tengan sin guardar
-(D55). El código de salida se lee: `0` es hecho y `1116` es «no había nada
-programado», que no es un fallo sino la verdad que hay que decir.
+`requestShutdown(minutes)` y `cancelShutdown()` lanzan `shutdown.exe` **por ruta
+absoluta** (`%SystemRoot%\System32`), con argumentos fijos y sin shell: `/s /t
+<minutes * 60>` y `/a`. Los minutos llegan ya validados de 1 a 1440 —el mínimo de un
+minuto es la red— y `/f` no existe en esta casa: forzar el cierre se lleva por
+delante lo que las apps tengan sin guardar (D55). El código de salida se lee: `0` es
+hecho y `1116` es «no había nada programado», que no es un fallo sino la verdad que
+hay que decir.
 
 ### `vdf.ts` y `steam.ts` — leer lo que Steam escribe
 

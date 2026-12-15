@@ -288,12 +288,21 @@ equipo («apaga Spotify») pausa la reproducción, y el camino de medios dice si
 nada sonando con ese nombre; una mezcla como «apaga el equipo de música» tiene dos
 lecturas y contesta «Eso no lo apago.».
 
+Y el tiempo, si se pide, va al final: «apaga el equipo en 10 minutos», «en media
+hora», «en una hora y media». Se convierte a minutos y se valida de 1 a 1440 (un
+día); la pregunta y el aviso repiten el tiempo («¿Apago el equipo en 10 minutos?»).
+Si el tiempo no se entiende o se sale de rango, no se apaga en un minuto por
+defecto: se dice «No entendí en cuánto tiempo» y no se toca el equipo. Un tiempo
+sobre la música no se finge: «apaga la música en 10 minutos» contesta que no.
+
 Tres decisiones dentro:
 
-- **El retardo no es un parámetro.** La acción `powerOff` no lleva campos, así que
-  nadie puede pedir `t: 0`. El minuto vive en `electron/power.ts` junto a la ausencia
-  de `/f`: forzar el cierre se lleva por delante lo que las apps tengan sin guardar,
-  y sin `/f` Windows avisa a cada app y puede negarse, que es lo que queremos.
+- **El retardo es un parámetro, pero uno solo y validado.** La acción `powerOff`
+  lleva `minutes`, entero de 1 a 1440, con 1 por defecto; fuera de rango se rechaza
+  en `parseAction`, así que nadie puede pedir un apagado instantáneo (`0`) ni una
+  cuenta atrás de días. El mínimo de un minuto es la red; la ausencia de `/f` es la
+  otra: forzar el cierre se lleva por delante lo que las apps tengan sin guardar, y
+  sin `/f` Windows avisa a cada app y puede negarse, que es lo que queremos.
 - **`shutdown.exe` por ruta absoluta**, compuesta desde `SystemRoot` solo si es una
   ruta absoluta —un `SystemRoot` vacío daría una relativa y volvería a buscar en el
   directorio de trabajo—. Sin shell —los argumentos van como array— y sin búsqueda en
@@ -304,9 +313,10 @@ Tres decisiones dentro:
   El código 1116 de Windows no se trata como fallo: significa «no había nada
   programado», y decirlo así es más honesto que fingir una cancelación.
 
-Lo que **no** se probó todavía: apagar. Los tests cubren la intención, la pregunta,
-la clasificación del objeto y el mapeo del código 1116; la prueba en la ventana real
-—programar el minuto y cancelarlo— queda pendiente.
+Lo que **no** se probó: apagar de verdad. La ventana real se probó el 2026-12-14 sin
+apagar: pregunta y «no», «sí» → aviso de un minuto → «cancela el apagado», y la
+cancelación sin nada programado. El tiempo pedido se probará igual: programar y
+cancelar.
 
 ## El flujo completo hoy
 

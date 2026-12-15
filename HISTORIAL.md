@@ -8,6 +8,14 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-14 — Apagar el equipo dentro de un tiempo pedido · feat
+
+**Qué:** «apaga el equipo en 10 minutos», «en media hora», «en una hora y media» se entienden y programan el apagado para ese momento; la pregunta y el aviso repiten el tiempo. `minutes` entero de 1 a 1440, uno por defecto; un tiempo que no se entiende no apaga: «No entendí en cuánto tiempo.».
+**Por qué:** pedido del usuario antes de cerrar la rama: una cuenta atrás es lo mismo que el minuto de gracia, más larga.
+**Tocó:** `src/shared/{actions,grammar,diagnostics}.ts` y sus specs, `electron/{power,executor}.ts`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/{ARQUITECTURA,RECORRIDO-DEL-CODIGO}.md`.
+**Aprendido:** un tiempo mal entendido no puede caer a «un minuto»: si se pidió tiempo y no se entiende, se dice. El mínimo de un minuto y el tope de un día viven en `parseAction`, no en el ejecutor.
+**Commits:** `350d066`
+
 ### 2026-12-14 — «Apaga» mira el objeto antes de apagar · fix
 
 **Qué:** «apaga» ya no descarta el resto de la frase: sin objeto o con objeto del equipo → pregunta «¿Apago el equipo?» (solo un sí programa); objeto de medios o un nombre que no es del equipo («apaga la música», «apaga spotify») → pausa esa sesión si está sonando; la mezcla («el equipo de música») → «Eso no lo apago.». `shutdown.exe` exige un `SystemRoot` absoluto.
