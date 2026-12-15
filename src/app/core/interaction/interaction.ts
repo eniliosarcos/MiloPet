@@ -586,6 +586,9 @@ export class Interaction {
       }
 
       if (answer?.kind === 'no' || answer?.kind === 'cancel') {
+        // Un «no» a un reproductor sin decidir lo bloquea; «cancela» no guarda
+        // nada (5.3). Lo decide `Orders`, que sabe qué preguntaba esta pregunta.
+        await this.orders.dismiss(confirm, answer.kind);
         this.diagnoseDismissed(result.text.trim());
         this.endQuestion();
         this.settle(answer.kind === 'no' ? 'Vale, lo dejo.' : 'Cancelado.');

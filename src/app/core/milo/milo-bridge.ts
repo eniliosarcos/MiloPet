@@ -91,6 +91,17 @@ function createBrowserBridge(): MiloBridge {
       // suena», que es la verdad del navegador, no un error del puente.
       return [];
     },
+    async setMediaAppPreference(appId, name, state) {
+      // En el navegador la preferencia vive en memoria, como el léxico.
+      config = {
+        ...config,
+        mediaApps: [
+          ...(config.mediaApps ?? []).filter((entry) => entry.appId !== appId),
+          { appId, name, state },
+        ],
+      };
+      return config;
+    },
     async diagnose() {
       // Sin proceso main no hay archivo al que escribir. Se contesta `false`
       // (no se guardó) en vez de fingir que sí.

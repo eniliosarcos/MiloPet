@@ -25,9 +25,11 @@ import type {
   LexiconEditFailure,
   LexiconLocation,
   LexiconLocationFailure,
+  MediaAppPreference,
   MicCalibration,
   SttStatus,
 } from '../../../shared/ipc';
+import { displayAppName } from '../../../shared/media';
 import { MicMonitor } from '../../core/audio/monitor';
 import { MILO } from '../../core/milo/milo-bridge';
 import { settingsMessage } from '../../core/stt/failure';
@@ -51,7 +53,7 @@ type DraftKind = 'url' | 'app';
  * ubicación estaba dentro del léxico y se comía la mitad de la pantalla antes de
  * llegar a la lista.
  */
-type Tab = 'voz' | 'micro' | 'lexico' | 'lugar';
+type Tab = 'voz' | 'micro' | 'lexico' | 'lugar' | 'medios';
 
 /**
  * La pantalla de ajustes.
@@ -119,6 +121,26 @@ export class Settings {
 
   /** Dónde se guarda hoy, y si esa carpeta responde. */
   protected readonly location = signal<LexiconLocation | null>(null);
+
+  /** Lo decidido sobre apps de medios, tal como lo tiene el main. */
+  protected readonly mediaApps = signal<readonly MediaAppPreference[]>([]);
+  /** Las apps de medios vistas ahora mismo, aunque no estén decididas. */
+  protected readonly detectedMedia = signal<readonly { appId: string; name: string }[]>([]);
+  /** La fila visible en la pestaña Reproductores: lo visto y lo decidido. */
+  protected readonly mediaRows = computed(() => {
+    const decided = new Map(this.mediaApps().map((entry) => [entry.appId, entry] as const));
+    const seen = new Map<string, string>();
+
+    for (const entry of this.mediaApps()) seen.set(entry.appId, entry.name || entry.appId);
+    for (const app of this.detectedMedia()) seen.set(app.appId, app.name || app.appId);
+
+    return [...seen.entries()].map(([appId, name]) => ({
+      appId,
+      name,
+      state: (decided.get(appId)?.state ?? 'undecided') as 'active' | 'blocked' | 'undecided',
+    }));
+  });
+
   /**
    * La carpeta de Milo, sin el archivo.
    *
@@ -221,7 +243,23 @@ export class Settings {
       const saved = config.micCalibration ?? null;
       this.calibration.set(saved);
       if (saved) this.gain.set(clampMicGain(saved.gain));
+      this.mediaApps.set(config.mediaApps ?? []);
     });
+
+    // Reproductores: lo visto ahora y lo decidido. El puente puede rechazar si
+    // no hay sesión que mirar; aquí eso solo deja la lista en lo decidido.
+    void this.milo
+      .listMediaSessions()
+      .then((sessions) => {
+        const seen = new Map<string, string>();
+        for (const session of sessions) {
+          if (!seen.has(session.appId)) {
+            seen.set(session.appId, displayAppName(session) ?? session.appName);
+          }
+        }
+        this.detectedMedia.set([...seen.entries()].map(([appId, name]) => ({ appId, name })));
+      })
+      .catch(() => undefined);
     this.destroyRef.onDestroy(
       this.milo.onMicCalibrationChanged((saved) => {
         this.calibration.set(saved ?? null);
@@ -385,10 +423,25 @@ export class Settings {
   /** Cambia de categoría. Cerrar la confirmación es parte del cambio. */
   protected selectTab(tab: Tab): void {
     if (this.tab() === tab) return;
-
     this.tab.set(tab);
     this.confirming.set(null);
     this.syncMonitor();
+  }
+
+  /**
+   * Activa o bloquea una app de medios desde Ajustes (5.3).
+   *
+   * Un «sin decidir» se activa; un «activo» se bloquea; un «bloqueado» se
+   * reactiva. Es el único sitio donde un bloqueo se puede revertir.
+   */
+  protected async toggleMediaApp(
+    appId: string,
+    name: string,
+    state: 'active' | 'blocked' | 'undecided',
+  ): Promise<void> {
+    const next = state === 'active' ? 'blocked' : 'active';
+    const config = await this.milo.setMediaAppPreference(appId, name, next);
+    this.mediaApps.set(config.mediaApps ?? []);
   }
 
   /**

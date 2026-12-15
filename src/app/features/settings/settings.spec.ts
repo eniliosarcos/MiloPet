@@ -10,6 +10,7 @@ import type {
   MicCalibration,
   MiloBridge,
   MiloConfig,
+  MediaAppState,
   SttStatus,
 } from '../../../shared/ipc';
 import { MILO } from '../../core/milo/milo-bridge';
@@ -36,6 +37,17 @@ function createBridge(initial: SttStatus) {
 
   const bridge = {
     getConfig: vi.fn(async () => config),
+    listMediaSessions: vi.fn(async () => []),
+    setMediaAppPreference: vi.fn(async (appId: string, name: string, state: MediaAppState) => {
+      config = {
+        ...config,
+        mediaApps: [
+          ...(config.mediaApps ?? []).filter((entry) => entry.appId !== appId),
+          { appId, name, state },
+        ],
+      };
+      return config;
+    }),
     setMicCalibration: vi.fn(async (calibration: MicCalibration) => {
       config = { ...config, micCalibration: calibration };
       calibrationHandler?.(calibration);
@@ -662,6 +674,11 @@ describe('Settings', () => {
     openTab(fixture, 'lugar');
     expect(fixture.nativeElement.textContent).toContain('Dónde guarda todo lo de Milo');
     expect(fixture.nativeElement.querySelector('#lexicon-alias')).toBeNull();
+
+    openTab(fixture, 'medios');
+    expect(fixture.nativeElement.textContent).toContain('Qué programas son reproductores');
+    expect(fixture.nativeElement.textContent).toContain('Todavía no ha visto ningún reproductor');
+    expect(fixture.nativeElement.querySelector('#stt-key')).toBeNull();
   });
 
   it('no abre el micrófono al entrar en la categoría', async () => {
@@ -794,7 +811,7 @@ function startMeasurement(fixture: ComponentFixture<Settings>): void {
 /** Abre una categoría de ajustes como lo haría una persona. */
 function openTab(
   fixture: ComponentFixture<Settings>,
-  tab: 'voz' | 'micro' | 'lexico' | 'lugar',
+  tab: 'voz' | 'micro' | 'lexico' | 'lugar' | 'medios',
 ): void {
   // Por el texto y no por el índice: añadir una pestaña no puede mover las demás
   // y hacer que un test abra la equivocada sin avisar.
@@ -803,6 +820,7 @@ function openTab(
     micro: 'Micrófono',
     lexico: 'Lo que entiende',
     lugar: 'Dónde guarda',
+    medios: 'Reproductores',
   } as const;
 
   const buttons = fixture.nativeElement.querySelectorAll(

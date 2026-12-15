@@ -6,6 +6,8 @@ import type { DiagnosticRecord } from '../shared/diagnostics';
 import type {
   ActionFailure,
   HotkeyRegistration,
+  MediaAppPreference,
+  MediaAppState,
   MiloBridge,
   SpeechClip,
   SttFailure,
@@ -78,6 +80,8 @@ function createFakeBridge() {
   const diagnosed: DiagnosticRecord[] = [];
   /** Las sesiones de medios que el falso dice que existen. */
   let media: MediaSessionSnapshot[] = [];
+  /** Las preferencias de apps de medios guardadas. */
+  let mediaPrefs: MediaAppPreference[] = [];
   /** Las ventanas que el falso dice que existen. */
   let windows: WindowSnapshot[] = [];
 
@@ -119,8 +123,16 @@ function createFakeBridge() {
       return windows;
     },
     async listMediaSessions() {
-      // Sin sesiones de medios: lo que suena no es asunto de esta capa.
-      return media;
+      // Como el main: cada sesión sale anotada con la decisión guardada. Sin
+      // decisión, queda con el `pref` que traiga (ausente = sin decidir).
+      return media.map((session) => {
+        const decided = mediaPrefs.find((entry) => entry.appId === session.appId);
+        return decided ? { ...session, pref: decided.state } : session;
+      });
+    },
+    async setMediaAppPreference(appId, name, state) {
+      mediaPrefs = [...mediaPrefs.filter((entry) => entry.appId !== appId), { appId, name, state }];
+      return { hotkey: 'CommandOrControl+Shift+Space', mediaApps: mediaPrefs };
     },
     async diagnose(record) {
       diagnosed.push(record);
@@ -260,10 +272,21 @@ function createFakeBridge() {
       pendingAnswers.shift()?.({ ok: false, failure });
     },
     setMediaSessions(sessions: MediaSessionSnapshot[]) {
+      // Sin `pref` se asume activo: es el estado que tenían las sesiones antes
+      // de la configuración por app, y así los tests de medios siguen pasando.
+      media = sessions.map((session) =>
+        session.pref === undefined ? { ...session, pref: 'active' as const } : session,
+      );
+    },
+    /** Igual que `setMediaSessions`, pero deja el `pref` tal cual (para lo no decidido). */
+    setMediaSessionsRaw(sessions: MediaSessionSnapshot[]) {
       media = sessions;
     },
     setWindows(list: WindowSnapshot[]) {
       windows = list;
+    },
+    get mediaPrefs() {
+      return mediaPrefs;
     },
   };
 }
@@ -2040,6 +2063,10 @@ describe('App', () => {
       fake.respond(text);
       await flush();
       fixture.detectChanges();
+      // El camino de medios tiene un `await` más (la foto de sesiones): se drena
+      // de nuevo para que el mensaje de `show()` llegue al DOM antes de asertar.
+      await flush();
+      fixture.detectChanges();
     }
 
     /** Contesta a la pregunta abierta: se oye la respuesta y se transcribe. */
@@ -2048,6 +2075,8 @@ describe('App', () => {
       await flush();
       fixture.detectChanges();
       fake.respond(text);
+      await flush();
+      fixture.detectChanges();
       await flush();
       fixture.detectChanges();
     }
@@ -2294,6 +2323,96 @@ describe('App', () => {
 
       expect(fake.executed).toEqual([{ kind: 'closeElement', window: 0, tab: 1 }]);
       expect(findBubble(fixture)?.textContent?.trim()).toBe('Cerrado.');
+    });
+  });
+
+  describe('Reproductores', () => {
+    const spotify = (pref?: MediaAppState): MediaSessionSnapshot => ({
+      appId: 'Spotify.exe',
+      appName: 'Spotify',
+      title: 'Believe',
+      artist: 'Trivecta',
+      album: '',
+      status: 'playing',
+      canPlay: false,
+      canPause: true,
+      canNext: true,
+      canPrevious: true,
+      pref,
+    });
+
+    async function speak(fixture: ComponentFixture<App>, text: string): Promise<void> {
+      fake.pressHotkey();
+      fixture.detectChanges();
+      voice.heard();
+      await flush();
+      fixture.detectChanges();
+      fake.respond(text);
+      await flush();
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+    }
+
+    async function reply(fixture: ComponentFixture<App>, text: string): Promise<void> {
+      voice.heard(400);
+      await flush();
+      fixture.detectChanges();
+      fake.respond(text);
+      await flush();
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('pregunta la primera vez y un sí activa y controla', async () => {
+      fake.setMediaSessionsRaw([spotify(undefined)]);
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await speak(fixture, 'pausa');
+
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Lo controlo?');
+      expect(fake.executed).toEqual([]);
+
+      await reply(fixture, 'sí');
+
+      expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+      expect(fake.mediaPrefs).toEqual([{ appId: 'Spotify.exe', name: 'Spotify', state: 'active' }]);
+    });
+
+    it('un no bloquea y no vuelve a preguntar', async () => {
+      fake.setMediaSessionsRaw([spotify(undefined)]);
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await speak(fixture, 'pausa');
+      await reply(fixture, 'no');
+
+      expect(fake.executed).toEqual([]);
+      expect(fake.mediaPrefs).toEqual([
+        { appId: 'Spotify.exe', name: 'Spotify', state: 'blocked' },
+      ]);
+
+      await speak(fixture, 'pausa');
+      expect(findBubble(fixture)?.textContent).toContain('bloqueado en Ajustes');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('un cancela no guarda nada y la próxima vuelve a preguntar', async () => {
+      fake.setMediaSessionsRaw([spotify(undefined)]);
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await speak(fixture, 'pausa');
+      await reply(fixture, 'cancela');
+
+      expect(fake.mediaPrefs).toEqual([]);
+
+      await speak(fixture, 'pausa');
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Lo controlo?');
     });
   });
 });

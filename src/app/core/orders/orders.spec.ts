@@ -383,6 +383,7 @@ describe('Orders.run con reproducción', () => {
     canPause: true,
     canNext: true,
     canPrevious: true,
+    pref: 'active',
     ...over,
   });
 

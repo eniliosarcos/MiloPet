@@ -47,6 +47,16 @@
     >
       Dónde guarda
     </button>
+    <button
+      class="settings__tab"
+      type="button"
+      role="tab"
+      [class.settings__tab--on]="tab() === 'medios'"
+      [attr.aria-selected]="tab() === 'medios'"
+      (click)="selectTab('medios')"
+    >
+      Reproductores
+    </button>
   </nav>
 
   @if (tab() === 'voz') {
@@ -380,6 +390,48 @@
           }
         </ul>
       </details>
+    </section>
+  }
+
+  @if (tab() === 'medios') {
+    <section class="settings__block">
+      <h2 class="settings__subtitle">Qué programas son reproductores</h2>
+
+      <p class="settings__hint">
+        Milo controla la reproducción de las apps que activas aquí. La primera vez que una app nueva
+        suene, te preguntará si la controla.
+      </p>
+
+      @if (mediaRows().length === 0) {
+        <p class="settings__hint">
+          Todavía no ha visto ningún reproductor. Abre Spotify o pon un video y vuelve aquí.
+        </p>
+      } @else {
+        <ul class="settings__list">
+          @for (row of mediaRows(); track row.appId) {
+            <li class="settings__item">
+              <span class="settings__item-alias">{{ row.name }}</span>
+              <button
+                class="settings__quiet"
+                type="button"
+                (click)="toggleMediaApp(row.appId, row.name, row.state)"
+              >
+                @switch (row.state) {
+                  @case ('active') {
+                    Activado
+                  }
+                  @case ('blocked') {
+                    Bloqueado
+                  }
+                  @default {
+                    Sin decidir
+                  }
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
     </section>
   }
 

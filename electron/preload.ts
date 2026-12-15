@@ -47,6 +47,7 @@ const CH = {
   installedApps: 'milo:installed-apps',
   windows: 'milo:windows',
   mediaSessions: 'milo:media-sessions',
+  setMediaAppPreference: 'milo:set-media-app-preference',
   dragStart: 'milo:drag-start',
   dragMove: 'milo:drag-move',
   dragEnd: 'milo:drag-end',
@@ -108,6 +109,9 @@ const bridge: MiloBridge = {
 
   listMediaSessions: () =>
     ipcRenderer.invoke(CH.mediaSessions) as Promise<readonly MediaSessionSnapshot[]>,
+
+  setMediaAppPreference: (appId, name, state) =>
+    ipcRenderer.invoke(CH.setMediaAppPreference, appId, name, state) as Promise<MiloConfig>,
 
   diagnose: (record) => ipcRenderer.invoke(CH.diagnose, record) as Promise<boolean>,
 

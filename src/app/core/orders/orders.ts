@@ -18,7 +18,12 @@ import {
 } from '../../../shared/grammar';
 import type { WindowSnapshot } from '../../../shared/accessibility';
 import type { InstalledApp } from '../../../shared/installed';
-import { displayAppName, mediaLabel, type MediaSessionSnapshot } from '../../../shared/media';
+import {
+  displayAppName,
+  mediaLabel,
+  type MediaAppState,
+  type MediaSessionSnapshot,
+} from '../../../shared/media';
 import { rankInstalled } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
 import type { LearnReceipt, LexiconEntry } from '../../../shared/lexicon';
@@ -98,6 +103,14 @@ export interface OrderReport {
 export interface Option {
   readonly label: string;
   readonly action: MiloAction;
+  /**
+   * La app de medios que un «sí» activa (5.3).
+   *
+   * Viaja con la pregunta porque el «sí» hace dos cosas: guarda la decisión y
+   * ejecuta el control. Sin esto, el renderer tendría que reconstruir de qué app
+   * hablaba la pregunta, que es justo lo que D6 prohíbe para el léxico.
+   */
+  readonly mediaApp?: { readonly appId: string; readonly name: string };
   readonly learn?: {
     readonly alias: string;
     readonly canonical?: string;
@@ -669,53 +682,95 @@ export class Orders {
     detail.target = target;
 
     // Cada sesión viaja con **su** índice en la foto completa, y se filtra sobre
-    // esa pareja. Filtrar primero y numerar después renumera: si Firefox iba en el
-    // 0 y Spotify en el 1, «reanuda Spotify» mandaba el 0 y reanudaba Firefox
-    // (medido el 2026-12-04).
+    // esa pareja (medido el 2026-12-04: filtrar y renumerar mandaba el índice
+    // equivocado). El `pref` decide quién entra: las activas se controlan, las
+    // sin decidir se preguntan y las bloqueadas se ignoran pero se dicen.
     const entries = sessions.map((session, index) => ({ session, index }));
+    const named = (pref: MediaAppState | undefined) =>
+      entries.filter(
+        (candidate) =>
+          candidate.session.pref === pref &&
+          (target === undefined || mediaNamed(candidate.session, target)),
+      );
 
-    // Si se nombró a quién, se filtra antes de nada: «reanuda Spotify» no tiene
-    // por qué preguntar lo que ya dijo. Se mira la app, el título y el artista,
-    // así que también vale nombrar la canción.
-    const named =
-      target === undefined
-        ? entries
-        : entries.filter((candidate) => mediaNamed(candidate.session, target));
+    const active = named('active');
+    const undecided = named(undefined);
+    const blocked = named('blocked');
 
-    if (target !== undefined && named.length === 0) {
+    if (
+      target !== undefined &&
+      active.length === 0 &&
+      undecided.length === 0 &&
+      blocked.length === 0
+    ) {
       return { message: `No tengo nada sonando en «${target}».`, state: 'failed' };
     }
 
-    const candidates = mediaCandidates(named, command);
-    detail.candidates = candidates.map((candidate) => mediaLabel(candidate.session));
-
     if (sessions.length === 0) return { message: 'No hay nada sonando.', state: 'failed' };
 
-    // Existe la sesión pero ninguna deja hacer esto: se dice, no se finge.
-    if (candidates.length === 0) return { message: mediaRefusal(command), state: 'failed' };
+    const candidates = mediaCandidates(active, command);
+    detail.candidates = candidates.map((candidate) => mediaLabel(candidate.session));
 
-    // Todas ya están en el estado pedido: no hay nada que hacer ni que preguntar.
-    if (candidates.every((candidate) => mediaSatisfied(candidate.session, command))) {
-      return { message: mediaAlready(command), state: 'done' };
+    if (candidates.length > 0) {
+      // Todas ya están en el estado pedido: no hay nada que hacer ni preguntar.
+      if (candidates.every((candidate) => mediaSatisfied(candidate.session, command))) {
+        return { message: mediaAlready(command), state: 'done' };
+      }
+
+      if (candidates.length > 1) {
+        return {
+          message: '¿Cuál controlo?',
+          state: 'asking',
+          options: candidates.map((candidate) => ({
+            label: mediaLabel(candidate.session),
+            action: { kind: 'mediaControl' as const, session: candidate.index, command },
+          })),
+        };
+      }
+
+      const [only] = candidates;
+      return only === undefined
+        ? { message: 'No hay nada sonando.', state: 'failed' }
+        : this.control(only.session, only.index, command, detail);
     }
 
-    if (candidates.length > 1) {
+    // Sin activas capaces: si hay algo sin decidir, se pregunta antes de tocar.
+    const undecidedCandidates = mediaCandidates(undecided, command);
+    if (undecidedCandidates.length > 0) {
+      detail.candidates = undecidedCandidates.map((candidate) => mediaLabel(candidate.session));
+
+      if (undecidedCandidates.length === 1) {
+        const [only] = undecidedCandidates;
+        if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
+
+        return {
+          message: `Suena ${mediaLabel(only.session)}. ¿Lo controlo?`,
+          state: 'asking',
+          confirm: mediaPrompt(only, command),
+        };
+      }
+
       return {
-        // Sin «N reproductores abiertos»: las filas ya dicen cuáles son y con qué
-        // programa. La pregunta sola es más amable y no miente con las pausadas.
-        message: '¿Cuál controlo?',
+        message: `Hay ${undecidedCandidates.length} reproductores sin decidir. ¿Cuál activo y controlo?`,
         state: 'asking',
-        options: candidates.map((candidate) => ({
-          label: mediaLabel(candidate.session),
-          action: { kind: 'mediaControl' as const, session: candidate.index, command },
-        })),
+        options: undecidedCandidates.map((candidate) => mediaPrompt(candidate, command)),
       };
     }
 
-    const [only] = candidates;
-    if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
+    if (blocked.length > 0) return { message: blockedMessage(blocked), state: 'failed' };
 
-    const action: MiloAction = { kind: 'mediaControl', session: only.index, command };
+    // Queda algo activo que no deja hacer esto, o nada utilizable.
+    return { message: mediaRefusal(command), state: 'failed' };
+  }
+
+  /** Ejecuta un control sobre la sesión indicada y traduce el resultado. */
+  private async control(
+    session: MediaSessionSnapshot,
+    index: number,
+    command: MediaCommand,
+    detail: Detail,
+  ): Promise<OrderReport> {
+    const action: MiloAction = { kind: 'mediaControl', session: index, command };
     detail.action = describeAction(action);
 
     let result: ActionResult;
@@ -724,7 +779,7 @@ export class Orders {
     } catch {
       // Un rechazo del puente no es una respuesta: sin esto el bucle se quedaría
       // «escuchando» para siempre (medido el 2026-11-19 con el cierre).
-      return { message: `No pude controlar ${mediaLabel(only.session)}.`, state: 'failed' };
+      return { message: `No pude controlar ${mediaLabel(session)}.`, state: 'failed' };
     }
 
     if (!result.ok) detail.failure = result.failure;
@@ -754,11 +809,33 @@ export class Orders {
     }
 
     const audible = sessions.filter(
-      (session) => session.status === 'playing' || session.status === 'paused',
+      (session) =>
+        (session.status === 'playing' || session.status === 'paused') && session.pref !== 'blocked',
     );
     detail.candidates = audible.map(mediaLabel);
 
-    if (audible.length === 0) return { message: 'No hay nada sonando.', state: 'failed' };
+    if (audible.length === 0) {
+      // Algo suena pero está bloqueado: se dice, sin volver a preguntar.
+      const blockedPlaying = sessions.filter(
+        (session) =>
+          (session.status === 'playing' || session.status === 'paused') &&
+          session.pref === 'blocked',
+      );
+
+      if (blockedPlaying.length === 1) {
+        const only = blockedPlaying[0];
+        if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
+        return {
+          message: `Suena ${mediaLabel(only)}, pero está bloqueado en Ajustes.`,
+          state: 'done',
+        };
+      }
+      if (blockedPlaying.length > 1) {
+        return { message: 'Suena algo, pero está bloqueado en Ajustes.', state: 'done' };
+      }
+
+      return { message: 'No hay nada sonando.', state: 'failed' };
+    }
 
     if (audible.length === 1) {
       const [only] = audible;
@@ -899,6 +976,16 @@ export class Orders {
         ? await this.learn(decision.learn, decision.learn.target)
         : {};
 
+    // Un «sí» a un reproductor sin decidir lo activa antes de controlarlo (5.3):
+    // guardar la decisión y ejecutar son la misma respuesta, no dos pasos.
+    if (decision.mediaApp) {
+      await this.milo.setMediaAppPreference(
+        decision.mediaApp.appId,
+        decision.mediaApp.name,
+        'active',
+      );
+    }
+
     const report = await this.act(action, detail);
 
     await this.diagnose({
@@ -921,6 +1008,24 @@ export class Orders {
     }
 
     return outcome.receipt ? { ...report, learned: outcome.receipt } : report;
+  }
+
+  /**
+   * La respuesta que no fue un «sí» a una pregunta (5.3).
+   *
+   * Un «no» a un reproductor sin decidir lo bloquea para que no vuelva a
+   * preguntar; un «cancela» no guarda nada y la próxima vez vuelve a preguntar.
+   * Se vive aquí y no en el bucle porque solo `Orders` sabe qué significaba la
+   * pregunta que se está contestando.
+   */
+  async dismiss(decision: Option, answer: 'no' | 'cancel'): Promise<void> {
+    if (answer === 'no' && decision.mediaApp) {
+      await this.milo.setMediaAppPreference(
+        decision.mediaApp.appId,
+        decision.mediaApp.name,
+        'blocked',
+      );
+    }
   }
 
   /**
@@ -1227,6 +1332,38 @@ function mediaDescription(session: MediaSessionSnapshot): string {
  * ¿La sesión responde a lo dictado? Mira app, título y artista, porque «reanuda
  * Spotify» nombra la app y «reanuda Believe» nombra la canción.
  */
+/**
+ * La opción que activa una app sin decidir y, de paso, la controla (5.3).
+ *
+ * El «sí» hace dos cosas —guardar la decisión y ejecutar el control—, así que la
+ * opción lleva ambos datos: `mediaApp` para el guardado y `action` para el control.
+ */
+function mediaPrompt(
+  candidate: { readonly session: MediaSessionSnapshot; readonly index: number },
+  command: MediaCommand,
+): Option {
+  return {
+    label: mediaLabel(candidate.session),
+    action: { kind: 'mediaControl', session: candidate.index, command },
+    mediaApp: {
+      appId: candidate.session.appId,
+      name: displayAppName(candidate.session) ?? candidate.session.appName,
+    },
+  };
+}
+
+/** Lo que se dice cuando lo único relevante está bloqueado en Ajustes (5.3). */
+function blockedMessage(
+  blocked: readonly { readonly session: MediaSessionSnapshot; readonly index: number }[],
+): string {
+  if (blocked.length === 1) {
+    const name = displayAppName(blocked[0]?.session) ?? 'Esa app';
+    return `${name} está bloqueado en Ajustes.`;
+  }
+
+  return 'Esas apps están bloqueadas en Ajustes.';
+}
+
 function mediaNamed(session: MediaSessionSnapshot, target: string): boolean {
   const haystack = [displayAppName(session), session.title, session.artist]
     .filter((part): part is string => part !== undefined && part.length > 0)

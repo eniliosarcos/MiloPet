@@ -14,7 +14,10 @@ import {
   type LexiconLocationResult,
   type LexiconResult,
   type MascotState,
+  type MediaAppPreference,
+  type MediaAppState,
   type MicCalibration,
+  type MiloConfig,
   type SetKeyResult,
   type SpeechClip,
   type SttStatus,
@@ -100,6 +103,16 @@ app.on('second-instance', () => {
   }
 });
 
+/**
+ * La decisión guardada sobre una app, o nada (sin decidir).
+ *
+ * El `appId` es el AUMID de la sesión; si la persona nunca decidió, devuelve
+ * `undefined` y el renderer pregunta.
+ */
+function prefFor(apps: readonly MediaAppPreference[], appId: string): MediaAppState | undefined {
+  return apps.find((app) => app.appId === appId)?.state;
+}
+
 function registerIpc(): void {
   ipcMain.handle(CHANNELS.getConfig, () => readConfig());
 
@@ -142,8 +155,30 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.windows, () => listWindows());
 
   // Igual que las ventanas: rechaza si el puente falla, para que el renderer
-  // distinga «nada suena» de «no pude mirar».
-  ipcMain.handle(CHANNELS.mediaSessions, () => listMediaSessions());
+  // distinga «nada suena» de «no pude mirar». Cada sesión sale anotada con la
+  // decisión de la persona (`pref`): el renderer decide sobre eso, no sobre el
+  // `config` crudo.
+  ipcMain.handle(CHANNELS.mediaSessions, async () => {
+    const sessions = await listMediaSessions();
+    const apps = readConfig().mediaApps ?? [];
+    return sessions.map((session) => ({ ...session, pref: prefFor(apps, session.appId) }));
+  });
+
+  // Decidir si una app es reproductor o no. `appId` y `state` se validan aquí,
+  // que es la única puerta por la que entra un dato nuevo al config.
+  ipcMain.handle(
+    CHANNELS.setMediaAppPreference,
+    (_event, appId: unknown, name: unknown, state: unknown): MiloConfig => {
+      if (typeof appId !== 'string' || appId.trim().length === 0) return readConfig();
+      if (typeof name !== 'string') return readConfig();
+      if (state !== 'active' && state !== 'blocked') return readConfig();
+
+      const previous = readConfig().mediaApps ?? [];
+      const without = previous.filter((entry) => entry.appId !== appId);
+      const mediaApps = [...without, { appId, name, state: state as MediaAppState }];
+      return writeConfig({ mediaApps });
+    },
+  );
 
   // El diagnóstico se escribe al lado del léxico. Un fallo aquí no puede romper
   // una orden: se contesta `false` y la vida sigue.

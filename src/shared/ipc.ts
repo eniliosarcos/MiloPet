@@ -10,7 +10,9 @@ import type { MiloAction } from './actions';
 import type { DialogSnapshot, WindowSnapshot } from './accessibility';
 import type { DiagnosticRecord } from './diagnostics';
 import type { InstalledApp } from './installed';
-import type { MediaSessionSnapshot } from './media';
+import type { MediaSessionSnapshot, MediaAppState } from './media';
+
+export type { MediaAppState } from './media';
 import type {
   LearnReceipt,
   LexiconConflict,
@@ -43,7 +45,9 @@ export const CHANNELS = {
   windows: 'milo:windows',
   /** renderer -> main: las sesiones de medios del sistema (SMTC). */
   mediaSessions: 'milo:media-sessions',
-  /** renderer -> main: empieza un arrastre; el main fija el punto de origen. */
+  /** renderer -> main: decide si una app de medios está activa o bloqueada. */
+  setMediaAppPreference:
+    'milo:set-media-app-preference' /** renderer -> main: empieza un arrastre; el main fija el punto de origen. */,
   dragStart: 'milo:drag-start',
   /** renderer -> main: ha habido movimiento; el main relee el cursor y mueve. */
   dragMove: 'milo:drag-move',
@@ -113,6 +117,28 @@ export interface MiloConfig {
    * porque lleva dentro el micro que lo midió; ver `MicCalibration`.
    */
   micCalibration?: MicCalibration;
+
+  /**
+   * Qué apps cuentan como reproductores (5.3).
+   *
+   * Lista blanca: solo lo declarado se ofrece y se controla. `blocked` es un
+   * «no» dicho una vez, para que no vuelva a preguntar. Ausente significa «nunca
+   * se decidió nada»: la primera vez se pregunta.
+   */
+  mediaApps?: MediaAppPreference[];
+}
+
+/**
+ * La decisión de la persona sobre una app de medios.
+ *
+ * `appId` es el AUMID (`SourceAppUserModelId`), lo estable entre sesiones; el
+ * `name` es solo para enseñarlo en Ajustes y puede quedarse vacío cuando no se
+ * supo leer.
+ */
+export interface MediaAppPreference {
+  appId: string;
+  name: string;
+  state: MediaAppState;
 }
 
 /**
@@ -378,6 +404,14 @@ export interface MiloBridge {
    * contestar una cosa por otra.
    */
   listMediaSessions(): Promise<readonly MediaSessionSnapshot[]>;
+
+  /**
+   * Guarda la decisión sobre una app de medios (5.3): activa o bloqueada.
+   *
+   * Devuelve la configuración resultante, igual que `setMicCalibration`. `appId`
+   * es el AUMID; `name` es solo para enseñarlo y puede venir vacío.
+   */
+  setMediaAppPreference(appId: string, name: string, state: MediaAppState): Promise<MiloConfig>;
 
   /**
    * Cómo quedó el atajo de arranque. `null` significa "registrado bien".

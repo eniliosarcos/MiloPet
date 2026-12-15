@@ -13,6 +13,15 @@
 export type MediaPlaybackStatus = 'playing' | 'paused' | 'stopped' | 'closed' | 'unknown';
 
 /**
+ * Qué decidió la persona sobre la app dueña de la sesión (5.3).
+ *
+ * `active` se ofrece y se controla; `blocked` se oculta y no se toca. La
+ * ausencia del campo significa «sin decidir»: la primera vez se pregunta antes
+ * de tocar nada.
+ */
+export type MediaAppState = 'active' | 'blocked';
+
+/**
  * Una sesión de medios del sistema.
  *
  * `appId` es el `SourceAppUserModelId` de Windows: a veces un ejecutable
@@ -49,6 +58,11 @@ export interface MediaSessionSnapshot {
   readonly canPause: boolean;
   readonly canNext: boolean;
   readonly canPrevious: boolean;
+  /**
+   * La decisión de la persona sobre esta app. Ausente = sin decidir (5.3): se
+   * pregunta antes de tocar. Lo anota el proceso main, que conoce la config.
+   */
+  readonly pref?: MediaAppState;
 }
 
 /** El estado tal como lo escribe Windows, traducido al vocabulario de Milo. */
