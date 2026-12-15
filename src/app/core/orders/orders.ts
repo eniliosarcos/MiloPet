@@ -708,39 +708,48 @@ export class Orders {
 
     if (sessions.length === 0) return { message: 'No hay nada sonando.', state: 'failed' };
 
-    const candidates = mediaCandidates(active, command);
-    detail.candidates = candidates.map((candidate) => mediaLabel(candidate.session));
+    // Lo que hay que hacer va antes que lo ya cumplido: con Spotify activo y en
+    // pausa y Firefox (sin decidir) sonando, «pausa» no puede contestar «Ya
+    // estaba en pausa» mirando solo a Spotify (medido el 2026-12-15). Se separan
+    // los candidatos con trabajo pendiente de los que ya están en el estado pedido.
+    const activeCandidates = mediaCandidates(active, command);
+    const undecidedCandidates = mediaCandidates(undecided, command);
 
-    if (candidates.length > 0) {
-      // Todas ya están en el estado pedido: no hay nada que hacer ni preguntar.
-      if (candidates.every((candidate) => mediaSatisfied(candidate.session, command))) {
-        return { message: mediaAlready(command), state: 'done' };
-      }
+    const activePending = activeCandidates.filter(
+      (candidate) => !mediaSatisfied(candidate.session, command),
+    );
 
-      if (candidates.length > 1) {
+    if (activePending.length > 0) {
+      detail.candidates = activePending.map((candidate) => mediaLabel(candidate.session));
+
+      if (activePending.length > 1) {
         return {
           message: '¿Cuál controlo?',
           state: 'asking',
-          options: candidates.map((candidate) => ({
+          options: activePending.map((candidate) => ({
             label: mediaLabel(candidate.session),
             action: { kind: 'mediaControl' as const, session: candidate.index, command },
           })),
         };
       }
 
-      const [only] = candidates;
+      const [only] = activePending;
       return only === undefined
         ? { message: 'No hay nada sonando.', state: 'failed' }
         : this.control(only.session, only.index, command, detail);
     }
 
-    // Sin activas capaces: si hay algo sin decidir, se pregunta antes de tocar.
-    const undecidedCandidates = mediaCandidates(undecided, command);
-    if (undecidedCandidates.length > 0) {
-      detail.candidates = undecidedCandidates.map((candidate) => mediaLabel(candidate.session));
+    // Nada activo con trabajo pendiente: si hay algo sin decidir que sí lo
+    // necesita, se pregunta antes de tocar.
+    const undecidedPending = undecidedCandidates.filter(
+      (candidate) => !mediaSatisfied(candidate.session, command),
+    );
 
-      if (undecidedCandidates.length === 1) {
-        const [only] = undecidedCandidates;
+    if (undecidedPending.length > 0) {
+      detail.candidates = undecidedPending.map((candidate) => mediaLabel(candidate.session));
+
+      if (undecidedPending.length === 1) {
+        const [only] = undecidedPending;
         if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
 
         return {
@@ -751,10 +760,15 @@ export class Orders {
       }
 
       return {
-        message: `Hay ${undecidedCandidates.length} reproductores sin decidir. ¿Cuál activo y controlo?`,
+        message: `Hay ${undecidedPending.length} reproductores sin decidir. ¿Cuál activo y controlo?`,
         state: 'asking',
-        options: undecidedCandidates.map((candidate) => mediaPrompt(candidate, command)),
+        options: undecidedPending.map((candidate) => mediaPrompt(candidate, command)),
       };
+    }
+
+    // Todo lo que admite el control ya está en el estado pedido.
+    if (activeCandidates.length > 0 || undecidedCandidates.length > 0) {
+      return { message: mediaAlready(command), state: 'done' };
     }
 
     if (blocked.length > 0) return { message: blockedMessage(blocked), state: 'failed' };

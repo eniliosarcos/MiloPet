@@ -451,6 +451,56 @@ describe('Orders.run con reproducción', () => {
     ]);
   });
 
+  it('no se esconde detrás de una activa ya pausada: pregunta por la que está sonando', async () => {
+    // Medido el 2026-12-15: Spotify activo y en pausa, Firefox sonando (sin
+    // decidir); «pausa» contestaba «Ya estaba en pausa» y no miraba a Firefox.
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session({ status: 'paused', canPause: false, canPlay: true }),
+        session({
+          appId: '308046B0AF4A39CB',
+          appName: 'Firefox',
+          title: 'Video',
+          artist: '',
+          pref: undefined,
+          canPlay: false,
+          canPause: true,
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('pausa');
+
+    expect(executed).toHaveLength(0);
+    expect(report.state).toBe('asking');
+    expect(report.message).toContain('¿Lo controlo?');
+    expect(report.message).toContain('Firefox');
+  });
+
+  it('entre una activa que suena y una sin decidir que suena, actúa la activa', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session(),
+        session({
+          appId: '308046B0AF4A39CB',
+          appName: 'Firefox',
+          title: 'Video',
+          artist: '',
+          pref: undefined,
+          canPlay: false,
+          canPause: true,
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('pausa');
+
+    expect(executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+    expect(report.message).toBe('Pausado.');
+  });
+
   it('si nombras la app, no pregunta y conserva su índice real', async () => {
     const executed: MiloAction[] = [];
     testbed(

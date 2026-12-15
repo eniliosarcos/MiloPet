@@ -2394,6 +2394,7 @@ describe('App', () => {
       expect(fake.mediaPrefs).toEqual([
         { appId: 'Spotify.exe', name: 'Spotify', state: 'blocked' },
       ]);
+      expect(findBubble(fixture)?.textContent).toContain('Puedes activarlo en Ajustes.');
 
       await speak(fixture, 'pausa');
       expect(findBubble(fixture)?.textContent).toContain('bloqueado en Ajustes');
