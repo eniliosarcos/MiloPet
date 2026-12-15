@@ -8,6 +8,14 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — «Pausa» no se esconde detrás de una app ya pausada · fix
+
+**Qué:** al decidir candidatos de medios se mira primero lo que tiene trabajo pendiente (activadas o sin decidir que están sonando) y después lo que ya está en el estado pedido. «Pausa» con Spotify en pausa y Firefox sonando pregunta por Firefox en vez de contestar «Ya estaba en pausa». Tras un «no» a controlar una app se dice que quedó bloqueada y que se activa en Ajustes.
+**Por qué:** medido en la ventana real el 2026-12-15: «Pausa.» contestaba «Ya estaba en pausa.» mirando a Spotify mientras Firefox sonaba; había que decir «pausa Firefox».
+**Tocó:** `src/app/core/orders/orders.ts` y su spec, `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
+**Aprendido:** «ya está» no puede tapar a lo que sí necesita acción; y un «no» que bloquea debe decirlo en el momento, no solo en la próxima orden.
+**Commits:** `72ebe75`
+
 ### 2026-12-15 — Declarar qué programas son reproductores · feat
 
 **Qué:** lista blanca por app en `MiloConfig.mediaApps`; el main anota cada sesión con `pref`; una app sin decidir pregunta «¿Lo controlo?» (sí activa, no bloquea, cancela luego); lo bloqueado no aparece y se dice «X está bloqueado en Ajustes.»; Ajustes gana una pestaña «Reproductores».
