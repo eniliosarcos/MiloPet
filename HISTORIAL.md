@@ -8,6 +8,14 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — El artículo delante del verbo de medios · fix
+
+**Qué:** «El siguiente.», «La siguiente canción» y «El anterior» dejan de contestar «No te entendí»: si la primera palabra es un artículo y la siguiente es un verbo, se toma esa como verbo.
+**Por qué:** medido en la ventana real el 2026-12-14: «El siguiente.» dio `unknown-verb` con la música sonando.
+**Tocó:** `src/shared/grammar.ts` y su spec, `src/app/app.spec.ts`.
+**Aprendido:** el dictado mete artículos delante del verbo. Se miran solo tras un artículo y solo contra la tabla de verbos, así que «el dos» sigue siendo una respuesta de lista y no una orden.
+**Commits:** `23ea641`
+
 ### 2026-12-14 — Apagar el equipo dentro de un tiempo pedido · feat
 
 **Qué:** «apaga el equipo en 10 minutos», «en media hora», «en una hora y media» se entienden y programan el apagado para ese momento; la pregunta y el aviso repiten el tiempo. `minutes` entero de 1 a 1440, uno por defecto; un tiempo que no se entiende no apaga: «No entendí en cuánto tiempo.».
