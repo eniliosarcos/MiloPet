@@ -8,6 +8,14 @@ Hasta el 2026-11-03 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — «Qué suena» solo cuenta lo que suena · fix
+
+**Qué:** «¿Qué suena?» solo cuenta sesiones reproduciendo (antes decía «En pausa: X» si nada sonaba). Y «pausa» con todo ya pausado dice «No hay nada que pausar: ya estaba en pausa.» (para reanudar, «No hay nada que reanudar: ya estaba sonando.»).
+**Por qué:** pedido del usuario: si está en pausa, no está sonando; y «Ya estaba en pausa.» no decía que no había nada que pausar.
+**Tocó:** `src/app/core/orders/orders.ts` y su spec.
+**Aprendido:** «¿Qué suena?» pregunta por lo que se oye, no por lo que está cargado; mezclar estados en la respuesta obliga a explicar de más.
+**Commits:** `8fa10a5`
+
 ### 2026-12-15 — «Qué suena» no deja que una pausa tape lo que está sonando · fix
 
 **Qué:** «¿Qué suena?» mira primero lo que está reproduciendo (activado o bloqueado) y solo después lo pausado; si lo que suena está bloqueado, lo dice: «Suena Firefox, pero está bloqueado en Ajustes.». Si lo único que hay es una app bloqueada en pausa, contesta «No hay nada sonando.».
