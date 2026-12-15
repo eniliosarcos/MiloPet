@@ -642,6 +642,19 @@ describe('Orders.run con reproducción', () => {
     expect(report.message).toBe('Suena Firefox, pero está bloqueado en Ajustes.');
   });
 
+  it('«qué suena» no menciona lo bloqueado que está en pausa: no está sonando', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session({ status: 'paused', canPause: false, canPlay: true, pref: 'blocked' }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('que suena');
+
+    expect(report.message).toBe('No hay nada sonando.');
+  });
+
   it('«qué suena» recorta un título larguísimo para que quepa en la burbuja', async () => {
     const executed: MiloAction[] = [];
     testbed(

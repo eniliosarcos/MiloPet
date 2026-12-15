@@ -847,10 +847,8 @@ export class Orders {
       return describeAudible(visible);
     }
 
-    if (hidden.length > 0) {
-      return { message: 'Hay algo en pausa, pero está bloqueado en Ajustes.', state: 'done' };
-    }
-
+    // Lo bloqueado en pausa no se menciona: no suena, y además está apagado para
+    // Milo. Si no hay nada playing, la respuesta es que no hay nada sonando.
     detail.candidates = [];
     return { message: 'No hay nada sonando.', state: 'failed' };
   }
