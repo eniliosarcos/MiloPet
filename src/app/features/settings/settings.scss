@@ -123,6 +123,28 @@
   cursor: pointer;
 }
 
+// La casilla es el interruptor de una app de medios: marcada la controla,
+// desmarcada la deja fuera. Sin texto de botón: el estado se lee en la marca.
+.settings__switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #38bdf8;
+    cursor: pointer;
+  }
+}
+
+.settings__quiet--static {
+  margin-top: 0;
+  text-decoration: none;
+  cursor: default;
+}
+
 .settings__note {
   margin: 12px 0 0;
   font-size: 12px;

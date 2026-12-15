@@ -429,18 +429,22 @@ export class Settings {
   }
 
   /**
-   * Activa o bloquea una app de medios desde Ajustes (5.3).
+   * Pone una app de medios como reproductor o la quita del medio (5.3).
    *
-   * Un «sin decidir» se activa; un «activo» se bloquea; un «bloqueado» se
-   * reactiva. Es el único sitio donde un bloqueo se puede revertir.
+   * La casilla es el interruptor: marcada = activada, desmarcada = bloqueada o
+   * sin decidir. Es el único sitio donde un bloqueo se puede revertir.
    */
-  protected async toggleMediaApp(
-    appId: string,
-    name: string,
-    state: 'active' | 'blocked' | 'undecided',
-  ): Promise<void> {
-    const next = state === 'active' ? 'blocked' : 'active';
-    const config = await this.milo.setMediaAppPreference(appId, name, next);
+  protected onMediaToggle(event: Event, appId: string, name: string): void {
+    const active = (event.target as HTMLInputElement).checked;
+    void this.setMediaApp(appId, name, active);
+  }
+
+  private async setMediaApp(appId: string, name: string, active: boolean): Promise<void> {
+    const config = await this.milo.setMediaAppPreference(
+      appId,
+      name,
+      active ? 'active' : 'blocked',
+    );
     this.mediaApps.set(config.mediaApps ?? []);
   }
 

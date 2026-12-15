@@ -792,6 +792,37 @@ describe('Settings', () => {
     // es parte de la prueba, y sin prueba no hay nada que leer.
     expect(fixture.nativeElement.querySelector('.settings__reading')).toBeNull();
   });
+
+  it('una app de medios se activa y se bloquea con la casilla', async () => {
+    const fake = createBridge({ configured: false, provider: null });
+    await fake.raw.setMediaAppPreference('Spotify.exe', 'Spotify', 'active');
+
+    TestBed.configureTestingModule({
+      imports: [Settings],
+      providers: [{ provide: MILO, useValue: fake.bridge }],
+    });
+
+    const fixture = TestBed.createComponent(Settings);
+    await flush();
+    fixture.detectChanges();
+    openTab(fixture, 'medios');
+
+    const box = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(box).not.toBeNull();
+    expect(box.checked).toBe(true);
+
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.raw.setMediaAppPreference).toHaveBeenLastCalledWith(
+      'Spotify.exe',
+      'Spotify',
+      'blocked',
+    );
+    expect(box.checked).toBe(false);
+  });
 });
 
 /** Pulsa el botón que abre el micrófono y empieza la prueba. */

@@ -410,24 +410,17 @@
         <ul class="settings__list">
           @for (row of mediaRows(); track row.appId) {
             <li class="settings__item">
-              <span class="settings__item-alias">{{ row.name }}</span>
-              <button
-                class="settings__quiet"
-                type="button"
-                (click)="toggleMediaApp(row.appId, row.name, row.state)"
-              >
-                @switch (row.state) {
-                  @case ('active') {
-                    Activado
-                  }
-                  @case ('blocked') {
-                    Bloqueado
-                  }
-                  @default {
-                    Sin decidir
-                  }
-                }
-              </button>
+              <label class="settings__switch">
+                <input
+                  type="checkbox"
+                  [checked]="row.state === 'active'"
+                  (change)="onMediaToggle($event, row.appId, row.name)"
+                />
+                <span class="settings__item-alias">{{ row.name }}</span>
+              </label>
+              @if (row.state === 'undecided') {
+                <span class="settings__quiet settings__quiet--static">Sin decidir</span>
+              }
             </li>
           }
         </ul>
