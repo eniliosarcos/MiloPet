@@ -592,7 +592,7 @@ export class Orders {
       detail.dialog = `${result.dialog.question} [${result.dialog.buttons.join('|')}]`;
     }
 
-    if (result.ok) return { message: 'Cerrado.', state: 'done' };
+    if (result.ok) return { message: closedMessage(only.action, windows), state: 'done' };
 
     // No se pudo ni pedir el cierre de esa pestaña: se ofrece la ventana, con su
     // cuenta, y solo se cierra si el usuario dice que sí. Decidido el 2026-11-19.
@@ -1197,6 +1197,24 @@ function mediaMention(session: MediaSessionSnapshot): string {
 }
 
 /** La frase de «qué suena» para una sola sesión, con la app cuando se puede leer. */
+/**
+ * Qué se contesta cuando el cierre salió bien.
+ *
+ * Una pestaña o una ventana sin pestañas se cerró por lo que su nombre decía:
+ * «Cerrado.». Una ventana con varias pestañas se llevó todas por delante al
+ * cerrarse, y eso se cuenta: decir solo «Cerrado.» deja al usuario sin saber qué
+ * alcance tuvo el cierre (medido el 2026-12-15: «cierra Firefox» con cuatro
+ * pestañas). No se pregunta nada: se dice lo que pasó.
+ */
+function closedMessage(action: MiloAction, windows: readonly WindowSnapshot[]): string {
+  if (action.kind !== 'closeElement' || action.tab !== undefined) return 'Cerrado.';
+
+  const window = windows[action.window];
+  if (window === undefined || window.tabs.length <= 1) return 'Cerrado.';
+
+  return `Cerrado: ${window.title}, con sus ${window.tabs.length} pestañas.`;
+}
+
 function mediaDescription(session: MediaSessionSnapshot): string {
   const mention = mediaMention(session);
   const app = session.title.length > 0 ? displayAppName(session) : undefined;

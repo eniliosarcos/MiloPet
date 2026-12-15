@@ -15,6 +15,7 @@ import type { InstalledApp } from '../shared/installed';
 import type { LexiconEntry } from '../shared/lexicon';
 import { applyEntry, checkEntry, undoLearn } from '../shared/lexicon';
 import type { MediaSessionSnapshot } from '../shared/media';
+import type { WindowSnapshot } from '../shared/accessibility';
 import { App } from './app';
 import {
   VOICE,
@@ -77,6 +78,8 @@ function createFakeBridge() {
   const diagnosed: DiagnosticRecord[] = [];
   /** Las sesiones de medios que el falso dice que existen. */
   let media: MediaSessionSnapshot[] = [];
+  /** Las ventanas que el falso dice que existen. */
+  let windows: WindowSnapshot[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -110,9 +113,10 @@ function createFakeBridge() {
       return installed;
     },
     async listWindows() {
-      // Sin ventanas: los tests de esta capa no miran el escritorio. La lectura
-      // por accesibilidad se prueba en `accessibility.spec.ts` y en la ventana.
-      return [];
+      // Sin ventanas por defecto: los tests de esta capa no miran el escritorio.
+      // La lectura por accesibilidad se prueba en `accessibility.spec.ts` y en la
+      // ventana; quien la necesite, la pone con `setWindows`.
+      return windows;
     },
     async listMediaSessions() {
       // Sin sesiones de medios: lo que suena no es asunto de esta capa.
@@ -257,6 +261,9 @@ function createFakeBridge() {
     },
     setMediaSessions(sessions: MediaSessionSnapshot[]) {
       media = sessions;
+    },
+    setWindows(list: WindowSnapshot[]) {
+      windows = list;
     },
   };
 }
@@ -2245,5 +2252,48 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'next' }]);
+  });
+
+  describe('Cerrar', () => {
+    /** Una ventana de navegador con las pestañas que se le pasen. */
+    const firefox = (tabs: readonly string[]): WindowSnapshot => ({
+      title: '(1) WhatsApp — Mozilla Firefox',
+      processId: 1,
+      className: 'MozillaWindowClass',
+      tabs,
+    });
+
+    async function speak(fixture: ComponentFixture<App>, text: string): Promise<void> {
+      fake.pressHotkey();
+      fixture.detectChanges();
+      voice.heard();
+      await flush();
+      fixture.detectChanges();
+      fake.respond(text);
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('una ventana con varias pestañas dice cuántas se llevó', async () => {
+      fake.setWindows([firefox(['(1) WhatsApp', 'YouTube', 'Docs', 'Correo'])]);
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await speak(fixture, 'cierra firefox');
+
+      expect(fake.executed).toEqual([{ kind: 'closeElement', window: 0 }]);
+      expect(findBubble(fixture)?.textContent).toContain('con sus 4 pestañas');
+    });
+
+    it('una pestaña concreta sigue diciendo solo «Cerrado.»', async () => {
+      fake.setWindows([firefox(['(1) WhatsApp', 'YouTube'])]);
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await speak(fixture, 'cierra la pestaña de YouTube');
+
+      expect(fake.executed).toEqual([{ kind: 'closeElement', window: 0, tab: 1 }]);
+      expect(findBubble(fixture)?.textContent?.trim()).toBe('Cerrado.');
+    });
   });
 });
