@@ -127,16 +127,22 @@ export interface MediaControlAction {
 }
 
 /**
- * Apagar el equipo (5.3g), con un minuto de gracia.
+ * Apagar el equipo (5.3g), con un minuto de gracia como mínimo.
  *
- * No lleva ningún campo a propósito: el retardo no es un parámetro, es parte de
- * la decisión —un minuto, siempre, con la cancelación a mano—. Un `t` abierto
- * dejaría al modelo elegir `0`, que es justo el apagado sin vuelta atrás que no
- * queremos. El ejecutor solo acepta `/s /t 60`, sin `/f`.
+ * `minutes` es cuánto tarda en apagarse, y se valida en la puerta: entero entre
+ * 1 y 24 horas. El mínimo de un minuto es la red —nunca hay un apagado
+ * instantáneo— y el máximo evita cuentas atrás que se olvidan. El ejecutor solo
+ * compone `/s /t <minutes * 60>`, sin `/f`: forzar el cierre se lleva por delante
+ * lo que las apps tengan sin guardar.
  */
 export interface PowerOffAction {
   readonly kind: 'powerOff';
+  /** Minutos hasta el apagado. Entero, de 1 a 1440. Ausente en el dato: uno. */
+  readonly minutes: number;
 }
+
+/** Tope de una cuenta atrás de apagado: un día. Una semana se olvida. */
+export const MAX_POWER_OFF_MINUTES = 1440;
 
 /**
  * Cancelar un apagado ya programado (5.3g).
@@ -169,7 +175,8 @@ export type MiloAction =
  * esquema era `javascript:`" de "la URL no parsea". Las dos cosas significan lo
  * mismo en la burbuja: solo abro enlaces http o https.
  */
-export type ActionRejection = 'kind' | 'url' | 'app' | 'appid' | 'screen' | 'element' | 'media';
+export type ActionRejection =
+  'kind' | 'url' | 'app' | 'appid' | 'screen' | 'element' | 'media' | 'power';
 
 /** Resultado de validar algo que viene de fuera. El rechazo viaja, no se lanza. */
 export type ParsedAction =
@@ -333,12 +340,22 @@ export function parseAction(value: unknown): ParsedAction {
       };
     }
 
-    // Las dos acciones de apagado no llevan datos: cualquier campo extra se
-    // ignora y la acción canónica sale sin él. Programar y cancelar son las
-    // únicas operaciones de energía del catálogo, con sus argumentos fijos en el
-    // ejecutor.
-    case 'powerOff':
-      return { ok: true, action: { kind: 'powerOff' } };
+    // Las dos acciones de apagado no llevan datos de texto: un apagado acepta
+    // `minutes` entero dentro de rango (ausente = uno) y cualquier otro campo se
+    // ignora. Cancelar no lleva ninguno.
+    case 'powerOff': {
+      const value = candidate['minutes'];
+      const minutes = value === undefined ? 1 : value;
+      if (
+        !Number.isInteger(minutes) ||
+        (minutes as number) < 1 ||
+        (minutes as number) > MAX_POWER_OFF_MINUTES
+      ) {
+        return { ok: false, rejection: 'power' };
+      }
+
+      return { ok: true, action: { kind: 'powerOff', minutes: minutes as number } };
+    }
 
     case 'cancelPowerOff':
       return { ok: true, action: { kind: 'cancelPowerOff' } };

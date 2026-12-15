@@ -48,7 +48,7 @@ export async function executeAction(action: MiloAction): Promise<ActionResult> {
 
     case 'powerOff':
       // El retardo y la ausencia de `/f` viven en `power.ts`: aquí solo se pide.
-      return requestShutdown();
+      return requestShutdown(action.minutes);
 
     case 'cancelPowerOff':
       return cancelShutdown();

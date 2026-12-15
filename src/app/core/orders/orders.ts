@@ -310,7 +310,7 @@ export class Orders {
 
     if (parsed.kind === 'nowPlaying') return this.nowPlaying(detail);
 
-    if (parsed.kind === 'powerOff') return this.powerOff(detail);
+    if (parsed.kind === 'powerOff') return this.powerOff(parsed.minutes, detail);
 
     if (parsed.kind === 'cancelPowerOff') return this.cancelPowerOff(detail);
 
@@ -808,14 +808,21 @@ export class Orders {
    * preguntó, no lo que se recalcule después—. El minuto de gracia no se anuncia
    * aquí, sino cuando ya está programado, junto a la frase que lo cancela.
    */
-  private powerOff(detail: Detail): OrderReport {
-    const action: MiloAction = { kind: 'powerOff' };
+  private powerOff(minutes: number, detail: Detail): OrderReport {
+    const action: MiloAction = { kind: 'powerOff', minutes };
     detail.action = describeAction(action);
+    const delay = formatDelay(minutes);
 
     return {
-      message: '¿Apago el equipo? Te dejaré un minuto para arrepentirte.',
+      message:
+        minutes === 1
+          ? '¿Apago el equipo? Te dejaré un minuto para arrepentirte.'
+          : `¿Apago el equipo en ${delay}? Podrás cancelarlo con «cancela el apagado».`,
       state: 'asking',
-      confirm: { label: 'Apagar el equipo', action },
+      confirm: {
+        label: minutes === 1 ? 'Apagar el equipo' : `Apagar el equipo en ${delay}`,
+        action,
+      },
     };
   }
 
@@ -1210,6 +1217,25 @@ function mediaNamed(session: MediaSessionSnapshot, target: string): boolean {
   return includesWords(haystack, normalizePhrase(target).split(' ').filter(Boolean));
 }
 
+/**
+ * El tiempo de una cuenta atrás en palabras: «un minuto», «10 minutos», «una
+ * hora», «una hora y media», «2 horas y 15 minutos».
+ *
+ * Los redondos se dicen redondos: si son 90 minutos, «una hora y media» se lee
+ * mejor que el número en segundos.
+ */
+function formatDelay(minutes: number): string {
+  if (minutes < 60) return minutes === 1 ? 'un minuto' : `${minutes} minutos`;
+
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourPart = hours === 1 ? 'una hora' : `${hours} horas`;
+
+  if (rest === 0) return hourPart;
+  if (rest === 30) return `${hourPart} y media`;
+  return `${hourPart} y ${rest} minutos`;
+}
+
 function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
   switch (parsed.kind) {
     case 'unknown-target':
@@ -1246,6 +1272,11 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
     case 'unsupported-verb':
       // «Apaga el equipo de música»: dos lecturas a la vez, no se apaga.
       return parsed.verb === 'shutdown' ? 'Eso no lo apago.' : 'Eso todavía no lo hago.';
+
+    case 'unknown-time':
+      // Se pidió un apagado con tiempo y el tiempo no se entendió o se sale de
+      // un día. No se apaga en un minuto por defecto: se dice.
+      return 'No entendí en cuánto tiempo. Dime minutos u horas.';
 
     case 'unknown-verb':
       return `No te entendí: «${heard.trim()}».`;
@@ -1287,9 +1318,9 @@ function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: tr
       return mediaDone(action.command);
 
     case 'powerOff':
-      // El minuto y la frase que lo deshace, juntos: el aviso de Windows llega
+      // El tiempo y la frase que lo deshace, juntos: el aviso de Windows llega
       // aparte y no siempre se lee.
-      return 'Se apagará en un minuto. Di «cancela el apagado» para cancelarlo.';
+      return `Se apagará en ${formatDelay(action.minutes)}. Di «cancela el apagado» para cancelarlo.`;
 
     case 'cancelPowerOff':
       return 'Cancelado. El equipo no se apagará.';

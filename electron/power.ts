@@ -12,15 +12,12 @@ import type { ActionResult } from '../src/shared/ipc';
  * una opción— y **fallar cerrado**, contando el código de salida en vez de dar
  * por hecho que se hizo.
  *
- * El apagado lleva **siempre** un minuto de gracia y **nunca `/f`**. Forzar el
- * cierre se lleva por delante lo que las apps tengan sin guardar; sin `/f`,
- * Windows avisa a cada app y puede negarse, que es exactamente lo que queremos
- * que pase. El minuto no es un adorno: es la ventana en la que «cancela el
- * apagado» todavía sirve.
+ * El apagado lleva **al menos** un minuto de gracia —el mínimo que valida el
+ * catálogo— y **nunca `/f`**. Forzar el cierre se lleva por delante lo que las
+ * apps tengan sin guardar; sin `/f`, Windows avisa a cada app y puede negarse,
+ * que es exactamente lo que queremos que pase. La cuenta atrás no es un adorno:
+ * es la ventana en la que «cancela el apagado» todavía sirve.
  */
-
-/** El minuto de gracia. Es parte de la decisión, no un parámetro abierto. */
-export const SHUTDOWN_GRACE_SECONDS = 60;
 
 /** 1116 de Windows: no hay ningún apagado programado que cancelar. */
 const NO_SHUTDOWN_IN_PROGRESS = 1116;
@@ -28,9 +25,15 @@ const NO_SHUTDOWN_IN_PROGRESS = 1116;
 /** Tope de espera: `shutdown.exe` vuelve enseguida; colgarse sería peor. */
 const TIMEOUT_MS = 8000;
 
-/** Programa el apagado con un minuto de gracia. */
-export async function requestShutdown(): Promise<ActionResult> {
-  const code = await runShutdown(['/s', '/t', String(SHUTDOWN_GRACE_SECONDS)]);
+/**
+ * Programa el apagado dentro de `minutes` minutos.
+ *
+ * `minutes` ya pasó por `parseAction`: entero de 1 a 1440. Aquí solo se multiplica
+ * por sesenta y se pasa como argumento del array; ni una letra del usuario entra
+ * en la línea de comandos.
+ */
+export async function requestShutdown(minutes: number): Promise<ActionResult> {
+  const code = await runShutdown(['/s', '/t', String(minutes * 60)]);
   return code === 0 ? { ok: true } : { ok: false, failure: 'power' };
 }
 

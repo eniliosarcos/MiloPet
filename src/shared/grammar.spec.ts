@@ -301,11 +301,48 @@ describe('parseCommand', () => {
   it('reconoce cerrar con su objeto y apagar el equipo con su objeto', () => {
     expect(parse('cierra spotify')).toEqual({ kind: 'close', target: 'spotify' });
     // Apagar se entiende, pero no se ejecuta al entenderlo: la pregunta resuelve
-    // y solo un sí llega al main (5.3g).
-    expect(parse('apaga')).toEqual({ kind: 'powerOff' });
-    expect(parse('apaga el ordenador')).toEqual({ kind: 'powerOff' });
-    expect(parse('apaga la pc')).toEqual({ kind: 'powerOff' });
-    expect(parse('apaga el equipo por favor')).toEqual({ kind: 'powerOff' });
+    // y solo un sí llega al main (5.3g). Sin tiempo, es un minuto.
+    expect(parse('apaga')).toEqual({ kind: 'powerOff', minutes: 1 });
+    expect(parse('apaga el ordenador')).toEqual({ kind: 'powerOff', minutes: 1 });
+    expect(parse('apaga la pc')).toEqual({ kind: 'powerOff', minutes: 1 });
+    expect(parse('apaga el equipo por favor')).toEqual({ kind: 'powerOff', minutes: 1 });
+  });
+
+  it('reconoce apagar el equipo dentro de un tiempo', () => {
+    expect(parse('apaga el equipo en 10 minutos')).toEqual({ kind: 'powerOff', minutes: 10 });
+    expect(parse('apaga en 5 min')).toEqual({ kind: 'powerOff', minutes: 5 });
+    expect(parse('apaga el equipo en media hora')).toEqual({ kind: 'powerOff', minutes: 30 });
+    expect(parse('apaga el equipo en un cuarto de hora')).toEqual({
+      kind: 'powerOff',
+      minutes: 15,
+    });
+    expect(parse('apaga el equipo en tres cuartos de hora')).toEqual({
+      kind: 'powerOff',
+      minutes: 45,
+    });
+    expect(parse('apaga el equipo en una hora')).toEqual({ kind: 'powerOff', minutes: 60 });
+    expect(parse('apaga el equipo en 2 horas')).toEqual({ kind: 'powerOff', minutes: 120 });
+    expect(parse('apaga el equipo en hora y media')).toEqual({ kind: 'powerOff', minutes: 90 });
+    expect(parse('apaga el equipo en una hora y media')).toEqual({
+      kind: 'powerOff',
+      minutes: 90,
+    });
+    expect(parse('apaga el equipo en treinta y cinco minutos')).toEqual({
+      kind: 'powerOff',
+      minutes: 35,
+    });
+  });
+
+  it('un tiempo que no se entiende o se sale de un día no apaga por defecto', () => {
+    expect(parse('apaga el equipo en 25 horas')).toEqual({ kind: 'unknown-time' });
+    expect(parse('apaga el equipo en cero minutos')).toEqual({ kind: 'unknown-time' });
+    expect(parse('apaga el equipo en 10')).toEqual({ kind: 'unknown-time' });
+    expect(parse('apaga el equipo en mucho rato')).toEqual({ kind: 'unknown-time' });
+    // Un tiempo sobre la música no se finge: pausar no se programa.
+    expect(parse('apaga la música en 10 minutos')).toEqual({
+      kind: 'unsupported-verb',
+      verb: 'shutdown',
+    });
   });
 
   it('«apaga la música» y «apaga spotify» pausan; la mezcla no apaga', () => {

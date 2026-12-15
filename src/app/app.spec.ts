@@ -2143,9 +2143,46 @@ describe('App', () => {
       await order(fixture, 'apaga el equipo');
       await answer(fixture, 'sí');
 
-      expect(fake.executed).toEqual([{ kind: 'powerOff' }]);
+      expect(fake.executed).toEqual([{ kind: 'powerOff', minutes: 1 }]);
       expect(findBubble(fixture)?.textContent).toContain('Se apagará en un minuto.');
       expect(findBubble(fixture)?.textContent).toContain('cancela el apagado');
+    });
+
+    it('pregunta con el tiempo pedido y lo programa al confirmar', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo en 10 minutos');
+
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Apago el equipo en 10 minutos?');
+      expect(fake.executed).toEqual([]);
+
+      await answer(fixture, 'sí');
+
+      expect(fake.executed).toEqual([{ kind: 'powerOff', minutes: 10 }]);
+      expect(findBubble(fixture)?.textContent).toContain('Se apagará en 10 minutos.');
+    });
+
+    it('«en media hora» se pregunta y se programa como treinta minutos', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo en media hora');
+      await answer(fixture, 'sí');
+
+      expect(fake.executed).toEqual([{ kind: 'powerOff', minutes: 30 }]);
+      expect(findBubble(fixture)?.textContent).toContain('Se apagará en 30 minutos.');
+    });
+
+    it('un tiempo fuera de rango no apaga: pide que se diga de nuevo', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo en 25 horas');
+
+      expect(findBubble(fixture)?.textContent).toContain('No entendí en cuánto tiempo.');
+      expect(fake.executed).toEqual([]);
     });
 
     it('un no no programa ningún apagado', async () => {

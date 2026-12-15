@@ -1,4 +1,4 @@
-import type { MediaCommand, MiloAction } from './actions';
+import { MAX_POWER_OFF_MINUTES, type MediaCommand, type MiloAction } from './actions';
 import type { Destination, DestinationMap } from './destinations';
 
 /**
@@ -92,7 +92,15 @@ export type ParsedCommand =
    * viaja al main solo existe después de un sí. Entender y ejecutar no pueden ser
    * el mismo paso en lo único que no tiene vuelta atrás.
    */
-  | { readonly kind: 'powerOff' }
+  | { readonly kind: 'powerOff'; readonly minutes: number }
+  /**
+   * «Apaga el equipo en…» con un tiempo que no se entiende o está fuera de
+   * rango (menos de un minuto o más de un día).
+   *
+   * No cae a un minuto por defecto: si se pidió un tiempo y no se entendió, se
+   * dice, en vez de apagar antes de lo que la persona quiso.
+   */
+  | { readonly kind: 'unknown-time' }
   /** Cancelar el apagado programado (5.3g). */
   | { readonly kind: 'cancelPowerOff' }
   /** No se entendió ni el verbo. */
@@ -942,36 +950,179 @@ function readClose(tokens: readonly string[]): { target: string; level?: CloseLe
 }
 
 /**
- * «Apaga…» decide con su objeto (5.3g).
+ * «Apaga…» decide con su objeto y su tiempo (5.3g).
  *
  * La frase no se resuelve por una palabra contenida sino por el objeto exacto,
  * ya limpio de artículos, relleno y cortesías:
  *
  * - sin objeto, o con un objeto del equipo, pregunta por el apagado del equipo
- *   (siempre pregunta: aquí no se ejecuta nada);
+ *   (siempre pregunta: aquí no se ejecuta nada), con el tiempo pedido si lo hay;
  * - con un objeto de medios, o con cualquier nombre que no sea del equipo, pausa
  *   la reproducción: «apaga la música» pausa lo que suena y «apaga Spotify» pausa
  *   la sesión que se llame así, si está sonando;
  * - si el objeto mezcla el equipo con otra cosa («el equipo de música»), hay dos
  *   lecturas y se contesta que no se apaga, en vez de elegir una.
+ *
+ * El tiempo va al final («en 10 minutos», «en media hora»). Si hay un «en» y lo
+ * que sigue no se entiende o se sale de rango, no se apaga en un minuto por
+ * defecto: se dice que no se entendió el tiempo. Un tiempo sobre la música no se
+ * finge: pausar no se programa.
  */
 function readShutdown(rest: readonly string[]): ParsedCommand {
-  const object = cleanTarget(rest)
+  const words = stripCourtesy(rest.join(' '))
+    .split(' ')
+    .filter((word) => word.length > 0);
+
+  let minutes = 1;
+  let objectWords: readonly string[] = words;
+  const timeAt = words.lastIndexOf('en');
+
+  if (timeAt !== -1) {
+    const delay = parseShutdownDelay(words.slice(timeAt + 1));
+    if (delay === null) return { kind: 'unknown-time' };
+    minutes = delay;
+    objectWords = words.slice(0, timeAt);
+  }
+
+  const object = cleanTarget(objectWords)
     .split(' ')
     .filter((word) => word.length > 0 && !OBJECT_FILLERS.has(word));
 
-  if (object.length === 0) return { kind: 'powerOff' };
-
-  if (object.every((word) => SYSTEM_OBJECTS.has(word))) return { kind: 'powerOff' };
+  if (object.length === 0 || object.every((word) => SYSTEM_OBJECTS.has(word))) {
+    return { kind: 'powerOff', minutes };
+  }
 
   if (object.some((word) => SYSTEM_OBJECTS.has(word))) {
     return { kind: 'unsupported-verb', verb: 'shutdown' };
   }
 
+  // Un tiempo solo vale para el equipo: «apaga la música en 10 minutos» no se
+  // hace ahora ni después, y no se finge que se programó.
+  if (timeAt !== -1) return { kind: 'unsupported-verb', verb: 'shutdown' };
+
   const target = object.filter((word) => !MEDIA_OBJECTS.has(word));
   return target.length === 0
     ? { kind: 'media', command: 'pause' }
     : { kind: 'media', command: 'pause', target: target.join(' ') };
+}
+
+/** Unidades de tiempo que entiende «apaga … en …». `min`/`h` son lo que deja el dictado corto. */
+const TIME_UNITS: Readonly<Record<string, 'minute' | 'hour'>> = {
+  minuto: 'minute',
+  minutos: 'minute',
+  min: 'minute',
+  mins: 'minute',
+  hora: 'hour',
+  horas: 'hour',
+  h: 'hour',
+  hs: 'hour',
+};
+
+/** Números en letra para el tiempo, hasta veintinueve; las decenas van aparte. */
+const TIME_ONES: Readonly<Record<string, number>> = {
+  un: 1,
+  uno: 1,
+  una: 1,
+  dos: 2,
+  tres: 3,
+  cuatro: 4,
+  cinco: 5,
+  seis: 6,
+  siete: 7,
+  ocho: 8,
+  nueve: 9,
+  diez: 10,
+  once: 11,
+  doce: 12,
+  trece: 13,
+  catorce: 14,
+  quince: 15,
+  dieciseis: 16,
+  diecisiete: 17,
+  dieciocho: 18,
+  diecinueve: 19,
+  veinte: 20,
+  veintiuno: 21,
+  veintiuna: 21,
+  veintidos: 22,
+  veintitres: 23,
+  veinticuatro: 24,
+  veinticinco: 25,
+  veintiseis: 26,
+  veintisiete: 27,
+  veintiocho: 28,
+  veintinueve: 29,
+};
+
+/** Decenas en letra: «treinta y cinco», «noventa minutos». */
+const TIME_TENS: Readonly<Record<string, number>> = {
+  treinta: 30,
+  cuarenta: 40,
+  cincuenta: 50,
+  sesenta: 60,
+  setenta: 70,
+  ochenta: 80,
+  noventa: 90,
+};
+
+/**
+ * «10 minutos», «una hora», «media hora», «hora y media», «treinta y cinco
+ * minutos» → minutos. `null` si no encaja o se sale de 1 a 1440.
+ */
+function parseShutdownDelay(tokens: readonly string[]): number | null {
+  const words = [...tokens];
+  if (words.length === 0) return null;
+
+  let extra = 0;
+  if (words.length >= 2 && words[words.length - 2] === 'y' && words[words.length - 1] === 'media') {
+    extra = 30;
+    words.splice(-2);
+  }
+
+  // Formas sin número: «media hora», «un cuarto de hora», «hora y media».
+  if (extra === 0 && matchesWords(words, ['media', 'hora'])) return 30;
+  if (extra === 0 && matchesWords(words, ['cuarto', 'de', 'hora'])) return 15;
+  if (extra === 0 && matchesWords(words, ['un', 'cuarto', 'de', 'hora'])) return 15;
+  if (extra === 0 && matchesWords(words, ['tres', 'cuartos', 'de', 'hora'])) return 45;
+  if (extra === 30 && words.length === 1 && TIME_UNITS[words[0] ?? ''] === 'hour') return 90;
+
+  if (words.length < 2) return null;
+
+  const unit = TIME_UNITS[words[words.length - 1] ?? ''];
+  if (unit === undefined) return null;
+  if (extra > 0 && unit !== 'hour') return null;
+
+  const amount = parseTimeNumber(words.slice(0, -1));
+  if (amount === null) return null;
+
+  const minutes = unit === 'hour' ? amount * 60 + extra : amount;
+  return minutes >= 1 && minutes <= MAX_POWER_OFF_MINUTES ? minutes : null;
+}
+
+/** Un número en cifra o en letra: «10», «una», «treinta y cinco». */
+function parseTimeNumber(tokens: readonly string[]): number | null {
+  if (tokens.length === 1) {
+    const token = tokens[0];
+    if (token === undefined) return null;
+
+    const word = TIME_ONES[token] ?? TIME_TENS[token];
+    if (word !== undefined) return word;
+
+    const digits = Number(token);
+    return Number.isInteger(digits) && digits >= 1 ? digits : null;
+  }
+
+  if (tokens.length === 3 && tokens[1] === 'y') {
+    const tens = TIME_TENS[tokens[0] ?? ''];
+    const ones = TIME_ONES[tokens[2] ?? ''];
+    if (tens !== undefined && ones !== undefined && ones >= 1 && ones <= 9) return tens + ones;
+  }
+
+  return null;
+}
+
+function matchesWords(words: readonly string[], expected: readonly string[]): boolean {
+  return words.length === expected.length && words.every((word, index) => word === expected[index]);
 }
 
 /**

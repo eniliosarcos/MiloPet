@@ -158,7 +158,7 @@ export function describeAction(action: MiloAction): string {
     case 'mediaControl':
       return `mediaControl ${action.session} ${action.command}`;
     case 'powerOff':
-      return 'powerOff';
+      return `powerOff ${action.minutes}`;
     case 'cancelPowerOff':
       return 'cancelPowerOff';
   }

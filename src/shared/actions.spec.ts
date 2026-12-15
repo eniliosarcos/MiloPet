@@ -194,10 +194,18 @@ describe('parseAction con reproducción', () => {
 });
 
 describe('parseAction con apagado', () => {
-  it('acepta programar y cancelar el apagado, que no llevan datos', () => {
+  it('acepta programar y cancelar el apagado; sin minutos, es uno', () => {
     expect(parseAction({ kind: 'powerOff' })).toEqual({
       ok: true,
-      action: { kind: 'powerOff' },
+      action: { kind: 'powerOff', minutes: 1 },
+    });
+    expect(parseAction({ kind: 'powerOff', minutes: 10 })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff', minutes: 10 },
+    });
+    expect(parseAction({ kind: 'powerOff', minutes: 1440 })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff', minutes: 1440 },
     });
     expect(parseAction({ kind: 'cancelPowerOff' })).toEqual({
       ok: true,
@@ -205,13 +213,23 @@ describe('parseAction con apagado', () => {
     });
   });
 
-  it('no deja pasar el retardo como dato: el minuto es del catálogo', () => {
-    // Un `t` abierto dejaría elegir 0, que es el apagado sin vuelta atrás que no
-    // queremos. Los campos de más se ignoran y la acción sale sin ellos.
-    expect(parseAction({ kind: 'powerOff', t: 0, force: true })).toEqual({
+  it('rechaza un retardo fuera de un minuto a 24 horas', () => {
+    // Nunca un apagado instantáneo (`0`), ni cuenta atrás de días, ni un número
+    // que no es entero: se rechaza en la puerta y no se "arregla" por el camino.
+    for (const minutes of [0, -5, 1.5, '10', null, Number.NaN, 1441]) {
+      expect(parseAction({ kind: 'powerOff', minutes })).toEqual({
+        ok: false,
+        rejection: 'power',
+      });
+    }
+  });
+
+  it('ignora campos de más y descarta un nombre en mayúsculas', () => {
+    expect(parseAction({ kind: 'powerOff', minutes: 5, force: true, args: ['/f'] })).toEqual({
       ok: true,
-      action: { kind: 'powerOff' },
+      action: { kind: 'powerOff', minutes: 5 },
     });
+    expect(parseAction({ kind: 'PowerOff' })).toEqual({ ok: false, rejection: 'kind' });
   });
 });
 
