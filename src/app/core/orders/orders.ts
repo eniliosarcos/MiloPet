@@ -766,6 +766,18 @@ export class Orders {
       };
     }
 
+    // Lo bloqueado que sí necesita acción va antes que el «ya estaba»: con
+    // Spotify activo en pausa y Firefox sonando, bloquearlo no puede esconderse
+    // detrás de que Spotify ya esté pausado.
+    const blockedCandidates = mediaCandidates(blocked, command);
+    const blockedPending = blockedCandidates.filter(
+      (candidate) => !mediaSatisfied(candidate.session, command),
+    );
+
+    if (blockedPending.length > 0) {
+      return { message: blockedMessage(blockedPending), state: 'failed' };
+    }
+
     // Todo lo que admite el control ya está en el estado pedido.
     if (activeCandidates.length > 0 || undecidedCandidates.length > 0) {
       return { message: mediaAlready(command), state: 'done' };
