@@ -14,7 +14,7 @@ Hasta el 2026-11-03 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** con Spotify activo en pausa y Firefox sonando (bloqueado), contestaba «En pausa: … Spotify.» y ocultaba lo que sonaba. Medido el 2026-12-15.
 **Tocó:** `src/app/core/orders/orders.ts` y su spec.
 **Aprendido:** es la misma lección que «pausa»: lo que está en pausa no puede tapar a lo que suena, y lo bloqueado solo se nombra si de verdad suena.
-**Commits:** `571c465`, `a382b34`
+**Commits:** `571c465`, `a382b34`, `dcb8160`
 
 ### 2026-12-15 — Las preguntas de medios dicen la app, no el título entero · fix
 
