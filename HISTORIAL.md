@@ -8,6 +8,14 @@ Hasta el 2026-11-03 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — Al pausar la activa, avisar de la bloqueada que sigue sonando · feat
+
+**Qué:** si al pausar una app activa otra bloqueada sigue sonando, la burbuja añade «Firefox sigue sonando, pero está bloqueado en Ajustes.»; solo aplica a `pausa`.
+**Por qué:** con Spotify activo y Firefox bloqueado sonando, pausar Spotify contestaba «Pausado.» y el usuario creía que se había callado todo.
+**Tocó:** `src/app/core/orders/orders.ts` y su spec.
+**Aprendido:** avisar solo cuando la expectativa era silencio: en `siguiente` o `anterior` la otra app iba a seguir sonando igual.
+**Commits:** `6440479`
+
 ### 2026-12-15 — «Qué suena» solo cuenta lo que suena · fix
 
 **Qué:** «¿Qué suena?» solo cuenta sesiones reproduciendo (antes decía «En pausa: X» si nada sonaba). Y «pausa» con todo ya pausado dice «No hay nada que pausar: ya estaba en pausa.» (para reanudar, «No hay nada que reanudar: ya estaba sonando.»).
