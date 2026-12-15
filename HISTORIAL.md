@@ -8,6 +8,14 @@ Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — Declarar qué programas son reproductores · feat
+
+**Qué:** lista blanca por app en `MiloConfig.mediaApps`; el main anota cada sesión con `pref`; una app sin decidir pregunta «¿Lo controlo?» (sí activa, no bloquea, cancela luego); lo bloqueado no aparece y se dice «X está bloqueado en Ajustes.»; Ajustes gana una pestaña «Reproductores».
+**Por qué:** WhatsApp (dentro de Firefox) aparecía como reproductor junto a Spotify. Lo decide la persona, no una lista de capacidades.
+**Tocó:** `src/shared/{media,ipc}.ts`, `electron/{main,preload}.ts`, `src/app/core/{milo/milo-bridge,orders/orders,interaction/interaction}.ts`, `src/app/features/settings/*`, specs, `docs/{ARQUITECTURA,BACKLOG-FASE-5}.md`.
+**Aprendido:** un «no» hay que recordarlo o la pregunta vuelve a cada rato; el «cancela» de la tabla de respuestas sirve de «ahora no». Y el filtro por app no distingue WhatsApp de YouTube dentro del mismo navegador: es grueso donde hace falta.
+**Commits:** `29b400d`
+
 ### 2026-12-15 — El cierre dice cuántas pestañas se llevó · feat
 
 **Qué:** al cerrar una ventana que escondía varias pestañas, Milo contesta «Cerrado: … con sus 4 pestañas.»; una pestaña concreta o una ventana sin pestañas siguen diciendo «Cerrado.».

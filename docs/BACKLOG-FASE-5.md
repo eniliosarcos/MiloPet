@@ -561,24 +561,27 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
   Premium y modo desarrollo de cinco usuarios, así que se descartó y el control va
   por SMTC, sin cuenta. Buscar y poner una canción concreta queda fuera.
 
-### Aplazado: configuración por aplicación (2026-12-04)
+### Configuración por aplicación (2026-12-04)
 
-Idea del usuario, **no decidida y no implementada**. Dos piezas, y conviene no
-mezclarlas:
+**Pieza 1 — qué programas cuentan como reproductores — hecha el 2026-12-15.** Lista
+blanca por app guardada en `MiloConfig.mediaApps` (`{ appId, name, state }`), filtro
+resuelto en el main (cada sesión sale con `pref`), y una pestaña «Reproductores» en
+Ajustes. La primera vez que una app sin decidir sonaría, Milo pregunta «¿Lo controlo?»:
+«sí» activa y continúa, «no» bloquea para siempre, «cancela» pregunta luego. Lo
+bloqueado no aparece en listas ni se controla; si es lo único que hay, se dice
+«X está bloqueado en Ajustes». Ver `docs/ARQUITECTURA.md` (D56).
 
-1. **Qué programas cuentan como reproductores.** Una pestaña en Ajustes con las apps
-   detectadas y un interruptor. Se guardaría en `MiloConfig` y el filtro se aplicaría
-   en el proceso main, que ya tiene la última foto de sesiones. Necesita dos listas
-   —detectadas y activas—, porque lo filtrado deja de verse.
-2. **Qué verbos entiende Milo en cada programa.** Es otra cosa: el catálogo es
-   cerrado y compartido, y el verbo no cambia según la app. La forma sana de darle
-   conocimiento por aplicación es **una tabla de alias con ámbito**, del mismo tipo
-   que el léxico —`(app, frase) → acción del catálogo`—, nunca una regla ejecutable ni
-   un idioma por app. El ámbito evita que «siguiente» signifique una cosa en Spotify y
-   otra en el navegador, y el catálogo sigue siendo la única puerta.
+**Pieza 2 — qué verbos entiende en cada programa — sigue sin decidir ni implementar.**
+El catálogo es cerrado y compartido, y el verbo no cambia según la app. La forma sana
+de darle conocimiento por aplicación es **una tabla de alias con ámbito**, del mismo
+tipo que el léxico —`(app, frase) → acción del catálogo`—, nunca una regla ejecutable
+ni un idioma por app. El ámbito evita que «siguiente» signifique una cosa en Spotify y
+otra en el navegador, y el catálogo sigue siendo la única puerta.
 
-Antes de abrirlo hace falta refinarlo: forma de la tabla, qué gana el alias de app
-sobre el global, y cómo se enseña en pantalla sin convertirlo en un editor de scripts.
+Antes de abrirla hace falta refinarla **con frases medidas**: forma de la tabla, qué
+gana el alias de app sobre el global, y cómo se enseña en pantalla sin convertirlo en
+un editor de scripts. El registro del 5.3f no mostró todavía una frase que falle por
+la app, así que conviene esperar evidencia.
 
 ### Aplazado: fluidez percibida de la interacción (2026-12-14)
 

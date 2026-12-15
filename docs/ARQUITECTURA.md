@@ -319,6 +319,28 @@ cancelación sin nada programado. El tiempo pedido se probó el 2026-12-15 igual
 «en una hora» y «en 5 minutos» programados y cancelados; «en 10» sin unidad y «en 25
 horas» contestan que no entendieron el tiempo.
 
+### D56: las apps de medios se declaran, no se adivinan (2026-12-15)
+
+El sistema publica como «reproductores» cosas que no lo son —un video de WhatsApp
+dentro de Firefox—, y no hay forma de saberlo desde el `appId`. La respuesta es una
+**lista blanca por app**, no una lista de capacidades:
+
+- Cada sesión sale del main anotada con `pref` (`active` | `blocked` | ausente =
+  sin decidir), resuelto contra `MiloConfig.mediaApps`. El renderer decide sobre
+  esa anotación; el control sigue por índice + comprobación de identidad (D53), y
+  la tabla no cambia quién puede mandar, solo qué se ofrece.
+- La **primera vez** que una app sin decidir tocaría una orden, se pregunta «Suena
+  X. ¿Lo controlo?»: «sí» guarda y ejecuta, «no» bloquea, «cancela» no guarda. El
+  «no» se recuerda para no volver a preguntar, y Ajustes es el único sitio donde un
+  bloqueo se revierte.
+- Lo **bloqueado** no aparece en listas ni se controla; si es lo único que hay, una
+  orden contesta «X está bloqueado en Ajustes.» y «qué suena» lo dice, sin volver a
+  preguntar.
+
+El catálogo, el ejecutor y `shutdown.exe` no cambian: esto es solo qué se ofrece.
+La pieza que queda —qué **frases** entiende Milo en cada app— sigue sin decidir,
+porque el registro no mostró todavía una frase que falle por la app.
+
 ## El flujo completo hoy
 
 ```mermaid
