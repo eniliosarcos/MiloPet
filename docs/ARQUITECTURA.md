@@ -12,25 +12,27 @@ que necesitas leer antes de tocar código.
 Angular dibuja al personaje; Electron es dueño de la ventana, del atajo global y
 de todo lo que requiere permisos. **El renderer nunca toca Node.**
 
-## Estado actual: fase 4 cerrada, fase 5 en marcha
+## Estado actual: fase 5 cerrada, fase 6 abierta
 
-| Fase | Qué añade                                                         | Estado    |
-| ---- | ----------------------------------------------------------------- | --------- |
-| 1    | Ventana + atajo global + máquina de estados + personaje           | ✅ hecho  |
-| 2    | Micrófono, VAD, transcripción (STT)                               | ✅ hecho  |
-| 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación       | ✅ hecho  |
-| 4    | Encontrar y elegir: índice del equipo, lista de candidatos, Steam | ✅ hecho  |
-| 5    | Multimedia y sistema (Spotify/OAuth, apagar, cerrar apps)         | en curso  |
-| 6    | Contexto (ventana activa, resumen de pantalla)                    | pendiente |
+| Fase | Qué añade                                                                           | Estado   |
+| ---- | ----------------------------------------------------------------------------------- | -------- |
+| 1    | Ventana + atajo global + máquina de estados + personaje                             | ✅ hecho |
+| 2    | Micrófono, VAD, transcripción (STT)                                                 | ✅ hecho |
+| 3    | Órdenes: gramática, catálogo cerrado, léxico y confirmación                         | ✅ hecho |
+| 4    | Encontrar y elegir: índice del equipo, lista de candidatos, Steam                   | ✅ hecho |
+| 5    | Instrumento, respuestas, cerrar ventanas/pestañas, medios, apagado y config por app | ✅ hecho |
+| 6    | Conversación: respuestas con audio, fluidez percibida y conocimiento por app        | abierta  |
 
 La fase 4 está cerrada y su plan vive en
 [`docs/archivo/BACKLOG-FASE-4.md`](archivo/BACKLOG-FASE-4.md): cortes 1 (descubrir en
 el menú Inicio), 1b (canónico + alias), 2 (lista de candidatos, elegir por voz y
 nombres disputados), 3 (juegos de Steam por `appid`), 4 (registro de diagnóstico) y 5
 (verificado con voz, con D34–D49). La fase 5 está cerrada
-([`docs/archivo/BACKLOG-FASE-5.md`](archivo/BACKLOG-FASE-5.md)): multimedia, apagado
-y configuración por aplicación. La fase 6 sigue en `docs/BACKLOG-FASE-6.md`. Nada se
-aprende sin que el usuario lo confirme.
+([`docs/archivo/BACKLOG-FASE-5.md`](archivo/BACKLOG-FASE-5.md)): calibración y tests
+del audio, respuestas medidas, cierre de ventanas y pestañas, control de medios,
+apagado y configuración por aplicación. La fase 6 está abierta desde el 2026-12-15
+en [`docs/BACKLOG-FASE-6.md`](BACKLOG-FASE-6.md): respuestas con audio, fluidez
+percibida y conocimiento por app. Nada se aprende sin que el usuario lo confirme.
 
 ### La calibración del micrófono (2026-11-17)
 
@@ -64,8 +66,9 @@ con el micrófono dentro. Lo que el dictado aplica:
 
 Límite conocido y siguiente paso: la calibración es **una foto**. En una misma
 sesión la voz varió 30 veces y el ruido 3, así que el número fijo no puede seguirlo.
-Como la frase se captura entera, lo que falta es normalizar cada clip a un nivel
-objetivo antes de mandarlo. Ver `docs/archivo/BACKLOG-FASE-5.md`.
+La normalización por frase ya cubre ese hueco. Lo que queda abierto es otro: con
+audio del altavoz, el micrófono puede abrir con el ruido y la transcripción volver
+vacía; es el corte 6.1 de [`docs/BACKLOG-FASE-6.md`](BACKLOG-FASE-6.md).
 
 ### Una sola carpeta para todo, y un puntero que la encuentra (2026-11-18)
 
@@ -339,9 +342,10 @@ dentro de Firefox—, y no hay forma de saberlo desde el `appId`. La respuesta e
   orden contesta «X está bloqueado en Ajustes.» y «qué suena» lo dice, sin volver a
   preguntar.
 
-El catálogo, el ejecutor y `shutdown.exe` no cambian: esto es solo qué se ofrece.
-La pieza que queda —qué **frases** entiende Milo en cada app— sigue sin decidir,
-porque el registro no mostró todavía una frase que falle por la app.
+Esta configuración no añade acciones ni cambia el ejecutor: solo decide qué
+sesiones de medios se ofrecen. La pieza que queda —qué **frases** entiende Milo en
+cada app— sigue sin decidir, porque el registro no mostró todavía una frase que
+falle por la app.
 
 ## El flujo completo hoy
 
@@ -351,7 +355,7 @@ flowchart TD
   B --> C["voice.listen()<br/>el VAD cierra la frase"]
   C --> D["main → Deepgram<br/>texto transcrito"]
   D --> E["parseCommand(heard, destinos)<br/>shared/grammar"]
-  E -->|"action"| X["milo:execute<br/>openUrl · openApp · moveMilo"]
+  E -->|"action"| X["milo:execute<br/>abrir · mover · cerrar · medios · apagado"]
   E -->|"unknown-target con pista única"| G["¿Era X?<br/>sí / no / cancela · 8 s"]
   E -->|"sin pista única"| H["candidatesFor(target)"]
   H --> I["léxico: nameScore<br/>canónico + alias"]
@@ -405,7 +409,12 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | Archivo                     | Responsabilidad                                                                        |
 | --------------------------- | -------------------------------------------------------------------------------------- |
 | `electron/main.ts`          | Ciclo de vida, instancia única, registro de handlers IPC.                              |
-| `electron/executor.ts`      | Ejecuta una acción ya validada: abrir web, lanzar programa o mover a Milo.             |
+| `electron/executor.ts`      | Ejecuta una acción ya validada: abrir, mover, cerrar, controlar medios o apagar.       |
+| `electron/accessibility.ts` | Mira ventanas y pestañas por UI Automation, y las cierra, con guion fijo.              |
+| `electron/media.ts`         | Lee y controla la sesión de medios del sistema (SMTC), con guion fijo.                 |
+| `electron/power.ts`         | Programa y cancela el apagado con `shutdown.exe`, sin `/f`.                            |
+| `electron/diagnostics.ts`   | Escribe `log-errors.log` junto al léxico y lo rota sin romper la orden.                |
+| `electron/app-index.ts`     | Junta el menú Inicio y las bibliotecas de Steam en el índice de lo instalado.          |
 | `electron/lexicon-store.ts` | Dueño de `lexicon.json`: leer, añadir, borrar, mover de carpeta. Escritura atómica.    |
 | `electron/window.ts`        | Crea la ventana; posición guardada, transparencia, always-on-top, click-through.       |
 | `electron/settings.ts`      | La ventana de ajustes: misma build, query distinta.                                    |
@@ -414,8 +423,6 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | `electron/data-root.ts`     | Decide la carpeta de Milo, la apunta en `location.json` y muda los datos de `AppData`. |
 | `electron/secrets.ts`       | Claves cifradas con `safeStorage`. Nunca en `config.json`.                             |
 | `electron/stt/`             | Voz a texto: interfaz `Transcriber` + implementación de Deepgram.                      |
-| `electron/accessibility.ts` | Mira ventanas y pestañas por UI Automation, y las cierra, con guion fijo.              |
-| `electron/media.ts`         | Lee y controla la sesión de medios del sistema (SMTC), con guion fijo.                 |
 | `electron/preload.ts`       | Puente. Traduce métodos del `MiloBridge` a mensajes IPC concretos.                     |
 
 ### Contrato compartido
@@ -431,6 +438,11 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | `src/shared/audio.ts`         | WAV, remuestreo, recorte y normalización: puro, sin Electron.          |
 | `src/shared/accessibility.ts` | Ventanas, pestañas y avisos: la forma del dato y su lectura defensiva. |
 | `src/shared/media.ts`         | Sesiones de medios: la forma del dato, su lectura y cómo se nombran.   |
+| `src/shared/installed.ts`     | Apps instaladas: forma del dato y lectura defensiva del índice.        |
+| `src/shared/steam.ts`         | Bibliotecas y manifiestos de Steam convertidos en juegos instalados.   |
+| `src/shared/vdf.ts`           | Lector mínimo de KeyValues usado por los manifiestos de Steam.         |
+| `src/shared/diagnostics.ts`   | Eventos del registro: forma del dato y validación.                     |
+| `src/shared/stt-hints.ts`     | Palabras del léxico que ayudan a transcribir nombres propios.          |
 | `src/shared/storage.ts`       | Dónde vive todo: puntero de la carpeta y decisión de la ruta.          |
 
 ### Renderer (Angular)
@@ -444,7 +456,7 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | `src/app/core/audio/capture.ts`           | Micrófono real: `getUserMedia`, VAD por frame, recorte y normalización.          |
 | `src/app/core/audio/monitor.ts`           | El medidor de Ajustes: abre el micro con la pestaña delante y mide voz y ruido.  |
 | `src/app/core/stt/failure.ts`             | Los fallos de transcripción dichos en la burbuja y en los ajustes.               |
-| `src/app/features/settings/`              | Clave, léxico y ubicación del léxico.                                            |
+| `src/app/features/settings/`              | Voz, Micrófono, Lo que entiende, Dónde guarda y Reproductores.                   |
 | `src/app/core/milo/milo-bridge.ts`        | Token `MILO`; si no hay Electron, devuelve un sustituto que funciona en Chrome.  |
 | `src/app/features/mascot/`                | El cuerpo: SVG + estados + animaciones + mirada que sigue al cursor.             |
 | `src/app/features/bubble/`                | La burbuja de texto.                                                             |
@@ -611,16 +623,15 @@ cualquier frecuencia de ratón. La contrapartida es el retardo (≈100 ms), del
 orden de la latencia de la persecución visual humana; subir la duración lo hace
 más lento y bajarla lo acerca a un tic.
 
-**8. `acting` sigue aparcado, y abrir no pasa por él.**
+**8. `acting` no anima las aperturas, pero sí marca una confirmación.**
 `acting` duró 3,2 s fijos mientras el texto era de mentira. La fase 3 lo dejó sin
 uso: abrir una web o un programa tarda milisegundos, así que la burbuja dice
-"Abriendo YouTube" y vuelve a `idle`. La animación (un `bounce` `infinite` de 620
-ms más la boca abierta) ya no tiene duración de la que depender, y por eso se
-puede retomar cuando exista trabajo real que animar: si algún día una acción tarda
-de verdad, o si hay TTS, `acting` recupera sentido.
-
-Disparador para retomarla: que exista una duración real de `acting` y se sepa si
-habrá TTS.
+"Abriendo YouTube" y vuelve a `idle`. Desde D53 sí se usa antes de ejecutar un
+«sí» o una elección de lista: la pregunta se quita de la pantalla y el personaje
+animado cubre la espera real de la acción. La animación (un `bounce` `infinite` de
+620 ms más la boca abierta) ya no tiene duración de la que depender. Para aperturas
+sigue sin pasar por él, y recuperará sentido cuando haya pasos intermedios o TTS
+(corte 6.2).
 
 **9. La captura de audio vive en el renderer y el VAD corta la frase.**
 `getUserMedia` corre en el renderer. Capturar en el proceso main era la otra
@@ -710,7 +721,7 @@ y ambas cosas viajarán juntas o no viajarán. Mientras tanto, cada pasada tiene
 idioma (D48): la primera en `es` para entender el verbo, y el reintento en `multi`
 conservando el verbo que ya se entendió.
 
-## La fase 3: de la frase a lo que pasó
+## De la frase a lo que pasó
 
 Una orden recorre cuatro piezas, y cada una se prueba sola:
 
@@ -719,13 +730,16 @@ Una orden recorre cuatro piezas, y cada una se prueba sola:
 | `shared/grammar.ts`    | renderer (puro) | De la frase dictada a verbo + objeto.                       |
 | `shared/actions.ts`    | ambos (puro)    | Si eso es una acción ejecutable. Falla en cerrado.          |
 | `core/orders/`         | renderer        | El orden: interpretar, ejecutar, y qué decir en la burbuja. |
-| `electron/executor.ts` | main            | Abrir la web, lanzar el programa o mover la ventana.        |
+| `electron/executor.ts` | main            | Ejecutar la acción: abrir, mover, cerrar, medios o apagado. |
 
-**El catálogo es cerrado.** Hoy son tres acciones (`openUrl`, `openApp`,
-`moveMilo`) y nada más. `parseAction` no "arregla" lo que no encaja: una URL sin
-esquema, un `.bat`, una ruta UNC o un número de pantalla inventado se rechazan y
-se cuentan. Eso es lo que hace que un LLM pueda entrar más adelante sin cambiar la
-frontera de seguridad: el modelo propondría datos, y esta puerta los valida.
+**El catálogo es cerrado.** Hoy tiene diez acciones: `openUrl`, `openApp`,
+`moveMilo`, `openSteamGame`, `closeElement`, `closeElements`, `showWindow`,
+`mediaControl`, `powerOff` y `cancelPowerOff`. `parseAction` no "arregla" lo que no
+encaja: una URL sin esquema, un `.bat`, una ruta UNC, un número de pantalla
+inventado, un tiempo de apagado fuera de 1..1440 o un elemento sin nombre se
+rechazan y se cuentan. Eso es lo que hace que un LLM pueda entrar más adelante sin
+cambiar la frontera de seguridad: el modelo propondría datos, y esta puerta los
+valida.
 
 **Resolver es tres pasos, no uno.** Exacto (minúsculas, sin acentos) → difuso
 (Levenshtein con umbral) → pregunta. El difuso del **verbo** resuelve —con seseo el
@@ -742,10 +756,12 @@ separación, guardar la variante del STT hacía que la pregunta ofreciera la
 variante en vez del programa. Editable y visible en Ajustes, con cada alias
 borrable por separado, y todo aprendizaje se puede deshacer en la burbuja en el
 momento en que ocurre. Por defecto vive en `Documentos\Milo\lexicon.json`; el
-puntero está en `config.json`, porque un puntero junto al archivo se movería con
-él. Mover de carpeta es una secuencia —escribir, releer, apuntar, borrar— para que
-un corte deje dos copias y nunca cero. Si la carpeta desaparece (un disco
-extraíble), Milo sigue con la semilla y lo dice; no se auto-cura.
+puntero de la carpeta está en `%APPDATA%\milo-pet\location.json`, porque un puntero
+junto al archivo se movería con él. `config.json` conserva `lexiconPath` para que la
+mudanza reescriba la ruta en un solo sitio. Mover de carpeta es una secuencia
+—escribir, releer, apuntar, borrar— para que un corte deje dos copias y nunca cero.
+Si la carpeta desaparece (un disco extraíble), Milo sigue con la semilla y lo dice;
+no se auto-cura.
 
 **La pregunta se contesta hablando.** `asking` no es un fallo: es el estado en el
 que Milo espera. Para eso el micrófono se abre sin que pulses el atajo, con tope
@@ -757,28 +773,27 @@ algo que ya no se preguntó.
 
 ## Qué está simulado (no confundir con real)
 
-| Parece                  | Realidad                                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Milo "escucha"          | Real: `getUserMedia` + VAD + Deepgram. El audio de la frase sale a Deepgram.                                 |
-| Milo "piensa"           | No hay LLM. `thinking` es la latencia real de la transcripción.                                              |
-| Milo "responde"         | Dice lo que hizo o lo que no entendió. No conversa: no hay generación de texto.                              |
-| Milo hace cosas         | Real: abre `http`/`https`, lanza un `.exe`/`.lnk`, abre un juego de Steam por su `appid` y mueve su ventana. |
-| Milo busca en el equipo | Real: índice del menú Inicio y bibliotecas de Steam; lo instalado se pregunta, no se abre a ciegas.          |
-| Lo que Milo aprende     | Real: `lexicon.json`, por defecto en `Documentos\Milo\`; solo se guarda lo que se confirma con un «sí».      |
-| El registro             | Real: `log-errors.log` junto al léxico, con lo que oyó y qué hizo. Se muda con el léxico.                    |
-| La clave de voz         | Real: cifrada con `safeStorage` en `secrets/` de la carpeta de Milo, nunca en `config.json`.                 |
-| Ajustes persistentes    | Sí es real: `config.json` en la carpeta de Milo, con el puntero en `AppData`.                                |
-| Milo se arrastra        | Sí es real: el renderer avisa y el main mueve la ventana.                                                    |
-| Milo recuerda dónde     | Sí es real: `position` en `config.json`, validada al arrancar.                                               |
+| Parece                  | Realidad                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Milo "escucha"          | Real: `getUserMedia` + VAD + Deepgram. El audio de la frase sale a Deepgram.                                                   |
+| Milo "piensa"           | No hay LLM. `thinking` es la latencia real de la transcripción.                                                                |
+| Milo "responde"         | Dice lo que hizo o lo que no entendió. No conversa: no hay generación de texto.                                                |
+| Milo hace cosas         | Real: abre webs y programas/juegos, mueve su ventana, cierra ventanas/pestañas, controla medios y programa/cancela el apagado. |
+| Milo busca en el equipo | Real: índice del menú Inicio y bibliotecas de Steam; lo instalado se pregunta, no se abre a ciegas.                            |
+| Lo que Milo aprende     | Real: `lexicon.json`, por defecto en `Documentos\Milo\`; solo se guarda lo que se confirma con un «sí».                        |
+| El registro             | Real: `log-errors.log` junto al léxico, con lo que oyó y qué hizo. Se muda con el léxico.                                      |
+| La clave de voz         | Real: cifrada con `safeStorage` en `secrets/` de la carpeta de Milo, nunca en `config.json`.                                   |
+| Ajustes persistentes    | Sí es real: `config.json` en la carpeta de Milo, con el puntero en `AppData`.                                                  |
+| Milo se arrastra        | Sí es real: el renderer avisa y el main mueve la ventana.                                                                      |
+| Milo recuerda dónde     | Sí es real: `position` en `config.json`, validada al arrancar.                                                                 |
 
 ## Cómo verificar que sigue vivo
 
 ```bash
-npm run build        # tsc de Electron + build de Angular
-npm run lint         # ESLint (Angular + Electron)
-npm run test         # Vitest
-npm run dev          # ventana real con HMR
-npm run dev:web      # solo Chrome, para pulir el personaje
+npm run verify        # lint + formato + tests + build
+npm run history:check # presupuesto de HISTORIAL.md
+npm run dev           # ventana real con HMR
+npm run dev:web       # solo Chrome, para pulir el personaje
 ```
 
 ## Si quieres cambiar algo, toca aquí

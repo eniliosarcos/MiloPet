@@ -12,7 +12,12 @@ de toda acción privilegiada. **El renderer nunca toca Node.**
 > [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md). El registro de cambios está en
 > [`HISTORIAL.md`](HISTORIAL.md).
 
-## Estado: fase 5 en marcha (5.1 cerrado, 5.2 en pruebas)
+## Estado: fase 5 cerrada, fase 6 abierta
+
+La fase 5 quedó cerrada el 2026-12-15: micrófono calibrado, respuestas medidas,
+cierre de ventanas y pestañas, control de multimedia, apagado con gracia y
+configuración por aplicación. La fase 6 —respuestas con audio, fluidez y
+conocimiento por app— está en [`docs/BACKLOG-FASE-6.md`](docs/BACKLOG-FASE-6.md).
 
 Lo que ya funciona:
 
@@ -40,6 +45,14 @@ Lo que ya funciona:
   la carpeta de Milo, la misma que los ajustes y el registro.
 - **Confirmación hablada.** Cuando duda, Milo pregunta y escucha un «sí», un «no»
   o un «cancela» sin que toques nada.
+- **Cerrar ventanas y pestañas.** Las busca por nombre con UI Automation; si hay
+  varias, pregunta. El main relee y comprueba el título antes de cerrar.
+- **Control multimedia.** Pausa, reanuda, pasa a la siguiente o a la anterior y dice
+  qué suena, usando la sesión de medios del sistema (SMTC).
+- **Apagado con gracia.** «Apaga el equipo» pregunta antes de programar el apagado;
+  «cancela el apagado» lo deshace. Nunca fuerza el cierre con `/f`.
+- **Reproductores por app.** En Ajustes → Reproductores decides qué apps puede
+  controlar Milo; una app sin decidir se pregunta una vez y un «no» queda bloqueado.
 - **Registro de diagnóstico.** Un `log-errors.log` junto al léxico guarda lo que oyó
   y qué hizo con ello, para poder revisar una prueba en frío.
 
@@ -47,27 +60,38 @@ Lo que **todavía no** hace:
 
 - No conversa: no hay LLM. Todo lo que entiende sale de una gramática verbo +
   objeto, y lo que no entiende lo dice con el eco de lo oído.
-- No cierra programas ni apaga el equipo (fase 5).
 - No habla: no hay voz de salida.
+- Con audio del altavoz, las respuestas pueden perderse: el micrófono abre con el
+  ruido y la transcripción vuelve vacía (corte 6.1).
+- No muestra pasos intermedios ni permite cancelar una orden en marcha, salvo el
+  apagado (corte 6.2).
 - No encuentra las apps modernas de Windows: el índice solo lee accesos del menú
   Inicio, y Calculadora, Configuración o Fotos no tienen ninguno. «Abre calculadora»
   contesta que no la conoce, y es verdad.
 
 ## Qué le puedes pedir
 
-| Le dices                      | Qué hace                                               |
-| ----------------------------- | ------------------------------------------------------ |
-| «abre youtube», «abre github» | Abre la web en el navegador del sistema.               |
-| «abre spotify»                | Lanza un programa que le hayas enseñado.               |
-| «sierra spotify»              | Igual: con seseo el dictado escribe «sierra».          |
-| «abre warcraft»               | Si hay varios, lista: «el dos» abre el segundo.        |
-| «abre need for speed»         | Encuentra lo instalado y pregunta entre los parecidos. |
-| «muévete a la pantalla 2»     | Mueve su ventana y dice dónde acabó.                   |
-| «abre mi banco»               | Un alias que aprendiste en Ajustes.                    |
+| Le dices                        | Qué hace                                                             |
+| ------------------------------- | -------------------------------------------------------------------- |
+| «abre youtube», «abre github»   | Abre la web en el navegador del sistema.                             |
+| «abre spotify»                  | Lanza un programa que le hayas enseñado.                             |
+| «sierra spotify»                | Cierra la ventana por nombre; con seseo el dictado escribe «sierra». |
+| «abre warcraft»                 | Si hay varios, lista: «el dos» abre el segundo.                      |
+| «abre need for speed»           | Encuentra lo instalado y pregunta entre los parecidos.               |
+| «muévete a la pantalla 2»       | Mueve su ventana y dice dónde acabó.                                 |
+| «abre mi banco»                 | Un alias que aprendiste en Ajustes.                                  |
+| «cierra la pestaña de …»        | Busca la pestaña por nombre y pregunta si hay varias coincidencias.  |
+| «pausa», «reanuda»              | Pausa o reanuda la sesión de medios activa.                          |
+| «siguiente», «anterior»         | Cambia de pista en la sesión activa.                                 |
+| «¿qué suena?»                   | Dice el título y la app de lo que está sonando.                      |
+| «apaga el equipo en 10 minutos» | Pregunta y programa el apagado para ese momento.                     |
+| «cancela el apagado»            | Deshace un apagado programado.                                       |
 
-Solo abre `http` y `https`, solo lanza `.exe` o `.lnk` que existan en este equipo y
-solo abre juegos de Steam que estén instalados: el catálogo es cerrado y no hay shell
-por medio.
+Milo elige de un **catálogo cerrado**: abre webs y programas/juegos, mueve su
+ventana, cierra ventanas y pestañas por nombre, controla la sesión de medios del
+sistema y programa o cancela el apagado. Para ventanas y medios usa guiones fijos
+de PowerShell con `-EncodedCommand`; ni una letra de lo dictado entra en ellos.
+Nunca genera comandos de shell a partir de lo dictado, ni rutas ni código evaluado.
 
 ## Dónde vive lo que aprende
 
@@ -164,10 +188,10 @@ npm run preview
 ## Estructura
 
 ```
-electron/          proceso main: ventana, atajo, IPC, ejecutor, léxico, clave cifrada, STT
-src/shared/        contrato main ↔ renderer, catálogo de acciones, gramática y léxico
+electron/          proceso main: ventana, atajo, IPC, ejecutor, accesibilidad, medios, apagado, léxico, clave cifrada y STT
+src/shared/        contrato main ↔ renderer, catálogo, gramática, léxico, audio, accesibilidad, medios e índice instalado
 src/app/core/      bucle de interacción, órdenes, audio (VAD + captura), token MILO
-src/app/features/  mascota (SVG), burbuja de texto y pantalla de ajustes
+src/app/features/  mascota (SVG), burbuja de texto y ajustes (Voz, Micrófono, Léxico, Dónde guarda, Reproductores)
 .opencode/skills/  skills del repo: milo-ipc y milo-verify
 scripts/           comprobaciones de CI (historial)
 docs/              arquitectura, recorrido del código, backlog de la fase actual y archivo

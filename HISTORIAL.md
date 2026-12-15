@@ -14,6 +14,14 @@ Hasta el 2026-11-03 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Por qué:** el backlog activo vuelve a hablar de lo que falta, y lo cerrado queda congelado en `docs/archivo/`.
 **Tocó:** `docs/BACKLOG-FASE-6.md`, `docs/archivo/BACKLOG-FASE-5.md`, `AGENTS.md`, `docs/ARQUITECTURA.md`.
 **Aprendido:** una fase no se cierra por terminar lo planeado, sino cuando lo que queda ya tiene dueño: aquí, la fase 6.
+**Commits:** `ac8431b`
+
+### 2026-12-15 — La documentación se alinea con el cierre de la fase 5 · docs
+
+**Qué:** README, AGENTS, ARQUITECTURA y RECORRIDO describen el estado real: fase 5 cerrada, fase 6 abierta, diez acciones, Ajustes con cinco pestañas y los puentes de ventanas y medios.
+**Por qué:** el cierre de la fase 5 había dejado afirmaciones falsas sobre qué Milo ya sabía hacer.
+**Tocó:** `README.md`, `AGENTS.md`, `docs/ARQUITECTURA.md`, `docs/RECORRIDO-DEL-CODIGO.md`, `src/shared/ipc.ts`, `HISTORIAL.md`.
+**Aprendido:** un documento de arquitectura envejece por sus listas —estado, archivos y catálogo—, no solo por sus párrafos.
 **Commits:** —
 
 ### 2026-12-15 — Tests de la captura y del medidor de micrófono · test

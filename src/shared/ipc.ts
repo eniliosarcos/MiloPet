@@ -94,7 +94,7 @@ export const CHANNELS = {
 /** Qué está haciendo Milo en este momento. Mueve la animación y la burbuja. */
 export type MascotState = 'idle' | 'listening' | 'thinking' | 'acting' | 'asking' | 'error';
 
-/** Ajustes que se guardan en `app.getPath('userData')/config.json`. */
+/** Ajustes que se guardan en `config.json`, dentro de la carpeta de Milo. */
 export interface MiloConfig {
   hotkey: string;
   /**
@@ -105,16 +105,16 @@ export interface MiloConfig {
   /**
    * Ruta absoluta del archivo del léxico.
    *
-   * Ausente significa "el sitio por defecto" (Documentos\Milo\lexicon.json). El
-   * puntero vive aquí, y no junto al archivo, porque si viviera al lado, mover
-   * el archivo se llevaría el puntero consigo y no habría forma de encontrarlo.
+   * Ausente significa "el sitio por defecto" (Documentos\Milo\lexicon.json). Se
+   * conserva para que la mudanza la reescriba en un solo sitio; la carpeta de
+   * Milo se decide fuera, en `location.json`, porque un config no puede decir
+   * dónde está el config.
    */
   lexiconPath?: string;
   /**
-   * Calibración del micrófono. **Ausente significa «nunca se calibró»**, que es
-   * justo la señal que necesitará el aviso del primer arranque —todavía no
-   * existe—: por eso no lleva valor en `DEFAULTS`. El número no vive suelto
-   * porque lleva dentro el micro que lo midió; ver `MicCalibration`.
+   * Calibración del micrófono. **Ausente significa «nunca se calibró»**; por eso
+   * no lleva valor en `DEFAULTS`. El número no vive suelto porque lleva dentro
+   * el micro que lo midió; ver `MicCalibration`.
    */
   micCalibration?: MicCalibration;
 
@@ -159,9 +159,9 @@ export interface MicCalibration {
   /** ISO de cuándo se midió, para saber si el número es viejo. */
   calibratedAt: string;
   /**
-   * ISO de cuándo se avisó en este micro: existe para que el aviso del primer
-   * arranque no se repita cada vez que Milo abre. Hoy se guarda y nadie lo lee
-   * todavía — el aviso es la pieza siguiente del corte 5.1.
+   * ISO heredado de un aviso anterior. Se conserva al guardar la calibración,
+   * pero el aviso actual no lo consume: se muestra siempre que el recorte no se
+   * aplica y la frase vuelve vacía.
    */
   promptedAt?: string;
   /**

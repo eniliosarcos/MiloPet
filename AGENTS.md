@@ -12,13 +12,18 @@ decisiones están en `docs/ARQUITECTURA.md`.
 - La fase actual está en la última entrada de `HISTORIAL.md`. Compruébala; no la recuerdes.
 - No afirmes que algo funciona porque lo dice un documento: abre el archivo o ejecuta la comprobación.
 - Lo simulado se marca `SIMULADO` en el código y se dice en la respuesta. Hoy no
-  hay cerebro conversacional —no hay LLM—, pero sí manos: Milo abre webs,
-  `http`/`https` y solo eso, abre programas instalados del usuario —los busca en el
-  menú Inicio y en las bibliotecas de Steam, y ofrece una lista cuando hay varios
-  parecidos—, se mueve entre pantallas y aprende nombres en un léxico que, por
-  defecto, vive en la carpeta de Milo (`Documentos\Milo`). En esa misma carpeta viven
-  también los ajustes, la clave cifrada y `log-errors.log`, el registro de lo que oyó
-  y lo que hizo; fuera solo queda el puntero `location.json` en AppData.
+  hay cerebro conversacional —no hay LLM—, pero sí manos: Milo abre webs
+  `http`/`https`, abre programas instalados del usuario —los busca en el menú
+  Inicio y en las bibliotecas de Steam, y ofrece una lista cuando hay varios
+  parecidos—, se mueve entre pantallas, cierra ventanas y pestañas por nombre con
+  UI Automation, controla la sesión de medios del sistema (pausa, reanuda,
+  siguiente, anterior y qué suena) y programa o cancela el apagado con un minuto de
+  gracia por defecto. Qué apps puede controlar se decide en Ajustes →
+  Reproductores: una app sin decidir se pregunta y un «no» queda bloqueado.
+- Milo aprende nombres en un léxico que, por defecto, vive en la carpeta de Milo
+  (`Documentos\Milo`). En esa misma carpeta viven también los ajustes, la clave
+  cifrada y `log-errors.log`, el registro de lo que oyó y lo que hizo; fuera solo
+  queda el puntero `location.json` en AppData.
 
 ## Límites de seguridad (no negociables)
 

@@ -88,7 +88,7 @@ router o HTTP, se registran aquí.
 Ya no es el archivo más importante del renderer: el bucle se mudó a
 `src/app/core/interaction/interaction.ts` en cuanto dejó de ser una cadena de
 `setTimeout` y pasó a depender del micrófono. `app.ts` es **la ventana**, y hace
-tres cosas:
+cuatro cosas:
 
 1. Escucha el atajo y se lo pasa al bucle.
 2. Le dice al proceso main si la ventana debe aceptar clics.
@@ -110,7 +110,7 @@ tres cosas:
 ```
 idle ──(atajo)──► listening ──► thinking ──► idle
                      │              │
-                     │              └──► asking ──(sí)──► ejecuta ──► idle
+                     │              └──► asking ──(sí / elegir)──► acting ──► idle
                      │                        └──(no, cancela o 8 s)──► idle
                      └──(silencio)──► idle
 
@@ -132,15 +132,15 @@ El reparto entre real y simulado, que es lo que hay que tener claro:
   nada, a los 6 s vuelve a `idle` sin mensaje.
 - **`thinking` ya es real.** Dura lo que tarde Deepgram en transcribir. No hay LLM
   detrás: lo que sigue es la gramática, y eso es instantáneo y local.
-- **`acting` está sin uso.** Abrir una web o un programa tarda milisegundos, así
-  que la orden se ejecuta y la burbuja cuenta lo que pasó. El estado queda
-  reservado para trabajo que de verdad tarde (decisión 8 de `ARQUITECTURA.md`).
+- **`acting` cubre una confirmación.** Abrir una web o un programa tarda
+  milisegundos y no pasa por él, pero un «sí» o una elección de lista sí: la
+  pregunta se retira y el personaje anima mientras la acción termina (decisión 8
+  de `ARQUITECTURA.md`).
 - **`asking` es una espera, no un fallo.** Milo hizo una pregunta con una acción
   detrás y tiene el micrófono abierto para oír la respuesta.
 
-El comentario `SIMULADO` en el código marca lo que todavía no existe, para que
-nadie confunda la demo con la funcionalidad. Hoy queda poco: lo simulado es un
-cerebro conversacional, no el oído ni las manos.
+No queda ninguna marca `SIMULADO` en `src/`: el oído y las manos son reales. Lo
+que no existe es el cerebro conversacional —no hay LLM— ni la voz de salida.
 
 ### De una frase a algo que pasó: `core/orders/`
 
@@ -156,7 +156,8 @@ cerebro conversacional, no el oído ni las manos.
 2. **`shared/actions.ts`** valida el resultado. No arregla nada: una URL sin
    esquema o un `.bat` no se convierten en acción.
 3. **`milo.execute(action)`** cruza al main, donde `electron/executor.ts` abre la
-   web, lanza el programa o mueve la ventana.
+   web, lanza el programa, mueve la ventana, cierra ventanas o pestañas, controla
+   medios o programa/cancela el apagado.
 
 Cuando la gramática no llega a una acción, el objeto devuelto no es un error sino
 un motivo (`unknown-target`, `missing-target`, `unsupported-verb`,
@@ -188,6 +189,10 @@ El umbral de una respuesta **no se deriva del suelo**: quien contesta en el acto
 habla durante la calibración, así que el suelo medido es su propia voz y el umbral
 quedaba por encima de lo que tenía que oír. Se abre en el mínimo audible y decide la
 tabla cerrada (D44).
+
+Límite abierto (corte 6.1): con audio del altavoz, el micrófono puede abrir con el
+ruido y el proveedor devolver texto vacío. El umbral fijo de 0,012 no distingue ese
+ruido de una respuesta; derivarlo del suelo o aislar el altavoz está aún por decidir.
 
 El tope es **total**, no de la espera: quien empieza a hablar a los 7,9 s se queda
 sin terminar, y eso es correcto, porque nadie pidió esa escucha. La acción no se
@@ -267,10 +272,18 @@ que es un componente raíz distinto: `src/main.ts` mira la query y arranca `App`
 `Settings`. Esa es la razón de que la ventana de ajustes no abra el micrófono ni
 se suscriba al atajo: no instancia la mascota.
 
-Esa misma ventana tiene dos secciones: «Voz a texto», con la clave, y «Lo que Milo
-entiende», con la ruta del archivo y su «Cambiar ubicación», la lista de lo
-aprendido con su «Quitar», los diez destinos de fábrica y el alta de un alias
-nuevo. Los dos selectores —programa y carpeta— son diálogos nativos del main
+Esa misma ventana tiene cinco pestañas:
+
+- **Voz**: la clave de Deepgram y su estado.
+- **Micrófono**: la prueba en vivo, la ganancia y la calibración guardada con el
+  dispositivo que la midió.
+- **Lo que entiende**: la lista de lo aprendido con su «Quitar», los diez destinos
+  de fábrica y el alta de un alias nuevo.
+- **Dónde guarda**: la carpeta de Milo y su «Cambiar ubicación».
+- **Reproductores**: una casilla por app; marcada significa que Milo puede
+  controlarla y desmarcada que está bloqueada.
+
+Los dos selectores —programa y carpeta— son diálogos nativos del main
 (`pickApp`, `pickFolder`) y devuelven una ruta o `null`: el renderer nunca toca el
 disco, y por eso un script de verificación no puede pulsarlos (llama al canal que
 usa el botón).
@@ -436,10 +449,13 @@ breve y se va. Un asistente que habla cada dos minutos termina silenciado.
 Define tres cosas:
 
 1. `CHANNELS` — los nombres de los canales IPC, como constantes.
-2. Los tipos (`MascotState`, `MiloConfig`, `HotkeyRegistration`, los de voz —
-   `SttStatus`, `SttFailure`, `SpeechClip`, `TranscribeResult`, `SetKeyResult`— y
-   los de la fase 3: `ActionResult`, `LexiconEntry`, `LexiconDraft`,
-   `LexiconLocation`).
+2. Los tipos de cada capacidad: estado y configuración (`MascotState`,
+   `MiloConfig`, `HotkeyRegistration`), voz (`SttStatus`, `SttFailure`, `SpeechClip`,
+   `TranscribeResult`, `SetKeyResult`), léxico y resultados (`ActionResult`,
+   `LexiconEntry`, `LexiconDraft`, `LexiconLocation`), índice instalado
+   (`InstalledApp`), accesibilidad (`WindowSnapshot`, `DialogSnapshot`), medios
+   (`MediaSessionSnapshot`, `MediaAppPreference`), micrófono (`MicCalibration`) y
+   diagnóstico (`DiagnosticRecord`).
 3. `MiloBridge` — la interfaz de lo que el renderer puede hacer.
 
 Las acciones no se declaran aquí: viven en `shared/actions.ts`, que es la puerta
@@ -477,12 +493,13 @@ En orden:
 
 1. `requestSingleInstanceLock()` — si ya hay un Milo abierto, este se cierra.
    Dos instancias pelearían por el mismo atajo global.
-2. `registerIpc()` — conecta cada canal con su handler. Incluye la voz
-   (`transcribe`, `getSttStatus`, `setSttKey`, `clearSttKey`), que es donde se
-   lee la clave cifrada y se llama a Deepgram; la ejecución (`execute`, que
-   vuelve a validar antes de actuar); y el léxico (`get-lexicon`,
-   `add-lexicon-entry`, `remove-lexicon-entry`, `pick-app`, `pick-folder`,
-   `lexicon-location` y `set-lexicon-location`).
+2. `registerIpc()` — conecta cada canal con su handler: voz (`transcribe`,
+   `getSttStatus`, `setSttKey`, `clearSttKey`), ejecución (`execute`, que vuelve a
+   validar antes de actuar), configuración y calibración, atajo, léxico y carpeta
+   (`get-lexicon`, `add-lexicon-entry`, `remove-lexicon-entry`, `undo-learn`,
+   `pick-app`, `pick-folder`, `lexicon-location`, `set-lexicon-location`), índice
+   instalado, ventanas y pestañas, sesiones de medios y preferencia por app,
+   diagnóstico, arrastre, apertura de ajustes y cierre de la app.
 3. `createMascotWindow()` — crea la ventana y cierra sus permisos.
 4. `startHotkey()` — registra el atajo guardado.
 
@@ -562,9 +579,11 @@ recibe de vuelta (ver la sección 3).
 ### `executor.ts` — las manos
 
 Recibe una acción **ya validada** y la ejecuta. La validación no se repite aquí a
-propósito: una sola puerta, un solo sitio donde equivocarse. Y no hay shell de por
-medio —`shell.openExternal` y `shell.openPath` hablan con el sistema, no con
-`cmd`—, así que una ruta no puede convertirse en un comando.
+propósito: una sola puerta, un solo sitio donde equivocarse. El ejecutor no
+construye comandos: `shell.openExternal` y `shell.openPath` hablan con el sistema,
+no con `cmd`, así que una ruta no puede convertirse en un comando. Para cerrar
+ventanas y controlar medios delega en `accessibility.ts` y `media.ts`, que lanzan
+guiones fijos de PowerShell; el texto del usuario nunca entra en ellos.
 
 Dos trampas que ya costaron tiempo:
 
@@ -593,7 +612,34 @@ delante lo que las apps tengan sin guardar (D55). El código de salida se lee: `
 hecho y `1116` es «no había nada programado», que no es un fallo sino la verdad que
 hay que decir.
 
-### `vdf.ts` y `steam.ts` — leer lo que Steam escribe
+### `accessibility.ts` — ventanas y pestañas de verdad
+
+Node no habla COM, así que este módulo lanza un guion fijo de UI Automation con
+`execFile` y `-EncodedCommand`. El guion viaja codificado porque dentro del
+instalador el código vive en un asar, que PowerShell no lee como un `.ps1`. La
+salida se fuerza a UTF-8: sin eso, los acentos llegan partidos y el emparejamiento
+por título miente (D52).
+
+El renderer manda índices, nunca nombres; el main relee las ventanas, comprueba que
+el título de la posición sigue siendo el mismo y solo entonces invoca el cierre.
+`WindowPattern.Close()` es la petición del botón de cerrar, no un matar: la app
+puede preguntar y el resultado `blocked` se dice. Una ventana con varias pestañas
+se cierra con ellas, y la respuesta cuenta cuántas se llevó.
+
+### `media.ts` — la sesión de medios del sistema
+
+SMTC es WinRT y Node no habla WinRT. Como en accesibilidad, el puente es un guion
+fijo por `-EncodedCommand`, con UTF-8 forzado y argumentos nuestros: índices y
+nombres de método, nunca texto dictado. El guion envuelve las operaciones
+asíncronas de WinRT para que PowerShell 5.1 pueda esperarlas.
+
+`TryPlayAsync`, `TryPauseAsync`, `TrySkipNextAsync` y `TrySkipPreviousAsync` no
+alternan: cada verbo llama a su método. Antes de controlar, el main comprueba que
+la sesión sigue siendo la misma por app, título y artista; si cambió, contesta
+`changed` en vez de tocar otra cosa. El `appId` de un navegador es un hash, así que
+el nombre visible se resuelve contra `Get-StartApps` solo para enseñarlo.
+
+### `src/shared/vdf.ts` y `src/shared/steam.ts` — leer lo que Steam escribe
 
 Steam no guarda los juegos en el registro: los guarda en dos textos (D27).
 `libraryfolders.vdf` dice qué bibliotecas hay y cada `appmanifest_<appid>.acf`
@@ -620,9 +666,10 @@ pide cambios por IPC, así que no hay dos escritores posibles.
 
 Tres decisiones que viven aquí:
 
-- **El puntero va en `config.json`, el contenido en la carpeta elegida.** Si el
-  puntero estuviera al lado del archivo, mover el archivo se lo llevaría consigo y
-  no habría forma de encontrarlo.
+- **El puntero de la carpeta va en `location.json`, fuera de ella.** Vive en
+  `%APPDATA%\milo-pet`: un config no puede decir dónde está el config. El contenido
+  está en la carpeta elegida y `config.json` conserva `lexiconPath` para que la
+  mudanza reescriba la ruta en un solo sitio.
 - **Mover es una secuencia**: escribir en el destino, releerlo, apuntar y solo
   entonces borrar el anterior. Un corte a mitad deja dos copias; nunca cero.
 - **No se fusiona.** Si el destino ya tiene un `lexicon.json`, se avisa y no se
@@ -686,7 +733,7 @@ datos del usuario.
 9. core/orders/orders.ts     gramática (verbo + objeto) → catálogo → acción
         │                    si duda: state = 'asking' y pregunta con la acción dentro
         ▼
-10. milo.execute(action)     IPC → electron/executor.ts → web, programa, juego, pantalla o apagado
+10. milo.execute(action)     IPC → electron/executor.ts → abrir, mover, cerrar, medios o apagado
         │
         ▼
 11. state = 'idle'           la burbuja dice qué pasó ("Abriendo youtube.com")
