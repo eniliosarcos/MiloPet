@@ -529,6 +529,18 @@ export function parseCommand(
   /** La palabra dictada, cuando hubo que partirla para encontrar el verbo. */
   let spoken: string | undefined;
 
+  // «El siguiente.»: el dictado mete el artículo delante del verbo, y antes eso
+  // contestaba «No te entendí» a una frase clarísima (medido el 2026-12-14). Se
+  // mira la palabra de después solo si la primera es un artículo, y solo para
+  // verbos de verdad: «el dos» sigue siendo una respuesta de lista, no una orden.
+  if (!verb && tokens.length > 1 && LEADING_ARTICLES.has(tokens[0] ?? '')) {
+    const afterArticle = matchVerb(tokens[1] ?? '');
+    if (afterArticle !== undefined) {
+      verb = afterArticle;
+      rest = tokens.slice(2);
+    }
+  }
+
   // Sin verbo al principio, puede que venga pegado al objeto.
   if (!verb && tokens.length > 0) {
     const glued = splitGluedVerb(tokens[0]);

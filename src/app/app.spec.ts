@@ -2215,4 +2215,35 @@ describe('App', () => {
       expect(findBubble(fixture)?.textContent).toContain('No había ningún apagado programado.');
     });
   });
+
+  it('«El siguiente.» con el artículo delante salta de canción', async () => {
+    fake.setMediaSessions([
+      {
+        appId: 'Spotify.exe',
+        appName: 'Spotify',
+        title: 'Believe',
+        artist: 'Trivecta',
+        album: '',
+        status: 'playing',
+        canPlay: false,
+        canPause: true,
+        canNext: true,
+        canPrevious: true,
+      },
+    ]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+    fake.respond('El siguiente.');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'next' }]);
+  });
 });

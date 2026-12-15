@@ -393,6 +393,10 @@ describe('parseCommand', () => {
     expect(parse('sigue')).toEqual({ kind: 'media', command: 'next' });
     expect(parse('vuelve a la anterior')).toEqual({ kind: 'media', command: 'previous' });
     expect(parse('anterior')).toEqual({ kind: 'media', command: 'previous' });
+    // El dictado mete el artículo delante del verbo (medido el 2026-12-14).
+    expect(parse('el siguiente')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('la siguiente canción')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('el anterior')).toEqual({ kind: 'media', command: 'previous' });
   });
 
   it('entiende «qué suena» como una pregunta, no como un verbo', () => {
