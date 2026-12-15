@@ -8,6 +8,14 @@ Hasta el 2026-11-03 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 
 ## Historial
 
+### 2026-12-15 — «Qué suena» no deja que una pausa tape lo que está sonando · fix
+
+**Qué:** «¿Qué suena?» mira primero lo que está reproduciendo (activado o bloqueado) y solo después lo pausado; si lo que suena está bloqueado, lo dice: «Suena Firefox, pero está bloqueado en Ajustes.».
+**Por qué:** con Spotify activo en pausa y Firefox sonando (bloqueado), contestaba «En pausa: … Spotify.» y ocultaba lo que sonaba. Medido el 2026-12-15.
+**Tocó:** `src/app/core/orders/orders.ts` y su spec.
+**Aprendido:** es la misma lección que «pausa»: lo que está en pausa no puede tapar a lo que suena, y lo bloqueado se nombra cuando es lo único que hay.
+**Commits:** `571c465`
+
 ### 2026-12-15 — Las preguntas de medios dicen la app, no el título entero · fix
 
 **Qué:** «Suena X. ¿Lo controlo?» usa el nombre de la app (o el título recortado a 40 si no hay app); «qué suena» recorta títulos largos con puntos suspensivos.
