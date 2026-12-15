@@ -599,4 +599,41 @@ describe('Orders.run con reproducción', () => {
 
     expect(report.message).toBe('Lo que sonaba cambió. No toqué nada.');
   });
+
+  it('la pregunta de una app sin decidir dice la app, no el título entero', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session({
+          appId: 'Chrome',
+          appName: 'Google Chrome',
+          title: 'El nuevo programador: Aprende a programar con IA desde cero en 2026',
+          artist: 'MoureDev by Brais Moure',
+          pref: undefined,
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('pausa');
+
+    expect(report.state).toBe('asking');
+    expect(report.message).toBe('Suena Google Chrome. ¿Lo controlo?');
+  });
+
+  it('«qué suena» recorta un título larguísimo para que quepa en la burbuja', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session({
+          title: 'El nuevo programador: Aprende a programar con IA desde cero en 2026',
+          artist: '',
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('que suena');
+
+    expect(report.message).toContain('…');
+    expect(report.message).not.toContain('desde cero en 2026');
+  });
 });

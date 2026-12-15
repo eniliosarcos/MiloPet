@@ -753,7 +753,7 @@ export class Orders {
         if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
 
         return {
-          message: `Suena ${mediaLabel(only.session)}. ¿Lo controlo?`,
+          message: `Suena ${promptName(only.session)}. ¿Lo controlo?`,
           state: 'asking',
           confirm: mediaPrompt(only, command),
         };
@@ -840,7 +840,7 @@ export class Orders {
         const only = blockedPlaying[0];
         if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
         return {
-          message: `Suena ${mediaLabel(only)}, pero está bloqueado en Ajustes.`,
+          message: `Suena ${promptName(only)}, pero está bloqueado en Ajustes.`,
           state: 'done',
         };
       }
@@ -1306,13 +1306,18 @@ function mediaRefusal(command: MediaCommand): string {
   }
 }
 
+/** Recorta un título para la burbuja: 40 caracteres y puntos suspensivos. */
+function shortTitle(title: string): string {
+  const limit = 40;
+  return title.length <= limit ? title : `${title.slice(0, limit - 1).trimEnd()}…`;
+}
+
 /** La canción, con artista si lo hay. Sin título, el nombre de la app. */
 function mediaMention(session: MediaSessionSnapshot): string {
   if (session.title.length === 0) return displayAppName(session) ?? 'algo';
 
-  return session.artist.length > 0
-    ? `«${session.title}», de ${session.artist}`
-    : `«${session.title}»`;
+  const title = shortTitle(session.title);
+  return session.artist.length > 0 ? `«${title}», de ${session.artist}` : `«${title}»`;
 }
 
 /** La frase de «qué suena» para una sola sesión, con la app cuando se puede leer. */
@@ -1346,6 +1351,22 @@ function mediaDescription(session: MediaSessionSnapshot): string {
  * ¿La sesión responde a lo dictado? Mira app, título y artista, porque «reanuda
  * Spotify» nombra la app y «reanuda Believe» nombra la canción.
  */
+/**
+ * El nombre para la pregunta de una app sin decidir: la app, no el título del
+ * video.
+ *
+ * «Suena El nuevo programador: Aprende a programar con IA desde cero en 2026 —
+ * MoureDev by Brais Moure (Google Chrome). ¿Lo controlo?» llenaba la burbuja
+ * (medido el 2026-12-15). Para decidir si confías en la app basta su nombre; sin
+ * nombre, el título recortado.
+ */
+function promptName(session: MediaSessionSnapshot): string {
+  const app = displayAppName(session);
+  if (app !== undefined) return app;
+  if (session.title.length > 0) return shortTitle(session.title);
+  return 'algo';
+}
+
 /**
  * La opción que activa una app sin decidir y, de paso, la controla (5.3).
  *
