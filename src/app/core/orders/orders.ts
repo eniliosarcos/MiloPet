@@ -734,9 +734,10 @@ export class Orders {
       }
 
       const [only] = activePending;
-      return only === undefined
-        ? { message: 'No hay nada sonando.', state: 'failed' }
-        : this.control(only.session, only.index, command, detail);
+      if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
+
+      const report = await this.control(only.session, only.index, command, detail);
+      return withBlockedNote(report, command, blocked);
     }
 
     // Nada activo con trabajo pendiente: si hay algo sin decidir que sí lo
@@ -1365,6 +1366,34 @@ function mediaDescription(session: MediaSessionSnapshot): string {
  * ¿La sesión responde a lo dictado? Mira app, título y artista, porque «reanuda
  * Spotify» nombra la app y «reanuda Believe» nombra la canción.
  */
+/**
+ * Añade a la respuesta de un control la nota de que algo bloqueado sigue
+ * sonando (5.3).
+ *
+ * Solo para `pausa`: es el único control en el que la persona espera que el
+ * sonido deje de oírse. Si además de la app activa hay otra bloqueada sonando,
+ * «Pausado.» a secas haría pensar que se calló todo; se dice cuál sigue sonando
+ * y dónde se activa. Para el resto de controles no hace falta: la otra app iba a
+ * seguir sonando igual.
+ */
+function withBlockedNote(
+  report: OrderReport,
+  command: MediaCommand,
+  blocked: readonly { readonly session: MediaSessionSnapshot; readonly index: number }[],
+): OrderReport {
+  if (command !== 'pause' || report.state !== 'done') return report;
+
+  const playing = blocked.filter((candidate) => candidate.session.status === 'playing');
+  if (playing.length === 0) return report;
+
+  const note =
+    playing.length === 1
+      ? `${promptName(playing[0]!.session)} sigue sonando, pero está bloqueado en Ajustes.`
+      : 'Hay algo más sonando, pero está bloqueado en Ajustes.';
+
+  return { ...report, message: `${report.message} ${note}` };
+}
+
 /**
  * El nombre para la pregunta de una app sin decidir: la app, no el título del
  * video.

@@ -642,6 +642,28 @@ describe('Orders.run con reproducción', () => {
     expect(report.message).toBe('Firefox está bloqueado en Ajustes.');
   });
 
+  it('al pausar la activa avisa de la bloqueada que sigue sonando', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session(),
+        session({
+          appId: '308046B0AF4A39CB',
+          appName: 'Firefox',
+          title: 'Video',
+          artist: '',
+          pref: 'blocked',
+          canPause: true,
+        }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('pausa');
+
+    expect(executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+    expect(report.message).toBe('Pausado. Firefox sigue sonando, pero está bloqueado en Ajustes.');
+  });
+
   it('«qué suena» no deja que una activa en pausa tape a una bloqueada que suena', async () => {
     // Medido el 2026-12-15: con Spotify en pausa y Firefox sonando pero
     // bloqueado, «¿Qué suena?» contestaba «En pausa: … Spotify.»
