@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import type { MiloAction } from '../shared/actions';
 import type { DiagnosticRecord } from '../shared/diagnostics';
 import type {
+  ActionFailure,
   HotkeyRegistration,
   MiloBridge,
   SpeechClip,
@@ -13,6 +14,7 @@ import type {
 import type { InstalledApp } from '../shared/installed';
 import type { LexiconEntry } from '../shared/lexicon';
 import { applyEntry, checkEntry, undoLearn } from '../shared/lexicon';
+import type { MediaSessionSnapshot } from '../shared/media';
 import { App } from './app';
 import {
   VOICE,
@@ -45,6 +47,8 @@ function createFakeBridge() {
   let settingsOpened = 0;
   /** Acciones que el bucle mandó ejecutar, en orden. */
   const executed: MiloAction[] = [];
+  /** Fallo que devolverá la próxima ejecución; `null` es «salió bien». */
+  let executeFailure: ActionFailure | null = null;
   /** Transcripción pendiente: la resuelve el test con `respond` o `reject`. */
   /**
    * Transcripciones pendientes, en orden.
@@ -71,6 +75,8 @@ function createFakeBridge() {
   let lexiconSeed: LexiconEntry[] = [];
   /** Lo que el renderer mandó al archivo de diagnóstico, en orden. */
   const diagnosed: DiagnosticRecord[] = [];
+  /** Las sesiones de medios que el falso dice que existen. */
+  let media: MediaSessionSnapshot[] = [];
 
   const bridge: MiloBridge = {
     onHotkey(handler) {
@@ -108,6 +114,10 @@ function createFakeBridge() {
       // por accesibilidad se prueba en `accessibility.spec.ts` y en la ventana.
       return [];
     },
+    async listMediaSessions() {
+      // Sin sesiones de medios: lo que suena no es asunto de esta capa.
+      return media;
+    },
     async diagnose(record) {
       diagnosed.push(record);
       return true;
@@ -126,7 +136,9 @@ function createFakeBridge() {
     },
     async execute(action) {
       executed.push(action);
-      return { ok: true };
+      return executeFailure === null
+        ? { ok: true }
+        : { ok: false as const, failure: executeFailure };
     },
     transcribe(clip) {
       transcriptionCount += 1;
@@ -202,6 +214,10 @@ function createFakeBridge() {
     executed,
     diagnosed,
     pressHotkey: () => press?.(),
+    /** La próxima ejecución del puente devuelve este fallo una vez. */
+    failNextExecute(failure: ActionFailure) {
+      executeFailure = failure;
+    },
     setStartupHotkey(failure: HotkeyRegistration | null) {
       startupHotkey = failure;
     },
@@ -238,6 +254,9 @@ function createFakeBridge() {
     },
     reject(failure: SttFailure) {
       pendingAnswers.shift()?.({ ok: false, failure });
+    },
+    setMediaSessions(sessions: MediaSessionSnapshot[]) {
+      media = sessions;
     },
   };
 }
@@ -1002,6 +1021,83 @@ describe('App', () => {
         expect.objectContaining({ event: 'speech', failure: 'empty', gain: 1 }),
       ]),
     );
+  });
+
+  it('reintenta el audio vacío antes de pedir que lo repitas', async () => {
+    // Medido el 2026-12-04: 7 de 17 intentos volvieron vacíos con audio bueno.
+    // El audio ya está capturado, así que se reintenta una vez.
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fixture.detectChanges();
+
+    // Primera pasada vacía; la segunda —la que ya existía para D39— sí oye.
+    fake.respondOnce('   ');
+    await flush();
+    fake.respond('abre youtube');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.transcriptions).toBe(2);
+    expect(fake.executed).toEqual([{ kind: 'openUrl', url: 'https://youtube.com' }]);
+    expect(findBubble(fixture)?.textContent).not.toContain('No te oí bien');
+  });
+
+  it('elige la fila de la lista por su nombre, no solo por el número', async () => {
+    // Medido el 2026-12-04: se dijo «spotify» en vez de «el 2» y la lista no
+    // supo qué hacer. Con la etiqueta diciendo el programa, el nombre es natural.
+    fake.setMediaSessions([
+      {
+        appId: '308046B0AF4A39CB',
+        appName: 'Firefox',
+        title: '(1) WhatsApp',
+        artist: '',
+        album: '',
+        status: 'playing',
+        canPlay: false,
+        canPause: true,
+        canNext: false,
+        canPrevious: false,
+      },
+      {
+        appId: 'Spotify.exe',
+        appName: 'Spotify',
+        title: 'Believe',
+        artist: 'Trivecta',
+        album: '',
+        status: 'playing',
+        canPlay: false,
+        canPause: true,
+        canNext: true,
+        canPrevious: true,
+      },
+    ]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fake.pressHotkey();
+    fixture.detectChanges();
+    voice.heard();
+    await flush();
+    fake.respond('pausa la canción');
+    await flush();
+    fixture.detectChanges();
+
+    expect(rowsOf(fixture)).toHaveLength(2);
+
+    voice.heard();
+    await flush();
+    fake.respond('spotify');
+    await flush();
+    fixture.detectChanges();
+
+    expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 1, command: 'pause' }]);
+    expect(findBubble(fixture)?.textContent).toContain('Pausado');
   });
 
   it('avisa en la burbuja en cuanto empieza a oír, sin esperar a transcribir', async () => {
@@ -1924,5 +2020,199 @@ describe('App', () => {
     } finally {
       history.replaceState({}, '', '/');
     }
+  });
+
+  describe('Apagar el equipo', () => {
+    /** Pulsa el atajo, suelta y dicta una orden: el camino completo del bucle. */
+    async function order(fixture: ComponentFixture<App>, text: string): Promise<void> {
+      fake.pressHotkey();
+      fixture.detectChanges();
+      voice.heard();
+      await flush();
+      fixture.detectChanges();
+      fake.respond(text);
+      await flush();
+      fixture.detectChanges();
+    }
+
+    /** Contesta a la pregunta abierta: se oye la respuesta y se transcribe. */
+    async function answer(fixture: ComponentFixture<App>, text: string): Promise<void> {
+      voice.heard(400);
+      await flush();
+      fixture.detectChanges();
+      fake.respond(text);
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('pregunta antes de apagar y no programa nada sin un sí', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el ordenador');
+
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Apago el equipo?');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('un «apaga» sin objeto pregunta por el equipo y no ejecuta nada', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga');
+
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Apago el equipo?');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('«apaga la música» pausa la reproducción y no pregunta por el equipo', async () => {
+      fake.setMediaSessions([
+        {
+          appId: 'Spotify.exe',
+          appName: 'Spotify',
+          title: 'Believe',
+          artist: 'Trivecta',
+          album: '',
+          status: 'playing',
+          canPlay: false,
+          canPause: true,
+          canNext: true,
+          canPrevious: true,
+        },
+      ]);
+
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga la música');
+
+      expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+      expect(findBubble(fixture)?.textContent).not.toContain('¿Apago el equipo?');
+    });
+
+    it('«apaga spotify» pausa Spotify si está sonando', async () => {
+      fake.setMediaSessions([
+        {
+          appId: 'Spotify.exe',
+          appName: 'Spotify',
+          title: 'Believe',
+          artist: 'Trivecta',
+          album: '',
+          status: 'playing',
+          canPlay: false,
+          canPause: true,
+          canNext: true,
+          canPrevious: true,
+        },
+      ]);
+
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga spotify');
+
+      expect(fake.executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+    });
+
+    it('«apaga spotify» con nada sonando lo dice y no apaga el equipo', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga spotify');
+
+      expect(findBubble(fixture)?.textContent).toContain('No tengo nada sonando en «spotify».');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('«apaga el equipo de música» no apaga: tiene dos lecturas', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo de música');
+
+      expect(findBubble(fixture)?.textContent).toContain('Eso no lo apago.');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('programa el apagado con un sí y anuncia cómo deshacerlo', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo');
+      await answer(fixture, 'sí');
+
+      expect(fake.executed).toEqual([{ kind: 'powerOff', minutes: 1 }]);
+      expect(findBubble(fixture)?.textContent).toContain('Se apagará en un minuto.');
+      expect(findBubble(fixture)?.textContent).toContain('cancela el apagado');
+    });
+
+    it('pregunta con el tiempo pedido y lo programa al confirmar', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo en 10 minutos');
+
+      expect(stateOf(fixture)).toBe('asking');
+      expect(findBubble(fixture)?.textContent).toContain('¿Apago el equipo en 10 minutos?');
+      expect(fake.executed).toEqual([]);
+
+      await answer(fixture, 'sí');
+
+      expect(fake.executed).toEqual([{ kind: 'powerOff', minutes: 10 }]);
+      expect(findBubble(fixture)?.textContent).toContain('Se apagará en 10 minutos.');
+    });
+
+    it('«en media hora» se pregunta y se programa como treinta minutos', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo en media hora');
+      await answer(fixture, 'sí');
+
+      expect(fake.executed).toEqual([{ kind: 'powerOff', minutes: 30 }]);
+      expect(findBubble(fixture)?.textContent).toContain('Se apagará en 30 minutos.');
+    });
+
+    it('un tiempo fuera de rango no apaga: pide que se diga de nuevo', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el equipo en 25 horas');
+
+      expect(findBubble(fixture)?.textContent).toContain('No entendí en cuánto tiempo.');
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('un no no programa ningún apagado', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'apaga el ordenador');
+      await answer(fixture, 'no');
+
+      expect(fake.executed).toEqual([]);
+    });
+
+    it('cancela el apagado sin preguntar', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      await order(fixture, 'cancela el apagado');
+
+      expect(fake.executed).toEqual([{ kind: 'cancelPowerOff' }]);
+      expect(findBubble(fixture)?.textContent).toContain('Cancelado. El equipo no se apagará.');
+    });
+
+    it('dice la verdad cuando no había nada programado', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      fake.failNextExecute('not-scheduled');
+      await order(fixture, 'cancelar el apagado');
+
+      expect(findBubble(fixture)?.textContent).toContain('No había ningún apagado programado.');
+    });
   });
 });

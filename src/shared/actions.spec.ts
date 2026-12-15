@@ -166,6 +166,73 @@ describe('parseAction', () => {
   });
 });
 
+describe('parseAction con reproducción', () => {
+  it('acepta un control de medios con índice y comando del catálogo', () => {
+    expect(parseAction({ kind: 'mediaControl', session: 0, command: 'pause' })).toEqual({
+      ok: true,
+      action: { kind: 'mediaControl', session: 0, command: 'pause' },
+    });
+  });
+
+  it('rechaza un comando que no está en el catálogo', () => {
+    for (const command of ['stop', 'PAUSE', 'toggle', '', null, 42]) {
+      expect(parseAction({ kind: 'mediaControl', session: 0, command })).toEqual({
+        ok: false,
+        rejection: 'media',
+      });
+    }
+  });
+
+  it('rechaza una sesión que no es un índice', () => {
+    for (const session of [-1, 1.5, '0', null, undefined]) {
+      expect(parseAction({ kind: 'mediaControl', session, command: 'next' })).toEqual({
+        ok: false,
+        rejection: 'media',
+      });
+    }
+  });
+});
+
+describe('parseAction con apagado', () => {
+  it('acepta programar y cancelar el apagado; sin minutos, es uno', () => {
+    expect(parseAction({ kind: 'powerOff' })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff', minutes: 1 },
+    });
+    expect(parseAction({ kind: 'powerOff', minutes: 10 })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff', minutes: 10 },
+    });
+    expect(parseAction({ kind: 'powerOff', minutes: 1440 })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff', minutes: 1440 },
+    });
+    expect(parseAction({ kind: 'cancelPowerOff' })).toEqual({
+      ok: true,
+      action: { kind: 'cancelPowerOff' },
+    });
+  });
+
+  it('rechaza un retardo fuera de un minuto a 24 horas', () => {
+    // Nunca un apagado instantáneo (`0`), ni cuenta atrás de días, ni un número
+    // que no es entero: se rechaza en la puerta y no se "arregla" por el camino.
+    for (const minutes of [0, -5, 1.5, '10', null, Number.NaN, 1441]) {
+      expect(parseAction({ kind: 'powerOff', minutes })).toEqual({
+        ok: false,
+        rejection: 'power',
+      });
+    }
+  });
+
+  it('ignora campos de más y descarta un nombre en mayúsculas', () => {
+    expect(parseAction({ kind: 'powerOff', minutes: 5, force: true, args: ['/f'] })).toEqual({
+      ok: true,
+      action: { kind: 'powerOff', minutes: 5 },
+    });
+    expect(parseAction({ kind: 'PowerOff' })).toEqual({ ok: false, rejection: 'kind' });
+  });
+});
+
 describe('normalizeUrl', () => {
   it('quita espacios de los extremos, como los que deja un dictado', () => {
     expect(normalizeUrl('  https://a.dev  ')).toBe('https://a.dev/');

@@ -86,6 +86,11 @@ function createBrowserBridge(): MiloBridge {
       // —«no hay ventanas»— y no un fallo: aquí no existe el puente, no está roto.
       return [];
     },
+    async listMediaSessions() {
+      // Aquí no hay sesión de medios del sistema: la lista vacía dice «nada
+      // suena», que es la verdad del navegador, no un error del puente.
+      return [];
+    },
     async diagnose() {
       // Sin proceso main no hay archivo al que escribir. Se contesta `false`
       // (no se guardó) en vez de fingir que sí.

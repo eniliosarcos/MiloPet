@@ -10,6 +10,7 @@ import type { MiloAction } from './actions';
 import type { DialogSnapshot, WindowSnapshot } from './accessibility';
 import type { DiagnosticRecord } from './diagnostics';
 import type { InstalledApp } from './installed';
+import type { MediaSessionSnapshot } from './media';
 import type {
   LearnReceipt,
   LexiconConflict,
@@ -40,6 +41,8 @@ export const CHANNELS = {
   installedApps: 'milo:installed-apps',
   /** renderer -> main: las ventanas abiertas ahora, con sus pestañas (UI Automation). */
   windows: 'milo:windows',
+  /** renderer -> main: las sesiones de medios del sistema (SMTC). */
+  mediaSessions: 'milo:media-sessions',
   /** renderer -> main: empieza un arrastre; el main fija el punto de origen. */
   dragStart: 'milo:drag-start',
   /** renderer -> main: ha habido movimiento; el main relee el cursor y mueve. */
@@ -243,7 +246,11 @@ export type ActionFailure =
   /** Se pidió cerrar y el elemento sigue ahí: la app está pidiendo confirmación. */
   | 'blocked'
   /** Esa app no expone el cierre de una pestaña suelta: no se pudo ni pedir. */
-  | 'no-tab';
+  | 'no-tab'
+  /** El sistema no aceptó programar o cancelar el apagado. */
+  | 'power'
+  /** Se pidió cancelar el apagado y no había ninguno programado (5.3g). */
+  | 'not-scheduled';
 
 /** Dónde quedó Milo al moverse: su número de pantalla y cuántas hay en total. */
 export interface ScreenPlacement {
@@ -361,6 +368,16 @@ export interface MiloBridge {
    * eso con «no pude mirar» convertiría un error en una respuesta.
    */
   listWindows(): Promise<readonly WindowSnapshot[]>;
+
+  /**
+   * Las sesiones de medios del sistema, ahora mismo (5.3f).
+   *
+   * Las lee el proceso main por SMTC; el renderer solo empareja y decide. Igual
+   * que `listWindows`: si el puente falla la promesa rechaza, porque una lista
+   * vacía significa «nada suena» y confundir eso con «no pude mirar» sería
+   * contestar una cosa por otra.
+   */
+  listMediaSessions(): Promise<readonly MediaSessionSnapshot[]>;
 
   /**
    * Cómo quedó el atajo de arranque. `null` significa "registrado bien".

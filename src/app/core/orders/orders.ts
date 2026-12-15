@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
-import type { CloseTarget, MiloAction } from '../../../shared/actions';
+import type { CloseTarget, MediaCommand, MiloAction } from '../../../shared/actions';
 import type { DiagnosticRecord } from '../../../shared/diagnostics';
 import { describeAction } from '../../../shared/diagnostics';
 import {
@@ -11,13 +11,14 @@ import {
 import type { ParsedCommand, CloseLevel } from '../../../shared/grammar';
 import {
   actionForDestination,
+  includesWords,
   nameScore,
   normalizePhrase,
-  numberValue,
   parseCommand,
 } from '../../../shared/grammar';
 import type { WindowSnapshot } from '../../../shared/accessibility';
 import type { InstalledApp } from '../../../shared/installed';
+import { displayAppName, mediaLabel, type MediaSessionSnapshot } from '../../../shared/media';
 import { rankInstalled } from '../../../shared/installed';
 import type { ActionResult } from '../../../shared/ipc';
 import type { LearnReceipt, LexiconEntry } from '../../../shared/lexicon';
@@ -173,7 +174,10 @@ function destinationKey(action: MiloAction): string {
 }
 
 /** Lo que no llegó a ser una acción. */
-type Miss = Exclude<ParsedCommand, { kind: 'action' }>;
+type Miss = Exclude<
+  ParsedCommand,
+  { kind: 'action' } | { kind: 'powerOff' } | { kind: 'cancelPowerOff' }
+>;
 
 /** Lo que se va anotando por el camino, para poder reconstruir la orden. */
 interface Detail {
@@ -281,6 +285,10 @@ export class Orders {
       detail.parsed !== undefined &&
       detail.parsed !== 'action' &&
       detail.parsed !== 'close' &&
+      detail.parsed !== 'media' &&
+      detail.parsed !== 'nowPlaying' &&
+      detail.parsed !== 'powerOff' &&
+      detail.parsed !== 'cancelPowerOff' &&
       report.state === 'failed';
 
     return missed ? { ...report, missed: true } : report;
@@ -297,6 +305,14 @@ export class Orders {
     detail.entries = this.learned().length;
 
     if (parsed.kind === 'close') return this.close(parsed, detail);
+
+    if (parsed.kind === 'media') return this.media(parsed.command, parsed.target, detail);
+
+    if (parsed.kind === 'nowPlaying') return this.nowPlaying(detail);
+
+    if (parsed.kind === 'powerOff') return this.powerOff(parsed.minutes, detail);
+
+    if (parsed.kind === 'cancelPowerOff') return this.cancelPowerOff(detail);
 
     // Lo que no se convierte en acción no se ejecuta: se contesta. Y en ese
     // camino el eco de lo oído no es un adorno, es el único diagnóstico que le
@@ -628,6 +644,134 @@ export class Orders {
     };
   }
 
+  /**
+   * «Pausa», «siguiente», «vuelve» (5.3f): mover la sesión de medios del sistema.
+   *
+   * La sesión no se dicta: se mira lo que suena. Con una sola que pueda atender el
+   * control se actúa; con varias se pregunta, igual que al cerrar. Lo que se manda
+   * al main es un **índice**, y el main comprueba que esa sesión sigue siendo la
+   * misma antes de tocarla.
+   */
+  private async media(
+    command: MediaCommand,
+    target: string | undefined,
+    detail: Detail,
+  ): Promise<OrderReport> {
+    let sessions: readonly MediaSessionSnapshot[];
+
+    try {
+      sessions = await this.milo.listMediaSessions();
+    } catch {
+      // Mirar y no poder se dice: una lista vacía sería «nada suena».
+      return { message: 'No pude mirar lo que suena.', state: 'failed' };
+    }
+
+    detail.target = target;
+
+    // Cada sesión viaja con **su** índice en la foto completa, y se filtra sobre
+    // esa pareja. Filtrar primero y numerar después renumera: si Firefox iba en el
+    // 0 y Spotify en el 1, «reanuda Spotify» mandaba el 0 y reanudaba Firefox
+    // (medido el 2026-12-04).
+    const entries = sessions.map((session, index) => ({ session, index }));
+
+    // Si se nombró a quién, se filtra antes de nada: «reanuda Spotify» no tiene
+    // por qué preguntar lo que ya dijo. Se mira la app, el título y el artista,
+    // así que también vale nombrar la canción.
+    const named =
+      target === undefined
+        ? entries
+        : entries.filter((candidate) => mediaNamed(candidate.session, target));
+
+    if (target !== undefined && named.length === 0) {
+      return { message: `No tengo nada sonando en «${target}».`, state: 'failed' };
+    }
+
+    const candidates = mediaCandidates(named, command);
+    detail.candidates = candidates.map((candidate) => mediaLabel(candidate.session));
+
+    if (sessions.length === 0) return { message: 'No hay nada sonando.', state: 'failed' };
+
+    // Existe la sesión pero ninguna deja hacer esto: se dice, no se finge.
+    if (candidates.length === 0) return { message: mediaRefusal(command), state: 'failed' };
+
+    // Todas ya están en el estado pedido: no hay nada que hacer ni que preguntar.
+    if (candidates.every((candidate) => mediaSatisfied(candidate.session, command))) {
+      return { message: mediaAlready(command), state: 'done' };
+    }
+
+    if (candidates.length > 1) {
+      return {
+        // Sin «N reproductores abiertos»: las filas ya dicen cuáles son y con qué
+        // programa. La pregunta sola es más amable y no miente con las pausadas.
+        message: '¿Cuál controlo?',
+        state: 'asking',
+        options: candidates.map((candidate) => ({
+          label: mediaLabel(candidate.session),
+          action: { kind: 'mediaControl' as const, session: candidate.index, command },
+        })),
+      };
+    }
+
+    const [only] = candidates;
+    if (only === undefined) return { message: 'No hay nada sonando.', state: 'failed' };
+
+    const action: MiloAction = { kind: 'mediaControl', session: only.index, command };
+    detail.action = describeAction(action);
+
+    let result: ActionResult;
+    try {
+      result = await this.milo.execute(action);
+    } catch {
+      // Un rechazo del puente no es una respuesta: sin esto el bucle se quedaría
+      // «escuchando» para siempre (medido el 2026-11-19 con el cierre).
+      return { message: `No pude controlar ${mediaLabel(only.session)}.`, state: 'failed' };
+    }
+
+    if (!result.ok) detail.failure = result.failure;
+
+    if (result.ok) return { message: mediaDone(command), state: 'done' };
+
+    if (result.failure === 'changed') {
+      return { message: 'Lo que sonaba cambió. No toqué nada.', state: 'failed' };
+    }
+
+    return { message: mediaRefusal(command), state: 'failed' };
+  }
+
+  /**
+   * «¿Qué suena?» (5.3f): contar la sesión, no controlarla.
+   *
+   * Solo cuentan las que están reproduciendo o en pausa: una sesión cerrada o
+   * parada no «suena», y decir lo contrario sería inventarse la respuesta.
+   */
+  private async nowPlaying(detail: Detail): Promise<OrderReport> {
+    let sessions: readonly MediaSessionSnapshot[];
+
+    try {
+      sessions = await this.milo.listMediaSessions();
+    } catch {
+      return { message: 'No pude mirar lo que suena.', state: 'failed' };
+    }
+
+    const audible = sessions.filter(
+      (session) => session.status === 'playing' || session.status === 'paused',
+    );
+    detail.candidates = audible.map(mediaLabel);
+
+    if (audible.length === 0) return { message: 'No hay nada sonando.', state: 'failed' };
+
+    if (audible.length === 1) {
+      const [only] = audible;
+      return {
+        message: only === undefined ? 'No hay nada sonando.' : mediaDescription(only),
+        state: 'done',
+      };
+    }
+
+    const parts = audible.map(mediaMention);
+    return { message: `Suenan ${audible.length}: ${parts.join(' y ')}.`, state: 'done' };
+  }
+
   private suggestInstalled(option: Option, heardTarget: string): OrderReport {
     // Un juego se anuncia como juego (D28): «¿Abro Counter-Strike?» no dice si
     // abre el juego o una carpeta, y esa duda cuesta más que una palabra.
@@ -656,6 +800,63 @@ export class Orders {
    * canónico del elegido, así que aprender sirve para esa variante y no para
    * las otras dos.
    */
+  /**
+   * «Apaga el equipo» (5.3g): preguntar y **no** ejecutar.
+   *
+   * Es lo único del catálogo sin vuelta atrás, así que la acción viaja ya
+   * resuelta dentro de la pregunta —misma regla que D6: un sí confirma lo que se
+   * preguntó, no lo que se recalcule después—. El minuto de gracia no se anuncia
+   * aquí, sino cuando ya está programado, junto a la frase que lo cancela.
+   */
+  private powerOff(minutes: number, detail: Detail): OrderReport {
+    const action: MiloAction = { kind: 'powerOff', minutes };
+    detail.action = describeAction(action);
+    const delay = formatDelay(minutes);
+
+    return {
+      message:
+        minutes === 1
+          ? '¿Apago el equipo? Te dejaré un minuto para arrepentirte.'
+          : `¿Apago el equipo en ${delay}? Podrás cancelarlo con «cancela el apagado».`,
+      state: 'asking',
+      confirm: {
+        label: minutes === 1 ? 'Apagar el equipo' : `Apagar el equipo en ${delay}`,
+        action,
+      },
+    };
+  }
+
+  /**
+   * «Cancela el apagado» (5.3g): deshacer sin preguntar.
+   *
+   * No hay confirmación porque no hay nada que confirmar: el usuario acaba de
+   * pedir que no se apague, y una pregunta extra sería frenar la única orden que
+   * corre contra el reloj. Si no había nada programado se dice, en vez de fingir
+   * una cancelación que no ocurrió.
+   */
+  private async cancelPowerOff(detail: Detail): Promise<OrderReport> {
+    const action: MiloAction = { kind: 'cancelPowerOff' };
+    detail.action = describeAction(action);
+
+    let result: ActionResult;
+    try {
+      result = await this.milo.execute(action);
+    } catch {
+      return { message: 'No pude cancelar el apagado.', state: 'failed' };
+    }
+
+    if (result.ok) return { message: 'Cancelado. El equipo no se apagará.', state: 'done' };
+
+    detail.failure = result.failure;
+    return {
+      message:
+        result.failure === 'not-scheduled'
+          ? 'No había ningún apagado programado.'
+          : 'No pude cancelar el apagado.',
+      state: 'failed',
+    };
+  }
+
   private suggestList(candidates: readonly Candidate[]): OrderReport {
     return {
       message: `Tengo ${candidates.length} parecidos. ¿Cuál abro?`,
@@ -886,39 +1087,153 @@ function closeCandidates(
 }
 
 /**
- * ¿Aparecen todas las palabras dictadas entre las palabras del nombre?
+ * Una sesión de medios y su posición en la foto que se le ofreció al usuario.
  *
- * Con la tolerancia de `nameScore`, no con igualdad: el Bloc de notas se llama
- * «Bloc» y quien dicta dice «block», y una letra de diferencia no puede dejar al
- * usuario sin poder cerrar lo que está viendo (medido el 2026-11-19: `parsed:
- * "close"` y `candidates: []` por esa única letra).
- *
- * La tolerancia escala con la longitud de lo dictado, igual que en el léxico, así
- * que «fig» no alcanza «figma» pero «block» sí alcanza «bloc».
+ * El índice no es adorno: la acción que viaja al main lleva **esa** posición, y
+ * con la lista filtrada sería otra. Ordenar y filtrar sin perder el original es
+ * lo que evita controlar la sesión equivocada.
  */
-function includesWords(label: string, wanted: readonly string[]): boolean {
-  // Se parte también por el punto: un título real llega como «prueba dos.txt» y
-  // si el punto mantiene «dos.txt» pegado, no hay token que comparar con «dos».
-  const words = normalizePhrase(label)
-    .split(/[.\s]+/)
-    .filter(Boolean);
-
-  return wanted.every((spoken) => words.some((word) => sameWord(spoken, word)));
+interface MediaCandidate {
+  readonly session: MediaSessionSnapshot;
+  readonly index: number;
 }
 
 /**
- * ¿Son el mismo token?
+ * Qué sesiones pueden atender un control, en el orden en que se ofrecen.
  *
- * Primero por valor cuando los dos son números —«2» y «dos» son lo mismo—, y
- * después por parecido. Comparar `2` con `dos` como letras dejaba sin cerrar
- * `prueba dos.txt` cuando se decía «prueba 2» (medido el 2026-11-19).
+ * Se prefiere la que está en el estado que importa —la que suena para pausar, la
+ * pausada para reanudar—: entre cinco sesiones abiertas, la que está sonando es
+ * la que la persona quiere. Si ninguna está en ese estado, se ofrecen todas las
+ * que admitan el control.
  */
-function sameWord(spoken: string, word: string): boolean {
-  const left = numberValue(spoken);
-  const right = numberValue(word);
-  if (left !== undefined && right !== undefined) return left === right;
+function mediaCandidates(
+  entries: readonly MediaCandidate[],
+  command: MediaCommand,
+): readonly MediaCandidate[] {
+  const applicable = entries.filter((candidate) => mediaCanHandle(candidate.session, command));
 
-  return nameScore(spoken, word) !== undefined;
+  const relevant = applicable.filter(
+    (candidate) => candidate.session.status === mediaRelevantStatus(command),
+  );
+
+  return relevant.length > 0 ? relevant : applicable;
+}
+
+/** El estado en el que una sesión es la candidata obvia para este control. */
+function mediaRelevantStatus(command: MediaCommand): MediaSessionSnapshot['status'] {
+  return command === 'play' ? 'paused' : 'playing';
+}
+
+/**
+ * ¿Admite esa sesión el control, o ya está en el estado pedido?
+ *
+ * Lo segundo cuenta: pausar algo ya pausado no es un fallo de la app, es que no
+ * hay nada que hacer, y eso se dice en vez de pedirle a la API que lo niegue.
+ */
+function mediaCanHandle(session: MediaSessionSnapshot, command: MediaCommand): boolean {
+  switch (command) {
+    case 'play':
+      return session.canPlay || session.status === 'playing';
+    case 'pause':
+      return session.canPause || session.status === 'paused';
+    case 'next':
+      return session.canNext;
+    case 'previous':
+      return session.canPrevious;
+  }
+}
+
+/** ¿La petición ya está cumplida? Solo tiene sentido para play y pause. */
+function mediaSatisfied(session: MediaSessionSnapshot, command: MediaCommand): boolean {
+  if (command === 'play') return session.status === 'playing';
+  if (command === 'pause') return session.status === 'paused';
+  return false;
+}
+
+function mediaDone(command: MediaCommand): string {
+  switch (command) {
+    case 'play':
+      return 'Reanudado.';
+    case 'pause':
+      return 'Pausado.';
+    case 'next':
+      return 'Siguiente.';
+    case 'previous':
+      return 'Anterior.';
+  }
+}
+
+function mediaAlready(command: MediaCommand): string {
+  switch (command) {
+    case 'play':
+      return 'Ya estaba sonando.';
+    case 'pause':
+      return 'Ya estaba en pausa.';
+    case 'next':
+    case 'previous':
+      return 'No hay nada que cambiar.';
+  }
+}
+
+function mediaRefusal(command: MediaCommand): string {
+  switch (command) {
+    case 'play':
+      return 'Esa app no deja reanudar.';
+    case 'pause':
+      return 'Esa app no deja pausar.';
+    case 'next':
+    case 'previous':
+      return 'Esa app no deja cambiar de canción.';
+  }
+}
+
+/** La canción, con artista si lo hay. Sin título, el nombre de la app. */
+function mediaMention(session: MediaSessionSnapshot): string {
+  if (session.title.length === 0) return displayAppName(session) ?? 'algo';
+
+  return session.artist.length > 0
+    ? `«${session.title}», de ${session.artist}`
+    : `«${session.title}»`;
+}
+
+/** La frase de «qué suena» para una sola sesión, con la app cuando se puede leer. */
+function mediaDescription(session: MediaSessionSnapshot): string {
+  const mention = mediaMention(session);
+  const app = session.title.length > 0 ? displayAppName(session) : undefined;
+  const withApp = app === undefined ? mention : `${mention}, en ${app}`;
+
+  return session.status === 'paused' ? `En pausa: ${withApp}.` : `Suena ${withApp}.`;
+}
+
+/**
+ * ¿La sesión responde a lo dictado? Mira app, título y artista, porque «reanuda
+ * Spotify» nombra la app y «reanuda Believe» nombra la canción.
+ */
+function mediaNamed(session: MediaSessionSnapshot, target: string): boolean {
+  const haystack = [displayAppName(session), session.title, session.artist]
+    .filter((part): part is string => part !== undefined && part.length > 0)
+    .join(' ');
+
+  return includesWords(haystack, normalizePhrase(target).split(' ').filter(Boolean));
+}
+
+/**
+ * El tiempo de una cuenta atrás en palabras: «un minuto», «10 minutos», «una
+ * hora», «una hora y media», «2 horas y 15 minutos».
+ *
+ * Los redondos se dicen redondos: si son 90 minutos, «una hora y media» se lee
+ * mejor que el número en segundos.
+ */
+function formatDelay(minutes: number): string {
+  if (minutes < 60) return minutes === 1 ? 'un minuto' : `${minutes} minutos`;
+
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourPart = hours === 1 ? 'una hora' : `${hours} horas`;
+
+  if (rest === 0) return hourPart;
+  if (rest === 30) return `${hourPart} y media`;
+  return `${hourPart} y ${rest} minutos`;
 }
 
 function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
@@ -937,17 +1252,31 @@ function describeMiss(parsed: Miss, heard: string, canonical?: string): string {
         ? '¿A qué pantalla?'
         : parsed.verb === 'close'
           ? '¿Qué cierro?'
-          : '¿Qué abro?';
+          : parsed.verb === 'cancel'
+            ? '¿Qué cancelo?'
+            : '¿Qué abro?';
 
     case 'close':
       // No se llega aquí: cerrar resuelve antes. Se contesta algo honesto por si
       // el día de mañana un camino nuevo lo deja caer en el mensaje genérico.
       return '¿Qué cierro?';
 
+    case 'media':
+      // No se llega aquí: los controles resuelven antes.
+      return '¿Qué controlo?';
+
+    case 'nowPlaying':
+      // Tampoco se llega: la pregunta resuelve antes.
+      return 'No pude mirar lo que suena.';
+
     case 'unsupported-verb':
-      return parsed.verb === 'shutdown'
-        ? 'Apagar el equipo no lo hago.'
-        : 'Eso todavía no lo hago.';
+      // «Apaga el equipo de música»: dos lecturas a la vez, no se apaga.
+      return parsed.verb === 'shutdown' ? 'Eso no lo apago.' : 'Eso todavía no lo hago.';
+
+    case 'unknown-time':
+      // Se pidió un apagado con tiempo y el tiempo no se entendió o se sale de
+      // un día. No se apaga en un minuto por defecto: se dice.
+      return 'No entendí en cuánto tiempo. Dime minutos u horas.';
 
     case 'unknown-verb':
       return `No te entendí: «${heard.trim()}».`;
@@ -982,6 +1311,19 @@ function describeDone(action: MiloAction, result: Extract<ActionResult, { ok: tr
 
     case 'showWindow':
       return 'Ahí la tienes.';
+
+    case 'mediaControl':
+      // Mismo texto que el camino de medios: un solo sitio donde decidir qué
+      // dice Milo cuando el control salió bien.
+      return mediaDone(action.command);
+
+    case 'powerOff':
+      // El tiempo y la frase que lo deshace, juntos: el aviso de Windows llega
+      // aparte y no siempre se lee.
+      return `Se apagará en ${formatDelay(action.minutes)}. Di «cancela el apagado» para cancelarlo.`;
+
+    case 'cancelPowerOff':
+      return 'Cancelado. El equipo no se apagará.';
   }
 }
 
@@ -1009,6 +1351,12 @@ function describeFailure(result: Extract<ActionResult, { ok: false }>): string {
 
     case 'no-tab':
       return 'No puedo cerrar solo esa pestaña desde aquí.';
+
+    case 'power':
+      return 'No pude programarlo.';
+
+    case 'not-scheduled':
+      return 'No había ningún apagado programado.';
 
     case 'unknown':
       return 'No pude abrirlo.';

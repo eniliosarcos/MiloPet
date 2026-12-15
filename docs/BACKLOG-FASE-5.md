@@ -15,11 +15,11 @@ Por eso el instrumento va primero: **5.1 arregla la herramienta de medir**, 5.2 
 la herramienta para cerrar un pendiente barato, y 5.3 añade capacidades con la
 medición ya sana.
 
-| Corte | Qué                                                      | Estado                                                      |
-| ----- | -------------------------------------------------------- | ----------------------------------------------------------- |
-| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo                 |
-| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante               |
-| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | **en marcha desde el 2026-11-19**; Spotify y apagar esperan |
+| Corte | Qué                                                      | Estado                                                             |
+| ----- | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| 5.1   | Calibración de ganancia del micrófono                    | **cerrado el 2026-11-19**; dos deudas abajo                        |
+| 5.2   | El reintento «¿Sí o no?» con voz real                    | **cerrado el 2026-11-19**, con el log delante                      |
+| 5.3   | Multimedia y sistema (cerrar programas, Spotify, apagar) | **5.3a–g hechos**; queda la configuración por aplicación, aplazada |
 
 **Dónde va el 5.1** (2026-11-17): la pestaña «Micrófono» está hecha y probada con
 voz real —prueba con botón, medición automática al detener, guardado con el
@@ -491,13 +491,23 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
    se trae si el usuario dice que sí. Lo que diga el aviso se lee y queda en el
    registro, no en la burbuja. _(hecho el 2026-11-19: `SetForegroundWindow`, no
    `SetFocus`; la ventana se reencuentra por título antes de traerla)_
-6. **5.3f — reproducción (SMTC).** Pausa, siguiente, anterior y «qué suena», sobre
-   la sesión de medios del sistema. Sin cuenta, sin Premium y sin claves: lo mismo
-   que los botones multimedia del teclado.
+6. **5.3f — reproducción (SMTC).** Pausa, reanuda, siguiente, anterior y «qué
+   suena», sobre la sesión de medios del sistema. Sin cuenta, sin Premium y sin
+   claves: lo mismo que los botones multimedia del teclado. _(hecho el
+   2026-12-03: `electron/media.ts`, cuatro comandos separados —«pausa» no
+   alterna—, índice en vez de nombre y comprobación de identidad antes de tocar)_
 
    **Medido el 2026-11-19** con Spotify Free sonando y Firefox reproduciendo a la
    vez: se lee de cada sesión el `AppUserModelId`, el título, el artista y el álbum
    (`Timber` / `Pitbull`), su estado y si admite play-pausa, siguiente y anterior.
+
+   **Medido el 2026-12-03:** con una sola sesión (Firefox, «(1) WhatsApp»,
+   `Paused`), la lectura completa tarda ~15 ms de API más el arranque de
+   PowerShell; `IsPlayEnabled` era `true` e `IsPauseEnabled` `false` —pausada—, y
+   `TryPlayAsync`, `TryPauseAsync`, `TrySkipNextAsync` y `TrySkipPreviousAsync`
+   existen. Un `pause` sobre la sesión ya pausada devolvió `ok`, y un índice fuera
+   de la foto devolvió `changed` sin tocar nada. Lo que falta es la prueba con voz
+   en la ventana real.
 
    **Diseño:** guion fijo nuevo en `electron/media.ts`, sin texto del usuario. El
    renderer nunca manda el nombre de la app: recibe la lista de sesiones y devuelve
@@ -509,8 +519,9 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
    descartado: exige Premium (`403 PREMIUM_REQUIRED`, también para el dueño de la
    app registrada) y un modo desarrollo que solo admite cinco usuarios.
 
-7. **5.3g — apagar el equipo.** Hoy `apaga` contesta «Apagar el equipo no lo hago».
-   Pasa a preguntar y, solo con un «sí», a pedir el apagado.
+7. **5.3g — apagar el equipo.** `apaga` pregunta y, solo con un «sí», pide el
+   apagado. _(hecho el 2026-12-09: `electron/power.ts` con `shutdown.exe` por ruta
+   absoluta, `/s /t 60` y `/a`; el 1116 se cuenta como «no había nada programado»)_
 
    **Diseño:** doble red. Primero la pregunta `sí/no` con la acción ya resuelta;
    después `shutdown /s /t 60`, que deja **un minuto** para arrepentirse. Durante ese
@@ -521,32 +532,73 @@ tope de 8 s). Lo que sigue es la identificación y el cierre.
    lo que queremos que pase.
 
    **Riesgo: ítems 1 y 2** — efecto difícil de deshacer y sobre todo el equipo. Por
-   eso el minuto de gracia y la cancelación no son opcionales.
+   eso el minuto de gracia y la cancelación no son opcionales. _(La decisión está en
+   `docs/ARQUITECTURA.md`, D55.)_
 
 ### Cómo arrancar la próxima sesión
 
-1. Leer este corte y `docs/ARQUITECTURA.md` (D52: el puente es un guion fijo, sin
-   texto del usuario, por `-EncodedCommand` y con UTF-8 forzado).
+1. Leer este corte y `docs/ARQUITECTURA.md` (D52, D53 y D55: puente fijo y apagado con
+   minuto de gracia).
 2. `npm run dev` y comprobar que Milo levanta (`estado: idle`).
-3. **5.3f:** `electron/media.ts` con `listSessions()` y `control(session, action)`;
-   canal IPC y tipo en `MiloBridge`; verbos en `grammar.ts`; resolución en
-   `Orders`; tests de gramática y de `Orders` con puente falso; prueba con Spotify
-   Free sonando **y** con dos sesiones a la vez, que es el caso que obliga a
-   preguntar.
-4. **5.3g:** verbo de cancelación junto al de apagar, y la prueba **sin apagar**:
-   comprobar que programa el minuto y que «cancela» lo deshace (`shutdown /a`
-   contesta distinto si no había nada programado).
-5. `npm run verify` y `npm run history:check` antes de decir que está. El historial
-   está en 337/350 líneas: **la próxima entrada exige archivar** las más antiguas en
-   `docs/archivo/`.
+3. **5.3f: cerrado el 2026-12-04 con voz en la ventana real** — «pausa», «reanuda»,
+   «siguiente», «para la canción», «coloca la canción», «qué suena» y la lista con
+   dos sesiones, con el registro delante.
+4. **5.3g: cerrado el 2026-12-09** con 454 tests y el build en verde; **probado en la
+   ventana real el 2026-12-14 sin apagar** —pregunta y «no», «sí» → aviso de un minuto
+   → «cancela el apagado», cancelación sin nada programado, «apaga la música» y «apaga
+   el equipo de música»—, con el registro delante.
+5. `npm run verify` y `npm run history:check` antes de decir que está. El historial se
+   archivó el 2026-12-09: 289/350 líneas, con las entradas hasta el 2026-11-02 en
+   `docs/archivo/2026.md`.
 
 ### Decisiones que siguen siendo del usuario
 
-- Cómo se autentica Spotify: OAuth con PKCE en el proceso main, credencial cifrada con
-  `safeStorage`, y qué pasa si la persona no tiene cuenta.
-- Si «apagar el equipo» existe de verdad en el catálogo o se queda en un «no lo hago»
-  explícito, como hoy.
-- Qué más entra en «sistema» además de cerrar programas.
+- Si el apagado gana más red de la que tiene —otra confirmación, otro retardo— o así
+  está bien. Hoy: pregunta, un minuto y la cancelación a mano (D55).
+- Qué más entra en «sistema» además de cerrar programas, controlar la reproducción y
+  apagar.
+- La autenticación de Spotify **ya no es una decisión abierta**: la Web API exige
+  Premium y modo desarrollo de cinco usuarios, así que se descartó y el control va
+  por SMTC, sin cuenta. Buscar y poner una canción concreta queda fuera.
+
+### Aplazado: configuración por aplicación (2026-12-04)
+
+Idea del usuario, **no decidida y no implementada**. Dos piezas, y conviene no
+mezclarlas:
+
+1. **Qué programas cuentan como reproductores.** Una pestaña en Ajustes con las apps
+   detectadas y un interruptor. Se guardaría en `MiloConfig` y el filtro se aplicaría
+   en el proceso main, que ya tiene la última foto de sesiones. Necesita dos listas
+   —detectadas y activas—, porque lo filtrado deja de verse.
+2. **Qué verbos entiende Milo en cada programa.** Es otra cosa: el catálogo es
+   cerrado y compartido, y el verbo no cambia según la app. La forma sana de darle
+   conocimiento por aplicación es **una tabla de alias con ámbito**, del mismo tipo
+   que el léxico —`(app, frase) → acción del catálogo`—, nunca una regla ejecutable ni
+   un idioma por app. El ámbito evita que «siguiente» signifique una cosa en Spotify y
+   otra en el navegador, y el catálogo sigue siendo la única puerta.
+
+Antes de abrirlo hace falta refinarlo: forma de la tabla, qué gana el alias de app
+sobre el global, y cómo se enseña en pantalla sin convertirlo en un editor de scripts.
+
+### Aplazado: fluidez percibida de la interacción (2026-12-14)
+
+Idea del usuario, **no decidida y no implementada**. Nace de comparar la interacción
+de Milo con agentes de computer-use que actúan mientras se les habla (Skydive).
+Lo que ya está medido y falta:
+
+1. **La burbuja queda vacía mientras trabaja.** Solo se pinta con mensaje no vacío, así
+   que no dice nada durante el STT ni durante `orders.run`/`orders.confirm`. `acting`
+   existe en `MascotState` pero casi no se usa: abrir webs o programas no pasa por él.
+2. **Sin pasos intermedios.** El resultado aparece solo al terminar; no hay texto en
+   streaming ni progreso.
+3. **Sin corrección ni cancelación en marcha.** Durante `listening`/`thinking` el
+   segundo hotkey se ignora; una vez ejecutando no hay token de cancelación (salvo el
+   apagado, que tiene su minuto de gracia).
+4. **STT sin streaming:** una sola petición PCM por frase, sin transcripción parcial.
+
+Fuera de alcance por ahora: wake word, escucha continua y barge-in. Nada de esto está
+en las tareas de la fase; antes de abrirlo hay que decidir cuánto se acerca al modelo
+de interacción sin tocar el catálogo cerrado.
 
 ---
 

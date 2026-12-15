@@ -103,6 +103,58 @@ export interface ShowWindowAction {
 /** Tope de cierres en una sola orden: más que eso es limpiar el escritorio. */
 const MAX_CLOSES = 12;
 
+/**
+ * Los controles de reproducción que Milo sabe pedir (5.3f).
+ *
+ * Son cuatro y no uno: «pausa» pausa y «reanuda» reproduce. No hay un «alterna»
+ * porque un «pausa» que arranca la música es peor que dos palabras.
+ */
+export type MediaCommand = 'play' | 'pause' | 'next' | 'previous';
+
+/**
+ * Mover la sesión de medios del sistema (5.3f).
+ *
+ * Lleva un **índice** y un comando del catálogo, nunca el nombre de la app: el
+ * proceso main es el único que sabe qué estaba sonando cuando se ofreció el
+ * control, y comprueba que la sesión sigue siendo la misma antes de tocarla. Un
+ * índice inventado no controla «otra app»: no coincide y se rechaza.
+ */
+export interface MediaControlAction {
+  readonly kind: 'mediaControl';
+  /** Posición de la sesión en la última foto de la reproducción. */
+  readonly session: number;
+  readonly command: MediaCommand;
+}
+
+/**
+ * Apagar el equipo (5.3g), con un minuto de gracia como mínimo.
+ *
+ * `minutes` es cuánto tarda en apagarse, y se valida en la puerta: entero entre
+ * 1 y 24 horas. El mínimo de un minuto es la red —nunca hay un apagado
+ * instantáneo— y el máximo evita cuentas atrás que se olvidan. El ejecutor solo
+ * compone `/s /t <minutes * 60>`, sin `/f`: forzar el cierre se lleva por delante
+ * lo que las apps tengan sin guardar.
+ */
+export interface PowerOffAction {
+  readonly kind: 'powerOff';
+  /** Minutos hasta el apagado. Entero, de 1 a 1440. Ausente en el dato: uno. */
+  readonly minutes: number;
+}
+
+/** Tope de una cuenta atrás de apagado: un día. Una semana se olvida. */
+export const MAX_POWER_OFF_MINUTES = 1440;
+
+/**
+ * Cancelar un apagado ya programado (5.3g).
+ *
+ * Existe como acción propia y no como un «deshaz» genérico: lo único que Milo
+ * sabe deshacer hoy es el minuto que él mismo programó, y decirlo así evita
+ * prometer una cancelación que no se puede cumplir.
+ */
+export interface CancelPowerOffAction {
+  readonly kind: 'cancelPowerOff';
+}
+
 /** Todo lo que Milo puede ejecutar hoy. Si un caso no está aquí, no se ejecuta. */
 export type MiloAction =
   | OpenUrlAction
@@ -111,7 +163,10 @@ export type MiloAction =
   | OpenSteamGameAction
   | CloseElementAction
   | CloseElementsAction
-  | ShowWindowAction;
+  | ShowWindowAction
+  | MediaControlAction
+  | PowerOffAction
+  | CancelPowerOffAction;
 
 /**
  * Por qué se rechazó algo que decía ser una acción.
@@ -120,7 +175,8 @@ export type MiloAction =
  * esquema era `javascript:`" de "la URL no parsea". Las dos cosas significan lo
  * mismo en la burbuja: solo abro enlaces http o https.
  */
-export type ActionRejection = 'kind' | 'url' | 'app' | 'appid' | 'screen' | 'element';
+export type ActionRejection =
+  'kind' | 'url' | 'app' | 'appid' | 'screen' | 'element' | 'media' | 'power';
 
 /** Resultado de validar algo que viene de fuera. El rechazo viaja, no se lanza. */
 export type ParsedAction =
@@ -268,6 +324,42 @@ export function parseAction(value: unknown): ParsedAction {
         : { ok: false, rejection: 'element' };
     }
 
+    case 'mediaControl': {
+      const session = candidate['session'];
+      const command = candidate['command'];
+
+      // Índice, no nombre, y comando de una tabla cerrada. Un «stop», un «toggle»
+      // o un comando en mayúsculas no están en el catálogo: se rechazan sin
+      // "arreglarlos" por el camino.
+      if (!isIndex(session)) return { ok: false, rejection: 'media' };
+      if (!isMediaCommand(command)) return { ok: false, rejection: 'media' };
+
+      return {
+        ok: true,
+        action: { kind: 'mediaControl', session: session as number, command },
+      };
+    }
+
+    // Las dos acciones de apagado no llevan datos de texto: un apagado acepta
+    // `minutes` entero dentro de rango (ausente = uno) y cualquier otro campo se
+    // ignora. Cancelar no lleva ninguno.
+    case 'powerOff': {
+      const value = candidate['minutes'];
+      const minutes = value === undefined ? 1 : value;
+      if (
+        !Number.isInteger(minutes) ||
+        (minutes as number) < 1 ||
+        (minutes as number) > MAX_POWER_OFF_MINUTES
+      ) {
+        return { ok: false, rejection: 'power' };
+      }
+
+      return { ok: true, action: { kind: 'powerOff', minutes: minutes as number } };
+    }
+
+    case 'cancelPowerOff':
+      return { ok: true, action: { kind: 'cancelPowerOff' } };
+
     // Incluye `undefined`, `null`, un `kind` inventado y cualquier campo que no
     // conozcamos: el catálogo es cerrado y no tiene casos "parecidos".
     default:
@@ -278,6 +370,11 @@ export function parseAction(value: unknown): ParsedAction {
 /** Un índice de lista: entero y no negativo. Cero es la primera ventana. */
 function isIndex(value: unknown): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+/** ¿Es uno de los cuatro controles que Milo sabe pedir? */
+function isMediaCommand(value: unknown): value is MediaCommand {
+  return value === 'play' || value === 'pause' || value === 'next' || value === 'previous';
 }
 
 /**

@@ -1,5 +1,12 @@
 import type { DestinationMap } from './destinations';
-import { nameScore, nearestName, normalizePhrase, parseAnswer, parseCommand } from './grammar';
+import {
+  matchesLabel,
+  nameScore,
+  nearestName,
+  normalizePhrase,
+  parseAnswer,
+  parseCommand,
+} from './grammar';
 
 /**
  * La gramática se prueba con frases escritas a mano, que es exactamente lo que
@@ -291,9 +298,74 @@ describe('parseCommand', () => {
     });
   });
 
-  it('reconoce cerrar con su objeto y apagar como «no se hace»', () => {
+  it('reconoce cerrar con su objeto y apagar el equipo con su objeto', () => {
     expect(parse('cierra spotify')).toEqual({ kind: 'close', target: 'spotify' });
-    expect(parse('apaga el ordenador')).toEqual({ kind: 'unsupported-verb', verb: 'shutdown' });
+    // Apagar se entiende, pero no se ejecuta al entenderlo: la pregunta resuelve
+    // y solo un sí llega al main (5.3g). Sin tiempo, es un minuto.
+    expect(parse('apaga')).toEqual({ kind: 'powerOff', minutes: 1 });
+    expect(parse('apaga el ordenador')).toEqual({ kind: 'powerOff', minutes: 1 });
+    expect(parse('apaga la pc')).toEqual({ kind: 'powerOff', minutes: 1 });
+    expect(parse('apaga el equipo por favor')).toEqual({ kind: 'powerOff', minutes: 1 });
+  });
+
+  it('reconoce apagar el equipo dentro de un tiempo', () => {
+    expect(parse('apaga el equipo en 10 minutos')).toEqual({ kind: 'powerOff', minutes: 10 });
+    expect(parse('apaga en 5 min')).toEqual({ kind: 'powerOff', minutes: 5 });
+    expect(parse('apaga el equipo en media hora')).toEqual({ kind: 'powerOff', minutes: 30 });
+    expect(parse('apaga el equipo en un cuarto de hora')).toEqual({
+      kind: 'powerOff',
+      minutes: 15,
+    });
+    expect(parse('apaga el equipo en tres cuartos de hora')).toEqual({
+      kind: 'powerOff',
+      minutes: 45,
+    });
+    expect(parse('apaga el equipo en una hora')).toEqual({ kind: 'powerOff', minutes: 60 });
+    expect(parse('apaga el equipo en 2 horas')).toEqual({ kind: 'powerOff', minutes: 120 });
+    expect(parse('apaga el equipo en hora y media')).toEqual({ kind: 'powerOff', minutes: 90 });
+    expect(parse('apaga el equipo en una hora y media')).toEqual({
+      kind: 'powerOff',
+      minutes: 90,
+    });
+    expect(parse('apaga el equipo en treinta y cinco minutos')).toEqual({
+      kind: 'powerOff',
+      minutes: 35,
+    });
+  });
+
+  it('un tiempo que no se entiende o se sale de un día no apaga por defecto', () => {
+    expect(parse('apaga el equipo en 25 horas')).toEqual({ kind: 'unknown-time' });
+    expect(parse('apaga el equipo en cero minutos')).toEqual({ kind: 'unknown-time' });
+    expect(parse('apaga el equipo en 10')).toEqual({ kind: 'unknown-time' });
+    expect(parse('apaga el equipo en mucho rato')).toEqual({ kind: 'unknown-time' });
+    // Un tiempo sobre la música no se finge: pausar no se programa.
+    expect(parse('apaga la música en 10 minutos')).toEqual({
+      kind: 'unsupported-verb',
+      verb: 'shutdown',
+    });
+  });
+
+  it('«apaga la música» y «apaga spotify» pausan; la mezcla no apaga', () => {
+    expect(parse('apaga la música')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('apaga la canción')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('apaga spotify')).toEqual({
+      kind: 'media',
+      command: 'pause',
+      target: 'spotify',
+    });
+    expect(parse('apaga la luz')).toEqual({ kind: 'media', command: 'pause', target: 'luz' });
+    // Dos lecturas a la vez: no se resuelve por suposición.
+    expect(parse('apaga el equipo de música')).toEqual({
+      kind: 'unsupported-verb',
+      verb: 'shutdown',
+    });
+  });
+
+  it('reconoce cancelar el apagado y exige el objeto', () => {
+    expect(parse('cancela el apagado')).toEqual({ kind: 'cancelPowerOff' });
+    expect(parse('cancelar el apagado del equipo')).toEqual({ kind: 'cancelPowerOff' });
+    // «cancela» solo no es una orden: Milo no tiene un deshacer genérico.
+    expect(parse('cancela')).toEqual({ kind: 'missing-target', verb: 'cancel' });
   });
 
   it('se queda con el nivel cuando se dice qué se cierra', () => {
@@ -310,6 +382,89 @@ describe('parseCommand', () => {
       level: 'window',
     });
     expect(parse('cierra la pestaña')).toEqual({ kind: 'missing-target', verb: 'close' });
+  });
+
+  it('reconoce los verbos de reproducción como acciones de medios', () => {
+    expect(parse('pausa la musica')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('pausalo')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('reanuda')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('continua la cancion')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('siguiente cancion')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('sigue')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('vuelve a la anterior')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('anterior')).toEqual({ kind: 'media', command: 'previous' });
+  });
+
+  it('entiende «qué suena» como una pregunta, no como un verbo', () => {
+    expect(parse('que suena')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('¿qué está sonando?')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('que cancion es esta')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('que musica suena')).toEqual({ kind: 'nowPlaying' });
+  });
+
+  it('entiende las formas que el registro midió el 2026-12-04', () => {
+    // Cada frase de aquí se dijo de verdad y se contestó «No te entendí».
+    expect(parse('coloca la cancion')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('pon musica')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('ponme musica')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('dale play a la cancion')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('reproduce')).toEqual({ kind: 'media', command: 'play' });
+    expect(parse('para la cancion')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('deten la cancion')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('frena la musica')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('pasa de cancion')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('cambia la cancion')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('retrocede')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('regresa')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('atras')).toEqual({ kind: 'media', command: 'previous' });
+  });
+
+  it('«pon» con un destino conocido abre, no reproduce', () => {
+    // «Pon música» y «pon YouTube» empiezan igual. Si no se separan, «pon
+    // Spotify» reanudaría una canción que nadie nombró.
+    expect(parse('pon youtube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+    expect(parse('coloca spotify')).toEqual({
+      kind: 'action',
+      action: { kind: 'openApp', path: 'C:\\Program Files\\Spotify\\Spotify.exe' },
+    });
+    expect(parse('pon la cancion')).toEqual({ kind: 'media', command: 'play' });
+  });
+
+  it('se queda con a quién se nombró, y con el objeto obvio del verbo', () => {
+    // «Reanuda Spotify» ya dice a quién; preguntarlo sería no escuchar.
+    expect(parse('reanuda spotify')).toEqual({
+      kind: 'media',
+      command: 'play',
+      target: 'spotify',
+    });
+    // «Canción», «música» o «la anterior» son el objeto del verbo, no una app.
+    expect(parse('pausa la canción')).toEqual({ kind: 'media', command: 'pause' });
+    expect(parse('siguiente canción')).toEqual({ kind: 'media', command: 'next' });
+    expect(parse('vuelve a la anterior')).toEqual({ kind: 'media', command: 'previous' });
+    expect(parse('dale play a la canción')).toEqual({ kind: 'media', command: 'play' });
+  });
+
+  it('entiende «qué suena» aunque el dictado se coma el «qué»', () => {
+    // Medido el 2026-12-04: «¿Qué suena?» llegó dos veces como «Suena?» y se
+    // contestó «No te entendí» a una frase perfectamente clara.
+    expect(parse('suena')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('Suena?')).toEqual({ kind: 'nowPlaying' });
+    expect(parse('sonando')).toEqual({ kind: 'nowPlaying' });
+  });
+
+  it('no confunde una orden de abrir con una pregunta de lo que suena', () => {
+    expect(parse('abre youtube')).toEqual({
+      kind: 'action',
+      action: { kind: 'openUrl', url: 'https://youtube.com' },
+    });
+    expect(parse('abre la cancion')).toEqual({
+      kind: 'unknown-target',
+      verb: 'open',
+      target: 'cancion',
+    });
   });
 
   it('tolera la letra que el dictado cambia en el verbo', () => {
@@ -333,7 +488,9 @@ describe('parseCommand', () => {
   });
 
   it('no inventa una orden cuando la frase no manda nada', () => {
-    for (const phrase of ['hola milo', 'ponme música', 'qué hora es', '']) {
+    // «Ponme música» salió de esta lista el 2026-12-04: el registro demostró que
+    // se dice como orden de verdad, no como charla.
+    for (const phrase of ['hola milo', 'qué hora es', '']) {
       expect(parse(phrase)).toEqual({ kind: 'unknown-verb' });
     }
   });
@@ -408,6 +565,19 @@ describe('nameScore y los números', () => {
     expect(nameScore('counter', 'counter-strike')).toBe(1);
     expect(nameScore('warcraft', 'world of warcraft')).toBe(2);
     expect(nameScore('spotify', 'steam')).toBeUndefined();
+  });
+});
+
+describe('matchesLabel', () => {
+  it('reconoce la fila por el nombre de la app, la canción o el artista', () => {
+    expect(matchesLabel('spotify', 'Believe — Trivecta (Spotify)')).toBe(true);
+    expect(matchesLabel('believe', 'Believe — Trivecta (Spotify)')).toBe(true);
+    expect(matchesLabel('whatsapp', '(1) WhatsApp (Firefox)')).toBe(true);
+  });
+
+  it('no estira el parecido hasta inventar', () => {
+    expect(matchesLabel('netflix', 'Believe — Trivecta (Spotify)')).toBe(false);
+    expect(matchesLabel('', 'Believe — Trivecta (Spotify)')).toBe(false);
   });
 });
 

@@ -3,10 +3,42 @@
 Registro de lo que se construyó, en orden inverso (lo más nuevo arriba).
 Una entrada por tarea, máximo 18 líneas: el detalle vive en el commit.
 Al pasar de 350 líneas, las entradas antiguas se archivan en `docs/archivo/`.
-Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2026.md).
+Hasta el 2026-11-02 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2026.md).
 ---
 
 ## Historial
+
+### 2026-12-14 — Apagar el equipo dentro de un tiempo pedido · feat
+
+**Qué:** «apaga el equipo en 10 minutos», «en media hora», «en una hora y media» se entienden y programan el apagado para ese momento; la pregunta y el aviso repiten el tiempo. `minutes` entero de 1 a 1440, uno por defecto; un tiempo que no se entiende no apaga: «No entendí en cuánto tiempo.».
+**Por qué:** pedido del usuario antes de cerrar la rama: una cuenta atrás es lo mismo que el minuto de gracia, más larga.
+**Tocó:** `src/shared/{actions,grammar,diagnostics}.ts` y sus specs, `electron/{power,executor}.ts`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/{ARQUITECTURA,RECORRIDO-DEL-CODIGO}.md`.
+**Aprendido:** un tiempo mal entendido no puede caer a «un minuto»: si se pidió tiempo y no se entiende, se dice. El mínimo de un minuto y el tope de un día viven en `parseAction`, no en el ejecutor.
+**Commits:** `350d066`
+
+### 2026-12-14 — «Apaga» mira el objeto antes de apagar · fix
+
+**Qué:** «apaga» ya no descarta el resto de la frase: sin objeto o con objeto del equipo → pregunta «¿Apago el equipo?» (solo un sí programa); objeto de medios o un nombre que no es del equipo («apaga la música», «apaga spotify») → pausa esa sesión si está sonando; la mezcla («el equipo de música») → «Eso no lo apago.». `shutdown.exe` exige un `SystemRoot` absoluto.
+**Por qué:** «apaga la música» preguntaba «¿Apago el equipo?» y un «sí» programaba el apagado. Lo encontró el verificador independiente del 5.3g.
+**Tocó:** `src/shared/grammar.ts` y su spec, `src/app/core/orders/orders.ts`, `electron/power.ts`, `src/app/app.spec.ts`, `docs/ARQUITECTURA.md` (D55).
+**Aprendido:** clasificar por objeto exacto y no por palabra contenida: «equipo de música» tiene dos lecturas y se contesta que no se apaga, en vez de elegir una. Y preguntar no es asumir: «apaga» pelado puede llevar a «¿Apago el equipo?» porque nada se ejecuta sin un sí.
+**Commits:** `9621366`, `eb55cf9`
+
+### 2026-12-09 — Apagar el equipo con un minuto para arrepentirse · feat
+
+**Qué:** «apaga» pregunta y, solo con un sí, programa el apagado con un minuto de gracia; «cancela el apagado» lo deshace y dice la verdad si no había nada programado. Nunca `/f`.
+**Por qué:** era el 5.3g y lo único del catálogo sin vuelta atrás: la pregunta y el minuto son la red, no adornos.
+**Tocó:** `src/shared/{actions,grammar,ipc,diagnostics}.ts` y sus specs, `electron/{power,executor}.ts`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`.
+**Aprendido:** el 1116 de Windows no es un fallo: es «no había nada que cancelar», y distinguirlo es lo que permite no fingir. Y `shutdown.exe` se busca por ruta absoluta: un ejecutable suelto en el directorio de trabajo se ejecutaría antes que el del sistema.
+**Commits:** `093b99c`
+
+### 2026-12-03 — Pausa, siguiente y «qué suena» · feat
+
+**Qué:** Milo controla la sesión de medios del sistema: pausa, reanuda, siguiente, anterior y cuenta qué suena. Con una sesión actúa; con varias pregunta cuál y cada fila dice la canción y el programa.
+**Por qué:** era el 5.3f y la vía de Spotify con cuenta ya estaba descartada por Premium; el teclado multimedia no le pide permiso a nadie.
+**Tocó:** `electron/{media,executor,main,preload}.ts`, `src/shared/{media,actions,ipc,grammar,diagnostics}.ts`, `src/app/core/{orders/orders,interaction/interaction,milo/milo-bridge}.ts` y sus specs.
+**Aprendido:** `TryPlayAsync` y `TryPauseAsync` son métodos distintos, así que «pausa» no alterna, y `IsPauseEnabled` es `false` con la sesión ya pausada: el estado cumplido se dice. El dictado se come el «qué» —«¿Qué suena?» llegó como «Suena?»—. El `appId` de un navegador es un hash: el nombre lo resuelve `Get-StartApps`. La tabla de verbos crece con lo que el log mide. El proveedor devuelve texto vacío con audio bueno: 7 de 17 intentos. Y filtrar una lista no puede renumerarla: el índice viaja desde la foto completa, o se toca otra sesión.
+**Commits:** `a01feb9`, `b9ab0c2`, `771d8b1`, `4542d6c`, `a487745`, `8d4a3df`
 
 ### 2026-11-19 — Avisar del aviso y ofrecer mostrar la ventana · feat
 
@@ -271,67 +303,3 @@ Hasta el 2026-11-01 (incluido) están en [`docs/archivo/2026.md`](docs/archivo/2
 **Tocó:** `src/shared/ipc.ts`, `electron/main.ts`, `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md`.
 **Aprendido:** el `peak` añadido ayer fue lo que separó «no te oí» de «te oí y el proveedor no devolvió nada». Sin ese número, este arreglo habría ido al micrófono.
 **Commits:** `6e6fb97`
-
-### 2026-11-02 — «un bound» encuentra Unbound · fix
-
-**Qué:** al comparar palabras, «artículo + palabra» cuenta como la palabra entera: `bound` y `unbound` vuelven a ser la misma.
-**Por qué:** «abre unbound» llega como «abre un bound», el limpiador se lleva el «un» por ser artículo y queda «bound», que no encontraba _Need for Speed™ Unbound_.
-**Tocó:** `src/shared/grammar.ts` y su spec.
-**Aprendido:** la primera versión aceptaba cualquier sufijo y rompió un test que llevaba días fijando lo contrario: «craft» dentro de «warcraft» no es una palabra del nombre. La regla se estrechó a los artículos que el propio limpiador quita, que es el único sitio donde ese corte es un artefacto conocido.
-**Commits:** `9e48796`
-
-### 2026-11-02 — El timeout guarda el pico de nivel · feat
-
-**Qué:** la captura devuelve el pico absoluto de lo grabado y el diagnóstico lo guarda cuando una respuesta acaba en `timeout` o en `silent`.
-**Por qué:** el log mostró `timeout` cuando el usuario dijo «sí», y con eso solo no se distingue un micrófono que no entregó señal de un umbral demasiado alto: los dos acaban igual.
-**Tocó:** `src/app/core/audio/{capture.ts,capture.spec.ts}`, `src/shared/diagnostics.ts`, `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
-**Aprendido:** el pico se calcula sobre las mismas muestras que van al proveedor, no sobre el analizador: así el número describe lo que de verdad se envió. Cerca de cero acusa al micro; alto acusa al umbral.
-**Commits:** `8d35ee0`
-
-### 2026-11-02 — El reintento no refuerza nombres que no se dijeron · fix
-
-**Qué:** la segunda pasada del STT solo suma al vocabulario los nombres instalados que comparten alguna palabra de cuatro letras o más con lo que ya se transcribió.
-**Por qué:** el reintento de «y for speed» produjo «Adrenalin for speed» —el panel de AMD del menú Inicio— porque entraba con refuerzo 4 sin tener nada que ver con la frase. Dos de dieciséis líneas del log eran ese artefacto.
-**Tocó:** `src/shared/{stt-hints.ts,stt-hints.spec.ts,ipc.ts}`, `electron/main.ts`, `src/app/core/interaction/interaction.ts`.
-**Aprendido:** darle vocabulario al modelo es prestarle atención: lo que no se dijo pero se refuerza, se escribe. El filtro por palabra compartida mantiene el refuerzo útil («speed» → Need for Speed) y corta el ruido.
-**Commits:** `4d63181`
-
-### 2026-11-02 — La tolerancia de erratas escala con lo dictado · fix
-
-**Qué:** las ediciones permitidas al comparar nombres dependen de la longitud de lo dictado —una hasta cinco letras, dos hasta ocho, tres después— y se miden sobre el texto original, no sobre su forma sonora.
-**Por qué:** «abre aion» preguntaba «¿Era steam?» porque «aion» está a tres ediciones de «stin», y «baul» ofrecía cinco programas sin relación. Con pocas letras, tres ediciones incluyen casi cualquier palabra.
-**Tocó:** `src/shared/grammar.ts` y su spec.
-**Aprendido:** el tope hay que medirlo sobre lo dictado, no sobre la forma fonética: esta colapsa las dobles («stiim» → «stim»), acorta el nombre y endurece el límite sin que nadie lo haya pedido. Fue lo que rompió «abre stiim» al primer intento.
-**Commits:** `2d30655`
-
-### 2026-11-02 — El error anterior ya no apaga la escucha nueva · fix
-
-**Qué:** el temporizador que devuelve a `idle` tras un error se guarda y se cancela al empezar otra interacción; además, al vencer solo actúa si el estado sigue siendo `error`.
-**Por qué:** `listening` pasaba a `idle` de golpe a los pocos segundos de pulsar. `fail()` programaba un `idle` a 4,2 s sin guardar el temporizador, y ese `idle` caía en medio de la escucha siguiente mientras el micrófono seguía abierto.
-**Tocó:** `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
-**Aprendido:** un temporizador que escribe estado es una interacción diferida; si no se cancela, compite con la siguiente. No basta con cancelar el desvanecido: cada timer que toca el estado necesita su dueño.
-**Commits:** `4547bc2`
-
-### 2026-11-02 — Ocho segundos para contestar · fix
-
-**Qué:** la escucha de una respuesta pasa de 4 a 8 segundos, y una pregunta que se cierra por silencio deja una línea `{event:'answer', failure:'timeout'}`.
-**Por qué:** dos preguntas se cerraron sin dejar rastro en el log. Cuatro segundos no daban para leer «Tengo el juego de Steam Age of Mythology: Retold. ¿Lo abro?» y contestar, y el cierre no se registraba, así que era indistinguible de una pregunta que nunca se hizo.
-**Tocó:** `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
-**Aprendido:** el caso que disparó el cambio fue «no contesté», no «se cerró solo». Aun así el cierre abrupto y mudo era el problema: el tope puede funcionar como está diseñado y aun así dejar al usuario sin saber qué pasó. Registrar el motivo cuesta una línea y quita la duda.
-**Commits:** `0144a63`
-
-### 2026-11-02 — «No te oí» no es «no te entendí» · fix
-
-**Qué:** cuando la transcripción de una respuesta llega vacía, Milo dice «No te oí» en vez de repetir «¿Sí o no?», y lo registra como `failure: "silent"`.
-**Por qué:** el VAD abre la respuesta con un solo frame (50 ms), así que un clic o una respiración abren la frase y el proveedor devuelve texto vacío. El bucle lo contaba como respuesta equivocada y reprochaba al usuario algo que hizo el micrófono.
-**Tocó:** `src/app/core/interaction/interaction.ts`, `src/app/app.spec.ts`.
-**Aprendido:** dos fallas distintas necesitan dos mensajes. «No te oí» habla del micro; «¿Sí o no?» habla de la respuesta. Distinguirlas no alarga la espera porque comparten el tope de intentos.
-**Commits:** `f109dee`
-
-### 2026-11-02 — Pedir Unbound ya no abre Most Wanted · fix
-
-**Qué:** cuando un nombre solo encaja recortando el final, la orden se contrasta con lo instalado antes de ejecutar; si hay algo parecido que no es lo resuelto, se pregunta en vez de abrir.
-**Por qué:** «abre need for speed unbauund» abrió Most Wanted. El alias corto «need for speed» encajó por recorte y `matchTarget` no mira el índice, así que acertó en el mapa equivocado. Abrir lo que nadie pidió es el fallo que este proyecto no acepta.
-**Tocó:** `src/shared/{grammar.ts,grammar.spec.ts}`, `src/app/core/orders/orders.ts`, `src/app/app.spec.ts`, `docs/BACKLOG-FASE-4.md` (D40).
-**Aprendido:** el recorte existe para «spotify ponme música», y es la única coincidencia que puede estar mirando el mapa equivocado. Los datos del recorte solo viajan cuando lo hubo, así que una acción exacta conserva su forma y sus tests.
-**Commits:** `3d8c279`

@@ -1,4 +1,4 @@
-import type { MiloAction } from './actions';
+import { MAX_POWER_OFF_MINUTES, type MediaCommand, type MiloAction } from './actions';
 import type { Destination, DestinationMap } from './destinations';
 
 /**
@@ -16,7 +16,8 @@ import type { Destination, DestinationMap } from './destinations';
  */
 
 /** Los verbos que Milo reconoce, aunque todavía no sepa cumplirlos todos. */
-export type CommandVerb = 'open' | 'move' | 'close' | 'shutdown';
+export type CommandVerb =
+  'open' | 'move' | 'close' | 'shutdown' | 'cancel' | 'play' | 'pause' | 'next' | 'previous';
 
 /** Lo que salió de una frase. */
 export type ParsedCommand =
@@ -69,6 +70,39 @@ export type ParsedCommand =
     }
   /** El verbo se reconoce a propósito para poder decir que no se hace. */
   | { readonly kind: 'unsupported-verb'; readonly verb: CommandVerb }
+  /**
+   * Un control de reproducción (5.3f).
+   *
+   * Va aparte de `action` porque el objeto no se dicta: el destino es la sesión
+   * de medios, y se elige después, mirando lo que suena. Aquí solo se decide qué
+   * control se pidió y, si se nombró algo —«reanuda Spotify»—, a quién.
+   */
+  | { readonly kind: 'media'; readonly command: MediaCommand; readonly target?: string }
+  /**
+   * «¿Qué suena?» (5.3f): no es una orden, es una pregunta.
+   *
+   * No tiene verbo porque en español se pregunta así —«qué suena», «qué canción
+   * es»—, y tratarla como `unknown-verb` mandaría a repetir una frase clarísima.
+   */
+  | { readonly kind: 'nowPlaying' }
+  /**
+   * Apagar el equipo (5.3g): se entiende, pero no se ejecuta al entenderlo.
+   *
+   * Va aparte de `action` porque apagar pregunta antes: la acción `powerOff` que
+   * viaja al main solo existe después de un sí. Entender y ejecutar no pueden ser
+   * el mismo paso en lo único que no tiene vuelta atrás.
+   */
+  | { readonly kind: 'powerOff'; readonly minutes: number }
+  /**
+   * «Apaga el equipo en…» con un tiempo que no se entiende o está fuera de
+   * rango (menos de un minuto o más de un día).
+   *
+   * No cae a un minuto por defecto: si se pidió un tiempo y no se entendió, se
+   * dice, en vez de apagar antes de lo que la persona quiso.
+   */
+  | { readonly kind: 'unknown-time' }
+  /** Cancelar el apagado programado (5.3g). */
+  | { readonly kind: 'cancelPowerOff' }
   /** No se entendió ni el verbo. */
   | { readonly kind: 'unknown-verb' };
 
@@ -94,7 +128,73 @@ const VERBS: Readonly<Record<string, CommandVerb>> = {
   apaga: 'shutdown',
   apagar: 'shutdown',
   apagame: 'shutdown',
+  // Cancelar (5.3g). Solo hay una cosa que cancelar hoy, y el objeto se exige
+  // más abajo: «cancela» a secas no es una orden.
+  cancela: 'cancel',
+  cancelar: 'cancel',
+  cancelalo: 'cancel',
+  // Reproducción (5.3f). «pausa» pausa y «reanuda» reproduce: no son el mismo
+  // verbo porque un «pausa» que arranca la música es peor que dos palabras. Se
+  // listan las formas que la gente dice, no todas las del diccionario.
+  pausa: 'pause',
+  pausar: 'pause',
+  pausalo: 'pause',
+  pausala: 'pause',
+  // Medido el 2026-12-04: «Para la canción» y «Detén la canción» se dijeron de
+  // verdad y se contestó «No te entendí».
+  para: 'pause',
+  parar: 'pause',
+  parala: 'pause',
+  deten: 'pause',
+  detener: 'pause',
+  detenla: 'pause',
+  frena: 'pause',
+  frenar: 'pause',
+  reanuda: 'play',
+  reanudar: 'play',
+  reanudalo: 'play',
+  continua: 'play',
+  continuar: 'play',
+  // «Coloca la canción», «Pon música», «Dale play a la canción» y «Reproduce»
+  // están en el registro del 2026-12-04. «Pon» con un destino conocido se trata
+  // como abrir: «pon YouTube» abre, «pon música» reproduce.
+  reproduce: 'play',
+  reproducir: 'play',
+  pon: 'play',
+  ponme: 'play',
+  poner: 'play',
+  coloca: 'play',
+  colocame: 'play',
+  colocar: 'play',
+  dale: 'play',
+  sigue: 'next',
+  siguiente: 'next',
+  salta: 'next',
+  saltar: 'next',
+  pasa: 'next',
+  pasar: 'next',
+  cambia: 'next',
+  cambiar: 'next',
+  adelanta: 'next',
+  adelantar: 'next',
+  vuelve: 'previous',
+  volver: 'previous',
+  anterior: 'previous',
+  atras: 'previous',
+  retrocede: 'previous',
+  retroceder: 'previous',
+  regresa: 'previous',
+  regresar: 'previous',
 };
+
+/**
+ * Verbos de «poner», que son reproducir o abrir según lo que venga detrás.
+ *
+ * «Pon música» es reanudar; «pon YouTube» es abrir. Decidirlo con el mismo mapa
+ * de destinos que usa «abre» es lo único que evita que «pon Spotify» se convierta
+ * en reanudar una canción que nadie nombró.
+ */
+const PUT_WORDS = new Set(['pon', 'ponme', 'poner', 'coloca', 'colocame', 'colocar']);
 
 /**
  * Niveles en los que se puede cerrar algo.
@@ -114,6 +214,49 @@ const CLOSE_LEVELS: Readonly<Record<string, CloseLevel>> = {
   ventana: 'window',
   ventanas: 'window',
 };
+
+/**
+ * Lo que puede ser objeto de «cancela» hoy (5.3g).
+ *
+ * Milo solo sabe cancelar una cosa: el apagado que él mismo programó. Exigir la
+ * palabra evita que un «cancela» suelto se lea como un deshacer genérico que no
+ * existe —y que prometería más de lo que hay—. «apagar» entra porque el dictado
+ * alterna «el apagado» y «el apagar»; «apagón» llega sin tilde, ya normalizado.
+ */
+const CANCEL_WORDS = new Set(['apagado', 'apagon', 'apagar']);
+
+/**
+ * Lo que puede ser objeto de «apaga» cuando se quiere apagar el equipo (5.3g).
+ *
+ * «Apaga» mira su objeto antes de decidir, porque «apaga la música» y «apaga el
+ * equipo» empiezan igual y piden cosas distintas. El objeto se compara **exacto**
+ * —después de quitar artículos, relleno y cortesías—, nunca por palabra
+ * contenida: «apaga el equipo de música» tiene dos lecturas y se queda en «no lo
+ * apago» en vez de resolver por suposición.
+ */
+const SYSTEM_OBJECTS = new Set([
+  'equipo',
+  'pc',
+  'computadora',
+  'computador',
+  'ordenador',
+  'maquina',
+  'sistema',
+  'laptop',
+  'portatil',
+]);
+
+/**
+ * Lo que «apaga» cuando se habla de reproducción: un alias de pausar.
+ *
+ * Es una entrada de tabla, como «para» → pausar, y el error si la frase era otra
+ * cosa es pausar: reversible y sin consecuencia. Lo que no está aquí —un nombre
+ * de app, una luz, una mezcla— no se apaga.
+ */
+const MEDIA_OBJECTS = new Set(['musica', 'cancion', 'reproduccion', 'audio', 'sonido', 'video']);
+
+/** Palabras que acompañan al objeto sin serlo; los artículos ya los quita `cleanTarget`. */
+const OBJECT_FILLERS = new Set(['de', 'del', 'al', 'mi', 'mis']);
 
 /**
  * El valor de un token que es un número, en cifra o en letra.
@@ -339,6 +482,32 @@ function verbOf(text: string): CommandVerb | undefined {
 }
 
 /**
+ * ¿La frase pregunta qué está sonando? (5.3f)
+ *
+ * Dos formas, porque el dictado hace de las suyas:
+ *
+ * - La completa: «qué suena», «qué canción es esta». Exige la palabra «qué» al
+ *   principio y una de las palabras que hablan de música; sin las dos, «que abra
+ *   youtube» no es una pregunta.
+ * - La que llega sin «qué»: medido el 2026-12-04, «¿Qué suena?» se transcribió
+ *   como «Suena?» dos veces seguidas. Sin verbo delante, «suena» o «sonando» no
+ *   son otra cosa, así que se toman por la pregunta en vez de mandar a repetir
+ *   una frase que ya estaba bien dicha.
+ */
+function readNowPlaying(tokens: readonly string[]): boolean {
+  const [first] = tokens;
+  if (first === undefined) return false;
+
+  const words = new Set(tokens);
+  if (first === 'que') return NOW_PLAYING_WORDS.some((word) => words.has(word));
+
+  return first === 'suena' || first === 'sonando';
+}
+
+/** Lo que convierte un «qué» en una pregunta de música y no en otra cosa. */
+const NOW_PLAYING_WORDS = ['suena', 'sonando', 'cancion', 'musica', 'tema'];
+
+/**
  * Interpreta una frase contra un mapa de destinos.
  *
  * No valida las URLs ni las rutas: eso es trabajo del catálogo, que es una sola
@@ -377,17 +546,45 @@ export function parseCommand(
     if (verb) rest = tokens;
   }
 
-  if (!verb) return { kind: 'unknown-verb' };
+  // Sin verbo puede ser el final del camino… o la pregunta de qué suena, que no
+  // lleva verbo. Antes de mandar a repetir, se mira.
+  if (!verb) {
+    return readNowPlaying(tokens) ? { kind: 'nowPlaying' } : { kind: 'unknown-verb' };
+  }
 
-  // Cerrar y apagar se reconocen para poder contestar. Cerrar ya se hace (5.3);
-  // apagar sigue siendo un «eso todavía no lo hago» explícito, que es mejor que
-  // un «no te entendí» mandando a repetir una frase perfectamente clara.
+  // Cerrar ya se hace (5.3). El verbo se reconoce con o sin objeto.
   if (verb === 'close') {
     const close = readClose(rest);
     return close === null ? { kind: 'missing-target', verb } : { kind: 'close', ...close };
   }
 
-  if (verb === 'shutdown') return { kind: 'unsupported-verb', verb };
+  // Apagar ya se hace (5.3g), pero no al entenderlo: la pregunta resuelve y solo
+  // un sí llega al main. El objeto decide qué se pidió —el equipo, la música— y
+  // una frase que no encaja no se resuelve por suposición. Cancelar no pregunta:
+  // deshacer una cuenta atrás que el usuario mismo pidió no necesita otra
+  // confirmación.
+  if (verb === 'shutdown') return readShutdown(rest);
+
+  if (verb === 'cancel') {
+    return rest.some((word) => CANCEL_WORDS.has(word))
+      ? { kind: 'cancelPowerOff' }
+      : { kind: 'missing-target', verb };
+  }
+
+  // «Pon X» es ambiguo: con un destino conocido es abrir («pon YouTube»); sin él
+  // es reproducir («pon música»). Se decide con el mapa de siempre.
+  if (verb === 'play' && PUT_WORDS.has(tokens[0]) && rest.length > 0) {
+    if (findTarget(cleanTarget(rest), destinations) !== undefined) verb = 'open';
+  }
+
+  // Reproducción (5.3f): el objeto es opcional, pero no se tira. «Reanuda
+  // Spotify» nombra a quién, y sin eso se preguntaría lo que ya se dijo.
+  if (verb === 'play' || verb === 'pause' || verb === 'next' || verb === 'previous') {
+    const target = mediaTarget(rest);
+    return target.length === 0
+      ? { kind: 'media', command: verb }
+      : { kind: 'media', command: verb, target };
+  }
 
   if (verb === 'move') {
     const screen = screenFrom(rest);
@@ -752,6 +949,233 @@ function readClose(tokens: readonly string[]): { target: string; level?: CloseLe
   return level === undefined ? { target } : { target, level };
 }
 
+/**
+ * «Apaga…» decide con su objeto y su tiempo (5.3g).
+ *
+ * La frase no se resuelve por una palabra contenida sino por el objeto exacto,
+ * ya limpio de artículos, relleno y cortesías:
+ *
+ * - sin objeto, o con un objeto del equipo, pregunta por el apagado del equipo
+ *   (siempre pregunta: aquí no se ejecuta nada), con el tiempo pedido si lo hay;
+ * - con un objeto de medios, o con cualquier nombre que no sea del equipo, pausa
+ *   la reproducción: «apaga la música» pausa lo que suena y «apaga Spotify» pausa
+ *   la sesión que se llame así, si está sonando;
+ * - si el objeto mezcla el equipo con otra cosa («el equipo de música»), hay dos
+ *   lecturas y se contesta que no se apaga, en vez de elegir una.
+ *
+ * El tiempo va al final («en 10 minutos», «en media hora»). Si hay un «en» y lo
+ * que sigue no se entiende o se sale de rango, no se apaga en un minuto por
+ * defecto: se dice que no se entendió el tiempo. Un tiempo sobre la música no se
+ * finge: pausar no se programa.
+ */
+function readShutdown(rest: readonly string[]): ParsedCommand {
+  const words = stripCourtesy(rest.join(' '))
+    .split(' ')
+    .filter((word) => word.length > 0);
+
+  let minutes = 1;
+  let objectWords: readonly string[] = words;
+  const timeAt = words.lastIndexOf('en');
+
+  if (timeAt !== -1) {
+    const delay = parseShutdownDelay(words.slice(timeAt + 1));
+    if (delay === null) return { kind: 'unknown-time' };
+    minutes = delay;
+    objectWords = words.slice(0, timeAt);
+  }
+
+  const object = cleanTarget(objectWords)
+    .split(' ')
+    .filter((word) => word.length > 0 && !OBJECT_FILLERS.has(word));
+
+  if (object.length === 0 || object.every((word) => SYSTEM_OBJECTS.has(word))) {
+    return { kind: 'powerOff', minutes };
+  }
+
+  if (object.some((word) => SYSTEM_OBJECTS.has(word))) {
+    return { kind: 'unsupported-verb', verb: 'shutdown' };
+  }
+
+  // Un tiempo solo vale para el equipo: «apaga la música en 10 minutos» no se
+  // hace ahora ni después, y no se finge que se programó.
+  if (timeAt !== -1) return { kind: 'unsupported-verb', verb: 'shutdown' };
+
+  const target = object.filter((word) => !MEDIA_OBJECTS.has(word));
+  return target.length === 0
+    ? { kind: 'media', command: 'pause' }
+    : { kind: 'media', command: 'pause', target: target.join(' ') };
+}
+
+/** Unidades de tiempo que entiende «apaga … en …». `min`/`h` son lo que deja el dictado corto. */
+const TIME_UNITS: Readonly<Record<string, 'minute' | 'hour'>> = {
+  minuto: 'minute',
+  minutos: 'minute',
+  min: 'minute',
+  mins: 'minute',
+  hora: 'hour',
+  horas: 'hour',
+  h: 'hour',
+  hs: 'hour',
+};
+
+/** Números en letra para el tiempo, hasta veintinueve; las decenas van aparte. */
+const TIME_ONES: Readonly<Record<string, number>> = {
+  un: 1,
+  uno: 1,
+  una: 1,
+  dos: 2,
+  tres: 3,
+  cuatro: 4,
+  cinco: 5,
+  seis: 6,
+  siete: 7,
+  ocho: 8,
+  nueve: 9,
+  diez: 10,
+  once: 11,
+  doce: 12,
+  trece: 13,
+  catorce: 14,
+  quince: 15,
+  dieciseis: 16,
+  diecisiete: 17,
+  dieciocho: 18,
+  diecinueve: 19,
+  veinte: 20,
+  veintiuno: 21,
+  veintiuna: 21,
+  veintidos: 22,
+  veintitres: 23,
+  veinticuatro: 24,
+  veinticinco: 25,
+  veintiseis: 26,
+  veintisiete: 27,
+  veintiocho: 28,
+  veintinueve: 29,
+};
+
+/** Decenas en letra: «treinta y cinco», «noventa minutos». */
+const TIME_TENS: Readonly<Record<string, number>> = {
+  treinta: 30,
+  cuarenta: 40,
+  cincuenta: 50,
+  sesenta: 60,
+  setenta: 70,
+  ochenta: 80,
+  noventa: 90,
+};
+
+/**
+ * «10 minutos», «una hora», «media hora», «hora y media», «treinta y cinco
+ * minutos» → minutos. `null` si no encaja o se sale de 1 a 1440.
+ */
+function parseShutdownDelay(tokens: readonly string[]): number | null {
+  const words = [...tokens];
+  if (words.length === 0) return null;
+
+  let extra = 0;
+  if (words.length >= 2 && words[words.length - 2] === 'y' && words[words.length - 1] === 'media') {
+    extra = 30;
+    words.splice(-2);
+  }
+
+  // Formas sin número: «media hora», «un cuarto de hora», «hora y media».
+  if (extra === 0 && matchesWords(words, ['media', 'hora'])) return 30;
+  if (extra === 0 && matchesWords(words, ['cuarto', 'de', 'hora'])) return 15;
+  if (extra === 0 && matchesWords(words, ['un', 'cuarto', 'de', 'hora'])) return 15;
+  if (extra === 0 && matchesWords(words, ['tres', 'cuartos', 'de', 'hora'])) return 45;
+  if (extra === 30 && words.length === 1 && TIME_UNITS[words[0] ?? ''] === 'hour') return 90;
+
+  if (words.length < 2) return null;
+
+  const unit = TIME_UNITS[words[words.length - 1] ?? ''];
+  if (unit === undefined) return null;
+  if (extra > 0 && unit !== 'hour') return null;
+
+  const amount = parseTimeNumber(words.slice(0, -1));
+  if (amount === null) return null;
+
+  const minutes = unit === 'hour' ? amount * 60 + extra : amount;
+  return minutes >= 1 && minutes <= MAX_POWER_OFF_MINUTES ? minutes : null;
+}
+
+/** Un número en cifra o en letra: «10», «una», «treinta y cinco». */
+function parseTimeNumber(tokens: readonly string[]): number | null {
+  if (tokens.length === 1) {
+    const token = tokens[0];
+    if (token === undefined) return null;
+
+    const word = TIME_ONES[token] ?? TIME_TENS[token];
+    if (word !== undefined) return word;
+
+    const digits = Number(token);
+    return Number.isInteger(digits) && digits >= 1 ? digits : null;
+  }
+
+  if (tokens.length === 3 && tokens[1] === 'y') {
+    const tens = TIME_TENS[tokens[0] ?? ''];
+    const ones = TIME_ONES[tokens[2] ?? ''];
+    if (tens !== undefined && ones !== undefined && ones >= 1 && ones <= 9) return tens + ones;
+  }
+
+  return null;
+}
+
+function matchesWords(words: readonly string[], expected: readonly string[]): boolean {
+  return words.length === expected.length && words.every((word, index) => word === expected[index]);
+}
+
+/**
+ * El objeto de un control de reproducción, si nombra algo.
+ *
+ * «Reanuda Spotify» → `spotify`. «Siguiente canción», «vuelve a la anterior» o
+ * «dale play» no nombran app: sus palabras son el objeto obvio del verbo y se
+ * descartan. Sin esto, «vuelve a la anterior» buscaría una sesión llamada
+ * «anterior», y con dos reproductores contestaría «No tengo nada sonando en
+ * «anterior»» a una orden perfectamente clara.
+ */
+function mediaTarget(rest: readonly string[]): string {
+  return cleanTarget(rest.filter((word) => !MEDIA_FILLER.has(word)));
+}
+
+/** Palabras que, tras un verbo de medios, no nombran una app. */
+const MEDIA_FILLER = new Set([
+  // El objeto obvio del verbo.
+  'cancion',
+  'canciones',
+  'musica',
+  'tema',
+  'temas',
+  'pista',
+  'pistas',
+  'play',
+  'algo',
+  // Y lo que puede quedar entre el verbo y el nombre.
+  'a',
+  'al',
+  'de',
+  'del',
+  'el',
+  'en',
+  'eso',
+  'esta',
+  'este',
+  'esto',
+  'la',
+  'las',
+  'los',
+  'mi',
+  'mis',
+  'otra',
+  'otro',
+  'un',
+  'una',
+  'anterior',
+  'anteriores',
+  'siguiente',
+  'siguientes',
+]);
+
 /** Quita lo que acompaña al objeto sin serlo y devuelve el nombre limpio. */
 function cleanTarget(tokens: readonly string[]): string {
   let index = 0;
@@ -790,6 +1214,55 @@ function stripCourtesy(target: string): string {
   }
 
   return cleaned.trim();
+}
+
+/**
+ * ¿Aparecen todas las palabras dictadas entre las palabras del nombre?
+ *
+ * Con la tolerancia de `nameScore`, no con igualdad: el Bloc de notas se llama
+ * «Bloc» y quien dicta dice «block», y una letra de diferencia no puede dejar al
+ * usuario sin poder cerrar lo que está viendo (medido el 2026-11-19: `parsed:
+ * "close"` y `candidates: []` por esa única letra).
+ *
+ * La tolerancia escala con la longitud de lo dictado, igual que en el léxico, así
+ * que «fig» no alcanza «figma» pero «block» sí alcanza «bloc».
+ */
+export function includesWords(label: string, wanted: readonly string[]): boolean {
+  // Se parte también por el punto: un título real llega como «prueba dos.txt» y
+  // si el punto mantiene «dos.txt» pegado, no hay token que comparar con «dos».
+  const words = normalizePhrase(label)
+    .split(/[.\s]+/)
+    .filter(Boolean);
+
+  return wanted.every((spoken) => words.some((word) => sameToken(spoken, word)));
+}
+
+/**
+ * ¿Son el mismo token?
+ *
+ * Primero por valor cuando los dos son números —«2» y «dos» son lo mismo—, y
+ * después con la misma tolerancia que el léxico (`nameScore`): «block» alcanza
+ * «Bloc» por una letra, y eso no puede dejar a nadie sin cerrar lo que ve
+ * (medido el 2026-11-19).
+ */
+function sameToken(spoken: string, word: string): boolean {
+  const left = numberValue(spoken);
+  const right = numberValue(word);
+  if (left !== undefined && right !== undefined) return left === right;
+
+  return nameScore(spoken, word) !== undefined;
+}
+
+/**
+ * ¿La frase dictada nombra esta fila de una lista?
+ *
+ * Existe para elegir por nombre y no solo por número: con la etiqueta diciendo
+ * «(Spotify)», decir «Spotify» es lo natural (medido el 2026-12-04: se dijo
+ * «spotify» en vez de «el 2» y la lista no supo qué hacer).
+ */
+export function matchesLabel(heard: string, label: string): boolean {
+  const wanted = normalizePhrase(heard).split(' ').filter(Boolean);
+  return wanted.length > 0 && includesWords(label, wanted);
 }
 
 /**

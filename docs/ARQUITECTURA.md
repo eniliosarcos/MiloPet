@@ -185,6 +185,140 @@ Viaja como `-EncodedCommand` y no como `.ps1`: dentro del instalador el código 
 un asar, que PowerShell no puede leer. Y fija UTF-8 en la salida, porque sin eso los
 títulos con tilde o emoji llegan partidos y el emparejamiento de nombres miente.
 
+### D53: la reproducción se mueve por SMTC, y «pausa» no alterna (2026-12-03)
+
+Los botones multimedia del sistema son la API de sesión de medios de Windows (SMTC).
+Es la misma que pulsan las teclas del teclado, así que no hay cuenta, ni Premium, ni
+claves: Spotify Free se controla igual que Spotify de pago. Medido el 2026-12-03 con
+una sesión real: leerla tarda ~15 ms de API y devuelve app, título, artista, álbum,
+estado y qué controles admite (`IsPlayEnabled`, `IsPauseEnabled`, `IsNextEnabled`,
+`IsPreviousEnabled`).
+
+Se repite D52 en la forma —guion fijo en `electron/media.ts`, `-EncodedCommand`,
+UTF-8, sin proceso residente— y se añade una regla propia: **el renderer manda un
+índice, nunca el nombre de la app**. El main guarda la última foto de sesiones y,
+antes de tocar nada, comprueba que la sesión de ese índice sigue siendo la misma por
+app, título y artista; si la canción cambió sola entre la oferta y el «sí», contesta
+`changed` y no toca nada.
+
+**Cuatro comandos y no un «alterna».** `TryPlayAsync` y `TryPauseAsync` existen por
+separado, así que «pausa» pausa y «reanuda» reproduce. Un `TryTogglePlayPauseAsync`
+habría sido más corto y más barato de explicar, pero un «pausa» que arranca la música
+es un fallo que el usuario no espera; y como pausar sin poder reanudar por voz deja
+un callejón sin salida, «reanuda» entra aunque no se pidiera.
+
+**La tabla crece con el registro, no con la imaginación.** El 2026-12-04 el log de la
+ventana real mostró las formas que fallaban —«Coloca la canción», «Pon música»,
+«Dale play a la canción», «Para la canción», «Detén la canción»— y se añadieron esas
+y sus parientes: `reproduce`, `pon`, `ponme`, `coloca`, `dale` para reproducir;
+`para`, `deten`, `frena` para pausar; `pasa`, `cambia`, `adelanta` para la siguiente;
+`atras`, `retrocede`, `regresa` para la anterior. «Qué suena», «qué está sonando»,
+«qué canción es» y «qué música suena» son pregunta, no orden, y viajan como
+`nowPlaying`.
+
+**«Pon» es dos verbos.** «Pon música» reproduce; «pon YouTube» abre. Se decide con el
+mismo mapa de destinos que usa «abre»: si lo que sigue nombra un destino conocido, es
+abrir; si no, es reproducir. Sin esa separación, «pon Spotify» reanudaría una canción
+que nadie nombró.
+
+**El objeto de un verbo de medios se usa, no se tira (2026-12-04).** «Reanuda Spotify»
+llegó a preguntar «¿Cuál controlo?» aunque ya había dicho a quién. Ahora el destino se
+filtra contra app, título y artista antes de decidir: una sola sesión nombrada se
+controla directo, ninguna contesta «No tengo nada sonando en «X»», y varias preguntan
+igual que siempre. «Canción», «música» y «la anterior» se descartan como objeto obvio
+del verbo, para no buscar una sesión llamada «anterior».
+
+**Elegir por nombre, no solo por número.** Con la etiqueta diciendo el programa, decir
+«Spotify» es tan natural como «el 2»; la lista acepta las dos. Si un nombre encaja en
+dos filas, no se elige por parecido: se repregunta.
+
+**El audio vacío se reintenta (2026-12-04).** Medido: 7 de 17 intentos volvieron con
+texto vacío y audio bueno (nivel y duración normales). Milo mandaba a repetir con el
+audio ya capturado. Ahora hace una segunda pasada con el mismo clip —la de D39— antes
+de decir «No te oí bien»; solo cuesta cuando algo ya falló.
+
+**Lo que no hace:** buscar ni poner una canción concreta. Eso exigía la Web API de
+Spotify, con Premium y modo desarrollo de cinco usuarios. Queda descartado, y con él
+la idea de que Milo «ponga música»: lo que hay es control de lo que ya suena.
+
+**El nombre del programa (2026-12-04).** El `SourceAppUserModelId` de un navegador es
+un hash (`308046B0AF4A39CB`) que no se puede leer, así que con dos sesiones la lista
+decía «(1) WhatsApp» y «Your Time — Savoy» sin decir de qué app era cada una. El
+guion resuelve el nombre contra `Get-StartApps` (211 ms): el hash de Firefox aparece
+tal cual en el menú Inicio, y `Spotify.exe` se compara por nombre de archivo. Es
+solo para nombrar: el control sigue yendo por índice y sigue verificando identidad.
+
+**La pregunta y la burbuja.** Con varias sesiones la pregunta es «¿Cuál controlo?» y
+las filas dicen canción y programa; el número sigue siendo la forma de elegir. Y al
+contestar, la pregunta y las filas se quitan **antes** de ejecutar, con el personaje
+en `acting`: dejarlas mientras corre la acción parecía que Milo no había oído el
+número (medido el 2026-12-04). El mismo arreglo cubre el «sí» de una pregunta.
+
+### D54: el modelo no entra mientras el fallo sea de vocabulario (2026-12-04)
+
+Medido sobre 264 órdenes del registro: 35 salieron `unknown-verb`, pero solo **seis**
+eran órdenes reales de música («Coloca la canción», «Pon música», «Dale play a la
+canción», «Para la canción», «Detén la canción», «Reproduce»). El resto eran pruebas o
+frases que no mandan nada. Eso es un problema de tabla, no de comprensión, y se
+arregló con la tabla (D53).
+
+Criterio para que un modelo entre, si entra: **solo como respaldo del
+`unknown-verb`**, nunca como parser principal. Recibe la frase y el catálogo cerrado,
+y `parseAction` vuelve a validar lo que devuelva — la misma puerta, no una nueva. Se
+enciende cuando el registro muestre **más de una orden real de cada diez** fallando
+por vocabulario después de ampliar la tabla. Antes de eso, paga latencia, una clave y
+una dependencia de red para resolver lo que una lista de palabras resuelve sin red.
+
+Lo que la tabla **no** arregla, y conviene decirlo: el texto que el STT estropea
+(«Dete en la canción», «Edition la canción»). Ahí la primera red es el reintento de
+idioma (D48); si no alcanza, eso sí es trabajo de modelo.
+
+### D55: apagar pregunta, y el minuto es la red (2026-12-09)
+
+Es la única acción del catálogo sin vuelta atrás, así que se parte en dos pasos: la
+gramática **entiende** «apaga», pero no ejecuta —devuelve `powerOff` como intención,
+no como acción—; la pregunta resuelve, y solo un «sí» manda `powerOff` al main. Un
+«no», un silencio o un «cancela» dejan el equipo como estaba.
+
+El objeto de la frase decide qué se pidió, y se compara **exacto** —sin artículos,
+relleno ni cortesías—, nunca por palabra contenida: sin objeto, o con uno del equipo
+(«apaga el equipo», «la pc»), se pregunta «¿Apago el equipo?» —aquí no se ejecuta
+nada sin un sí—; uno de medios («apaga la música») o cualquier nombre que no sea del
+equipo («apaga Spotify») pausa la reproducción, y el camino de medios dice si no hay
+nada sonando con ese nombre; una mezcla como «apaga el equipo de música» tiene dos
+lecturas y contesta «Eso no lo apago.».
+
+Y el tiempo, si se pide, va al final: «apaga el equipo en 10 minutos», «en media
+hora», «en una hora y media». Se convierte a minutos y se valida de 1 a 1440 (un
+día); la pregunta y el aviso repiten el tiempo («¿Apago el equipo en 10 minutos?»).
+Si el tiempo no se entiende o se sale de rango, no se apaga en un minuto por
+defecto: se dice «No entendí en cuánto tiempo» y no se toca el equipo. Un tiempo
+sobre la música no se finge: «apaga la música en 10 minutos» contesta que no.
+
+Tres decisiones dentro:
+
+- **El retardo es un parámetro, pero uno solo y validado.** La acción `powerOff`
+  lleva `minutes`, entero de 1 a 1440, con 1 por defecto; fuera de rango se rechaza
+  en `parseAction`, así que nadie puede pedir un apagado instantáneo (`0`) ni una
+  cuenta atrás de días. El mínimo de un minuto es la red; la ausencia de `/f` es la
+  otra: forzar el cierre se lleva por delante lo que las apps tengan sin guardar, y
+  sin `/f` Windows avisa a cada app y puede negarse, que es lo que queremos.
+- **`shutdown.exe` por ruta absoluta**, compuesta desde `SystemRoot` solo si es una
+  ruta absoluta —un `SystemRoot` vacío daría una relativa y volvería a buscar en el
+  directorio de trabajo—. Sin shell —los argumentos van como array— y sin búsqueda en
+  PATH: un `shutdown.exe` suelto en el directorio de trabajo se ejecutaría antes que
+  el del sistema.
+- **Cancelar es una acción propia y no pregunta.** Es lo único que Milo sabe
+  deshacer, y una confirmación sería frenar la única orden que corre contra el reloj.
+  El código 1116 de Windows no se trata como fallo: significa «no había nada
+  programado», y decirlo así es más honesto que fingir una cancelación.
+
+Lo que **no** se probó: apagar de verdad. La ventana real se probó el 2026-12-14 sin
+apagar: pregunta y «no», «sí» → aviso de un minuto → «cancela el apagado», y la
+cancelación sin nada programado. El tiempo pedido se probó el 2026-12-15 igual:
+«en una hora» y «en 5 minutos» programados y cancelados; «en 10» sin unidad y «en 25
+horas» contestan que no entendieron el tiempo.
+
 ## El flujo completo hoy
 
 ```mermaid
@@ -256,20 +390,24 @@ está disputado, ni siquiera resuelve: cae en la lista (D31).
 | `electron/data-root.ts`     | Decide la carpeta de Milo, la apunta en `location.json` y muda los datos de `AppData`. |
 | `electron/secrets.ts`       | Claves cifradas con `safeStorage`. Nunca en `config.json`.                             |
 | `electron/stt/`             | Voz a texto: interfaz `Transcriber` + implementación de Deepgram.                      |
+| `electron/accessibility.ts` | Mira ventanas y pestañas por UI Automation, y las cierra, con guion fijo.              |
+| `electron/media.ts`         | Lee y controla la sesión de medios del sistema (SMTC), con guion fijo.                 |
 | `electron/preload.ts`       | Puente. Traduce métodos del `MiloBridge` a mensajes IPC concretos.                     |
 
 ### Contrato compartido
 
-| Archivo                      | Responsabilidad                                                     |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `src/shared/ipc.ts`          | Nombres de canales y tipos. **Fuente única de verdad.**             |
-| `src/shared/actions.ts`      | Catálogo cerrado de acciones y validador. Falla en cerrado.         |
-| `src/shared/grammar.ts`      | Frase dictada → verbo + objeto. Normalización, difuso y respuestas. |
-| `src/shared/destinations.ts` | Los diez destinos de fábrica y el tipo `Destination`.               |
-| `src/shared/lexicon.ts`      | Lo aprendido: alias → destino, y su validación, pura y sin disco.   |
-| `src/shared/displays.ts`     | Numeración estable de pantallas para el verbo «mover».              |
-| `src/shared/audio.ts`        | WAV, remuestreo, recorte y normalización: puro, sin Electron.       |
-| `src/shared/storage.ts`      | Dónde vive todo: puntero de la carpeta y decisión de la ruta.       |
+| Archivo                       | Responsabilidad                                                        |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `src/shared/ipc.ts`           | Nombres de canales y tipos. **Fuente única de verdad.**                |
+| `src/shared/actions.ts`       | Catálogo cerrado de acciones y validador. Falla en cerrado.            |
+| `src/shared/grammar.ts`       | Frase dictada → verbo + objeto. Normalización, difuso y respuestas.    |
+| `src/shared/destinations.ts`  | Los diez destinos de fábrica y el tipo `Destination`.                  |
+| `src/shared/lexicon.ts`       | Lo aprendido: alias → destino, y su validación, pura y sin disco.      |
+| `src/shared/displays.ts`      | Numeración estable de pantallas para el verbo «mover».                 |
+| `src/shared/audio.ts`         | WAV, remuestreo, recorte y normalización: puro, sin Electron.          |
+| `src/shared/accessibility.ts` | Ventanas, pestañas y avisos: la forma del dato y su lectura defensiva. |
+| `src/shared/media.ts`         | Sesiones de medios: la forma del dato, su lectura y cómo se nombran.   |
+| `src/shared/storage.ts`       | Dónde vive todo: puntero de la carpeta y decisión de la ruta.          |
 
 ### Renderer (Angular)
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MiloAction } from '../../../shared/actions';
 import type { WindowSnapshot } from '../../../shared/accessibility';
+import type { MediaSessionSnapshot } from '../../../shared/media';
 import type { ActionResult, MiloBridge } from '../../../shared/ipc';
 import type { LexiconEntry } from '../../../shared/lexicon';
 import { MILO } from '../milo/milo-bridge';
@@ -367,5 +368,184 @@ describe('Orders.run al cerrar', () => {
     expect(report.message).toBe('No tengo abierto «jira».');
     // Volver a transcribir no mejora un «no está abierto».
     expect(report.missed).toBeUndefined();
+  });
+});
+
+describe('Orders.run con reproducción', () => {
+  const session = (over: Partial<MediaSessionSnapshot> = {}): MediaSessionSnapshot => ({
+    appId: 'Spotify.exe',
+    appName: '',
+    title: 'Timber',
+    artist: 'Pitbull',
+    album: 'Global Warming',
+    status: 'playing',
+    canPlay: false,
+    canPause: true,
+    canNext: true,
+    canPrevious: true,
+    ...over,
+  });
+
+  function bridgeWithMedia(
+    executed: MiloAction[],
+    sessions: readonly MediaSessionSnapshot[],
+    reply: ActionResult = { ok: true },
+  ): MiloBridge {
+    return {
+      ...bridgeWith(executed),
+      async listMediaSessions() {
+        return sessions;
+      },
+      async execute(action: MiloAction) {
+        executed.push(action);
+        return reply;
+      },
+    } as unknown as MiloBridge;
+  }
+
+  function testbed(bridge: MiloBridge): void {
+    TestBed.configureTestingModule({ providers: [{ provide: MILO, useValue: bridge }] });
+  }
+
+  it('pausa la única sesión, por índice y no por nombre', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, [session()]));
+
+    const report = await TestBed.inject(Orders).run('pausa la musica');
+
+    expect(executed).toEqual([{ kind: 'mediaControl', session: 0, command: 'pause' }]);
+    expect(report.message).toBe('Pausado.');
+    expect(report.state).toBe('done');
+  });
+
+  it('no alterna: si ya está en pausa, lo dice y no toca nada', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [session({ status: 'paused', canPlay: true, canPause: false })]),
+    );
+
+    const report = await TestBed.inject(Orders).run('pausa');
+
+    expect(executed).toHaveLength(0);
+    expect(report.message).toBe('Ya estaba en pausa.');
+  });
+
+  it('pregunta cuál cuando hay dos reproduciendo', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session(),
+        session({ appId: '308046B0AF4A39CB', title: 'Otra cosa', artist: '' }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('siguiente cancion');
+
+    expect(executed).toHaveLength(0);
+    expect(report.state).toBe('asking');
+    expect(report.message).toBe('¿Cuál controlo?');
+    expect(report.options?.map((option) => option.label)).toEqual([
+      'Timber — Pitbull (Spotify)',
+      'Otra cosa',
+    ]);
+  });
+
+  it('si nombras la app, no pregunta y conserva su índice real', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        // Firefox va PRIMERO, como en la ventana real: filtrar por nombre no puede
+        // renumerar, o «reanuda Spotify» acabaría tocando el 0, que es Firefox.
+        session({
+          appId: '308046B0AF4A39CB',
+          appName: 'Firefox',
+          title: '(1) WhatsApp',
+          artist: '',
+          album: '',
+          status: 'playing',
+        }),
+        session({ status: 'paused', canPlay: true, canPause: false }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('reanuda spotify');
+
+    // Sin pregunta, y con el índice de la foto completa.
+    expect(executed).toEqual([{ kind: 'mediaControl', session: 1, command: 'play' }]);
+    expect(report.message).toBe('Reanudado.');
+  });
+
+  it('si nombras algo que no suena, lo dice en vez de preguntar', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, [session()]));
+
+    const report = await TestBed.inject(Orders).run('reanuda netflix');
+
+    expect(executed).toHaveLength(0);
+    expect(report.message).toBe('No tengo nada sonando en «netflix».');
+  });
+
+  it('dice que no hay nada sonando', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, []));
+
+    const report = await TestBed.inject(Orders).run('pausa');
+
+    expect(executed).toHaveLength(0);
+    expect(report.message).toBe('No hay nada sonando.');
+    expect(report.missed).toBeUndefined();
+  });
+
+  it('dice la verdad cuando la app no deja cambiar de canción', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, [session({ canNext: false })]));
+
+    const report = await TestBed.inject(Orders).run('siguiente');
+
+    expect(executed).toHaveLength(0);
+    expect(report.message).toBe('Esa app no deja cambiar de canción.');
+  });
+
+  it('cuenta lo que suena con título, artista y app', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, [session()]));
+
+    const report = await TestBed.inject(Orders).run('que suena');
+
+    expect(executed).toHaveLength(0);
+    expect(report.state).toBe('done');
+    expect(report.message).toBe('Suena «Timber», de Pitbull, en Spotify.');
+  });
+
+  it('distingue la pausa al contar lo que suena', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, [session({ status: 'paused' })]));
+
+    const report = await TestBed.inject(Orders).run('que esta sonando');
+
+    expect(report.message).toBe('En pausa: «Timber», de Pitbull, en Spotify.');
+  });
+
+  it('cuenta todas cuando suenan varias', async () => {
+    const executed: MiloAction[] = [];
+    testbed(
+      bridgeWithMedia(executed, [
+        session(),
+        session({ appId: '308046B0AF4A39CB', title: 'Otra cosa', artist: '' }),
+      ]),
+    );
+
+    const report = await TestBed.inject(Orders).run('que suena');
+
+    expect(report.message).toBe('Suenan 2: «Timber», de Pitbull y «Otra cosa».');
+  });
+
+  it('no toca nada si la sesión cambió entre la oferta y el sí', async () => {
+    const executed: MiloAction[] = [];
+    testbed(bridgeWithMedia(executed, [session()], { ok: false, failure: 'changed' }));
+
+    const report = await TestBed.inject(Orders).run('pausa');
+
+    expect(report.message).toBe('Lo que sonaba cambió. No toqué nada.');
   });
 });
